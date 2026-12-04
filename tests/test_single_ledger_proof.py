@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from upp.entity import EntityKind, create_entity
 from upp.identity.service import create_organization, create_person
-from upp.ledger import ledger_engine, verify_chain
+from upp.ledger import ledger_engine, unit_of_work, verify_chain
 from upp.ledger.books import open_books, post, post_intercompany
 
 D = Decimal
@@ -317,34 +317,40 @@ def owner_distribution(engine, ids):
     """The property declares a distribution to its owner. Each half is in its own entity's
     books, both are written in one database transaction, and they eliminate on
     consolidation."""
-    conn = engine.connect()
-    conn.begin()
-    s_prop, s_owner = get_session(conn), get_session(conn)
-    prop = open_books(s_prop, ids["kingsbrook"], "Kingsbrook Estates")
-    owner = open_books(s_owner, ids["owner"], "Kingsbrook Estates MHC - Michigan, LLC")
-    t_prop, t_owner = post_intercompany(
-        s_prop,
-        s_owner,
-        kind=JournalEntry,
-        narration="Q4 owner distribution",
-        from_main=prop["Due to affiliates"],
-        from_lines=[(prop["Owner distributions"], "10000.00")],
-        to_main=owner["Due from affiliates"],
-        to_lines=[(owner["Investment income"], "10000.00")],
-    )
-    s_prop.flush()
-    s_owner.flush()
-    conn.commit()
-    return conn, s_prop, s_owner, prop, owner, t_prop, t_owner
+    with unit_of_work(engine, sessions=2) as (s_prop, s_owner):
+        prop = open_books(s_prop, ids["kingsbrook"], "Kingsbrook Estates")
+        owner = open_books(s_owner, ids["owner"], "Kingsbrook Estates MHC - Michigan, LLC")
+        t_prop, t_owner = post_intercompany(
+            s_prop,
+            s_owner,
+            kind=JournalEntry,
+            narration="Q4 owner distribution",
+            from_main=prop["Due to affiliates"],
+            from_lines=[(prop["Owner distributions"], "10000.00")],
+            to_main=owner["Due from affiliates"],
+            to_lines=[(owner["Investment income"], "10000.00")],
+        )
+        accounts = {
+            "prop_distributions": prop["Owner distributions"].id,
+            "prop_due_to": prop["Due to affiliates"].id,
+            "owner_due_from": owner["Due from affiliates"].id,
+            "owner_income": owner["Investment income"].id,
+        }
+        result = (accounts, t_prop.id, t_owner.id)
+    return result
 
 
 def test_scenario_owner_distribution(platform):
     engine, ids = platform
-    conn, s_prop, s_owner, prop, owner, t_prop, t_owner = owner_distribution(engine, ids)
-    assert account_balance(engine, prop["Owner distributions"]) == D("10000.00")
-    assert account_balance(engine, prop["Due to affiliates"]) == D("-10000.00")
-    assert account_balance(engine, owner["Due from affiliates"]) == D("10000.00")
-    assert account_balance(engine, owner["Investment income"]) == D("-10000.00")
+    acct, t_prop, t_owner = owner_distribution(engine, ids)
+
+    def bal(key):
+        return balance(engine, "account_id = :a", a=acct[key])
+
+    assert bal("prop_distributions") == D("10000.00")
+    assert bal("prop_due_to") == D("-10000.00")
+    assert bal("owner_due_from") == D("10000.00")
+    assert bal("owner_income") == D("-10000.00")
     # Consolidation: the intercompany pair eliminates to nothing.
     assert (
         balance(
@@ -359,34 +365,29 @@ def test_scenario_owner_distribution(platform):
         "FROM ledger.posting_context WHERE subledger = 'intercompany' "
         "ORDER BY transaction_id",
     ).all()
-    assert pairs == [(t_prop.id, t_owner.id), (t_owner.id, t_prop.id)]
-    s_prop.close()
-    s_owner.close()
-    conn.close()
+    assert pairs == [(t_prop, t_owner), (t_owner, t_prop)]
+
+
+class Abort(Exception):
+    pass
 
 
 def test_an_intercompany_entry_is_both_halves_or_neither(platform):
     engine, ids = platform
-    conn = engine.connect()
-    conn.begin()
-    s_prop, s_owner = get_session(conn), get_session(conn)
-    prop = open_books(s_prop, ids["kingsbrook"], "Kingsbrook Estates")
-    owner = open_books(s_owner, ids["owner"], "Kingsbrook Estates MHC - Michigan, LLC")
-    post_intercompany(
-        s_prop,
-        s_owner,
-        kind=JournalEntry,
-        narration="Distribution",
-        from_main=prop["Due to affiliates"],
-        from_lines=[(prop["Owner distributions"], "1")],
-        to_main=owner["Due from affiliates"],
-        to_lines=[(owner["Investment income"], "1")],
-    )
-    s_prop.flush()
-    conn.rollback()  # anything failing before commit
-    s_prop.close()
-    s_owner.close()
-    conn.close()
+    with pytest.raises(Abort), unit_of_work(engine, sessions=2) as (s_prop, s_owner):
+        prop = open_books(s_prop, ids["kingsbrook"], "Kingsbrook Estates")
+        owner = open_books(s_owner, ids["owner"], "Kingsbrook Estates MHC - Michigan, LLC")
+        post_intercompany(
+            s_prop,
+            s_owner,
+            kind=JournalEntry,
+            narration="Distribution",
+            from_main=prop["Due to affiliates"],
+            from_lines=[(prop["Owner distributions"], "1")],
+            to_main=owner["Due from affiliates"],
+            to_lines=[(owner["Investment income"], "1")],
+        )
+        raise Abort  # anything failing before the end of the unit of work
     assert lines(engine, "SELECT count(*) FROM ledger.ledger").scalar_one() == 0
     assert lines(engine, "SELECT count(*) FROM ledger.chain").scalar_one() == 0
 
@@ -406,10 +407,7 @@ def test_all_four_scenarios_share_one_journal_and_every_book_balances(platform):
             s, shortcode="KEP2", legal_name="Kingsbrook Phase II", kind=EntityKind.PROPERTY
         ).id
         s.commit()
-    conn, *rest = owner_distribution(engine, ids)
-    for sess in rest[:2]:
-        sess.close()
-    conn.close()
+    owner_distribution(engine, ids)
 
     assert_books_balance(engine)
     with engine.connect() as c:
