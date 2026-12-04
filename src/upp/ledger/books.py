@@ -68,6 +68,27 @@ def open_books(s, entity_id: uuid.UUID, name: str) -> Books:
     return books
 
 
+def use_books(s, entity_id: uuid.UUID) -> Books:
+    """Scope a fresh accounting session to an entity's existing books and load its chart."""
+    ledger_entity_id = (
+        s.connection()
+        .execute(
+            text("SELECT ledger_entity_id FROM ledger.entity_book WHERE entity_id = :e"),
+            {"e": entity_id},
+        )
+        .scalar_one()
+    )
+    le = s.get(LedgerEntity, ledger_entity_id, execution_options={"ignore_isolation": True})
+    s.entity = le
+    by_name = {a.name.lower(): a for a in s.query(Account).filter(Account.entity_id == le.id).all()}
+    currency = s.query(Currency).filter(Currency.entity_id == le.id).first()
+    books = Books(entity_id, le, currency)
+    for label in STANDARD_CHART:
+        if label.lower() in by_name:
+            books.accounts[label] = by_name[label.lower()]
+    return books
+
+
 def draft(
     s,
     kind,

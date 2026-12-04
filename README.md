@@ -18,7 +18,7 @@ Its purpose is to prove the single ledger before any property depends on it.
 | Identity: one party per person or organization with logged merges, effective-dated roles, households, consent ledger, dossier categories enforced, one sign-in per person with scrypt passwords and TOTP two-factor | Built |
 | Inventory: property profiles for all four asset classes, one space tree per property, categories, homes as assets placed on lots, one availability calendar that refuses any double booking, even under concurrency | Built |
 | Single-ledger proof: the four exit-gate scenarios (lot rent with late fee and partial payment, guest folio split to a company, CAM reconciliation, owner distribution) on one journal | Built |
-| Peak load tests: night audit and monthly rent run | Next |
+| Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
 
 ## Principles in the code
 
@@ -41,6 +41,7 @@ uv run alembic upgrade head      # migrates DATABASE_URL (default: local upp dat
 uv run pytest                    # builds a fresh upp_test database from the migrations
 uv run ruff check . && uv run ruff format --check .
 uv run python -m upp.ledger.verify   # exit 1 if the ledger chain is broken
+uv run python -m bench.ledger_load --lots 10000 --rooms 2000 --workers 4   # disposable DB only
 ```
 
 `DATABASE_URL` and `TEST_DATABASE_URL` override the defaults
@@ -52,6 +53,7 @@ uv run python -m upp.ledger.verify   # exit 1 if the ledger chain is broken
 migrations/versions/   schema, constraints and triggers, one file per step
 src/upp/               application code, one package per domain
 tests/                 run against a real PostgreSQL database, never a mock
+bench/                 peak-load benchmark for the ledger
 docs/decisions/        technology and design decision records
 vendor/python-accounting/  the ledger library fork (MIT); UPSTREAM.md records every change
 ```
