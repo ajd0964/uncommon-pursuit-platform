@@ -16,7 +16,7 @@ Its purpose is to prove the single ledger before any property depends on it.
 | Ledger: python-accounting fork vendored in `vendor/python-accounting`, its 162-test suite passing on PostgreSQL 16 | Built |
 | Ledger: tables in the `ledger` schema; posted rows immutable in the database; closed periods enforced; SHA-256 chain with `ledger.verify_chain()`; ledger writer and application roles | Built |
 | Identity: one party per person or organization with logged merges, effective-dated roles, households, consent ledger, dossier categories enforced, one sign-in per person with scrypt passwords and TOTP two-factor | Built |
-| Inventory: spaces, categories, homes, one availability calendar | Planned |
+| Inventory: property profiles for all four asset classes, one space tree per property, categories, homes as assets placed on lots, one availability calendar that refuses any double booking, even under concurrency | Built |
 | Single-ledger proof: four scenarios and peak load tests | Planned |
 
 ## Principles in the code
