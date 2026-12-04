@@ -1,6 +1,53 @@
 # The Uncommon Pursuit Platform
 
 One platform for asset management and operations across manufactured housing, multifamily,
-mixed use and hospitality: one identity, one inventory and one ledger.
+mixed use and hospitality: one identity, one inventory and one ledger, behind six front
+doors (guest, resident, team member, owner, investor, vendor).
 
-Phase 0 (the foundation) is built in pull requests against this branch.
+This repository holds Phase 0, the foundation. Nothing here is used at a property yet.
+Its purpose is to prove the single ledger before any property depends on it.
+
+## What is built
+
+| Domain | Status |
+|---|---|
+| Foundation: domain schemas, time-ordered UUIDs, audit context | Built |
+| Entity register: shortcodes (never reused, changeable with history), effective-dated ownership | Built |
+| Ledger: python-accounting fork on PostgreSQL, database-level integrity controls | Next |
+| Identity: party, roles, user accounts, two-factor sign-in | Planned |
+| Inventory: spaces, categories, homes, one availability calendar | Planned |
+| Single-ledger proof: four scenarios and peak load tests | Planned |
+
+## Principles in the code
+
+- **The database enforces the rules.** Shortcode form and permanence, ownership totals,
+  cycles and the refusal to delete history are constraints and triggers, so no writer,
+  including a direct SQL session, can bypass them. The Python layer validates early and
+  gives clear errors; it is not the last line of defence.
+- **Nothing is deleted.** Entities are dissolved, shortcodes retired, ownership ranges
+  closed. History is a table, not a log file.
+- **Migrations are hand-written SQL** and forward-only. The schema is the source of truth.
+
+## Running it
+
+Requires Python 3.12+, [uv](https://docs.astral.sh/uv/) and PostgreSQL 16 (or Docker).
+
+```sh
+docker compose up -d db
+uv sync --group dev
+uv run alembic upgrade head      # migrates DATABASE_URL (default: local upp database)
+uv run pytest                    # builds a fresh upp_test database from the migrations
+uv run ruff check . && uv run ruff format --check .
+```
+
+`DATABASE_URL` and `TEST_DATABASE_URL` override the defaults
+(`postgresql+psycopg://upp:upp@localhost:5432/upp` and `.../upp_test`).
+
+## Layout
+
+```
+migrations/versions/   schema, constraints and triggers, one file per step
+src/upp/               application code, one package per domain
+tests/                 run against a real PostgreSQL database, never a mock
+docs/decisions/        technology and design decision records
+```

@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: upp
+      POSTGRES_PASSWORD: upp
+      POSTGRES_DB: upp
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U upp"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
