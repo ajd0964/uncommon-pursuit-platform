@@ -14,7 +14,7 @@ Its purpose is to prove the single ledger before any property depends on it.
 | Foundation: domain schemas, time-ordered UUIDs, audit context | Built |
 | Entity register: shortcodes (never reused, changeable with history), effective-dated ownership | Built |
 | Ledger: python-accounting fork vendored in `vendor/python-accounting`, its 162-test suite passing on PostgreSQL 16 | Built |
-| Ledger: tables in the `ledger` schema, database-level integrity controls, separate ledger role | Next |
+| Ledger: tables in the `ledger` schema; posted rows immutable in the database; closed periods enforced; SHA-256 chain with `ledger.verify_chain()`; ledger writer and application roles | Built |
 | Identity: party, roles, user accounts, two-factor sign-in | Planned |
 | Inventory: spaces, categories, homes, one availability calendar | Planned |
 | Single-ledger proof: four scenarios and peak load tests | Planned |
@@ -39,6 +39,7 @@ uv sync --group dev
 uv run alembic upgrade head      # migrates DATABASE_URL (default: local upp database)
 uv run pytest                    # builds a fresh upp_test database from the migrations
 uv run ruff check . && uv run ruff format --check .
+uv run python -m upp.ledger.verify   # exit 1 if the ledger chain is broken
 ```
 
 `DATABASE_URL` and `TEST_DATABASE_URL` override the defaults

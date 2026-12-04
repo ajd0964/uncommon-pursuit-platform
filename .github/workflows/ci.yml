@@ -42,3 +42,9 @@ jobs:
         run: |
           psql -h localhost -U upp -d upp -c "CREATE DATABASE pa_test"
           uv run --project ../.. python -m pytest -q -p no:cacheprovider
+      - name: Ledger fork suite on the platform's hardened ledger schema
+        working-directory: vendor/python-accounting
+        env:
+          # Built from the migrations by the platform suite above.
+          PA_TEST_TEMPLATE_URL: postgresql+psycopg://upp:upp@localhost:5432/upp_test_template
+        run: uv run --project ../.. python -m pytest -q -p no:cacheprovider
