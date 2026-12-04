@@ -17,6 +17,7 @@ upstream fixes only when they suit us, by hand, recorded below.
 
 | Date | File | Change | Why |
 |---|---|---|---|
+| 2026-12-04 | `tests/conftest.py` | With `PA_TEST_TEMPLATE_URL` set, each test runs on a fresh copy of the platform's migrated database, in the `ledger` schema, under the integrity triggers and chain of migration 0004. | Proves the database controls never get in the library's way: all 162 tests pass under them. |
 | 2026-12-04 | `tests/conftest.py` | The `engine` fixture reads `PA_TEST_DATABASE_URL` and, on PostgreSQL, starts each test from an empty `public` schema; it disposes the engine after the test. Unset, it uses upstream's in-memory SQLite as before. | The platform runs the ledger on PostgreSQL, so the library's own suite must pass there. All 162 upstream tests pass on PostgreSQL 16 and on SQLite. |
 
 Packaging: the library is installed from this directory (see `pyproject.toml`); its
@@ -31,4 +32,8 @@ cd vendor/python-accounting
 uv run --project ../.. python -m pytest -q                                  # SQLite
 PA_TEST_DATABASE_URL=postgresql+psycopg://upp:upp@localhost:5432/pa_test \
   uv run --project ../.. python -m pytest -q                                # PostgreSQL
+PA_TEST_TEMPLATE_URL=postgresql+psycopg://upp:upp@localhost:5432/upp_test_template \
+  uv run --project ../.. python -m pytest -q                                # hardened schema
 ```
+
+The template database is built by the platform's own test run (`uv run pytest`).

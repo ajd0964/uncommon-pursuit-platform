@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 from python_accounting.models import Entity, Base, Currency, LineItem
 from python_accounting.database.session import get_session
 from python_accounting.config import config
@@ -39,6 +39,25 @@ def engine():
     # Fork change: PA_TEST_DATABASE_URL runs the suite on a real server (PostgreSQL),
     # starting each test from an empty public schema. Unset, upstream's in-memory SQLite.
     database = config.database
+    template = os.environ.get("PA_TEST_TEMPLATE_URL")
+    if template:
+        # Fork change: run against the platform's migrated ledger schema, with its integrity
+        # triggers and chain, from a fresh copy of a migrated template database per test.
+        url = make_url(template)
+        copy = f"{url.database}_pa"
+        admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE IF EXISTS "{copy}" WITH (FORCE)'))
+            connection.execute(text(f'CREATE DATABASE "{copy}" TEMPLATE "{url.database}"'))
+        admin.dispose()
+        engine = create_engine(
+            url.set(database=copy),
+            echo=database["echo"],
+            connect_args={"options": "-c search_path=ledger"},
+        )
+        yield engine
+        engine.dispose()
+        return
     url = os.environ.get("PA_TEST_DATABASE_URL", database["url"])
     engine = create_engine(url, echo=database["echo"])
     if engine.dialect.name == "postgresql":

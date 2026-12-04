@@ -36,3 +36,6 @@ extend-exclude = ["vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/0003_ledger_tables.py" = ["E501"]  # DDL generated from the library
