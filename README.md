@@ -17,7 +17,8 @@ Its purpose is to prove the single ledger before any property depends on it.
 | Ledger: tables in the `ledger` schema; posted rows immutable in the database; closed periods enforced; SHA-256 chain with `ledger.verify_chain()`; ledger writer and application roles | Built |
 | Identity: one party per person or organization with logged merges, effective-dated roles, households, consent ledger, dossier categories enforced, one sign-in per person with scrypt passwords and TOTP two-factor | Built |
 | Inventory: property profiles for all four asset classes, one space tree per property, categories, homes as assets placed on lots, one availability calendar that refuses any double booking, even under concurrency | Built |
-| Single-ledger proof: four scenarios and peak load tests | Planned |
+| Single-ledger proof: the four exit-gate scenarios (lot rent with late fee and partial payment, guest folio split to a company, CAM reconciliation, owner distribution) on one journal | Built |
+| Peak load tests: night audit and monthly rent run | Next |
 
 ## Principles in the code
 
