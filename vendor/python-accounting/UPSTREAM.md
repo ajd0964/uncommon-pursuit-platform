@@ -15,4 +15,20 @@ upstream fixes only when they suit us, by hand, recorded below.
 
 ## Changes from upstream
 
-None yet.
+| Date | File | Change | Why |
+|---|---|---|---|
+| 2026-12-04 | `tests/conftest.py` | The `engine` fixture reads `PA_TEST_DATABASE_URL` and, on PostgreSQL, starts each test from an empty `public` schema; it disposes the engine after the test. Unset, it uses upstream's in-memory SQLite as before. | The platform runs the ledger on PostgreSQL, so the library's own suite must pass there. All 162 upstream tests pass on PostgreSQL 16 and on SQLite. |
+
+Packaging: the library is installed from this directory (see `pyproject.toml`); its
+`mysqlclient` and `psycopg2` requirements are not carried, because the platform uses
+psycopg 3 and does not use MySQL. `config.toml` stays beside the package, where
+`python_accounting/config.py` looks for it.
+
+## Running its suite
+
+```sh
+cd vendor/python-accounting
+uv run --project ../.. python -m pytest -q                                  # SQLite
+PA_TEST_DATABASE_URL=postgresql+psycopg://upp:upp@localhost:5432/pa_test \
+  uv run --project ../.. python -m pytest -q                                # PostgreSQL
+```

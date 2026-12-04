@@ -34,3 +34,11 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - name: Ledger fork suite on PostgreSQL
+        working-directory: vendor/python-accounting
+        env:
+          PGPASSWORD: upp
+          PA_TEST_DATABASE_URL: postgresql+psycopg://upp:upp@localhost:5432/pa_test
+        run: |
+          psql -h localhost -U upp -d upp -c "CREATE DATABASE pa_test"
+          uv run --project ../.. python -m pytest -q -p no:cacheprovider

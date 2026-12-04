@@ -13,7 +13,8 @@ Its purpose is to prove the single ledger before any property depends on it.
 |---|---|
 | Foundation: domain schemas, time-ordered UUIDs, audit context | Built |
 | Entity register: shortcodes (never reused, changeable with history), effective-dated ownership | Built |
-| Ledger: python-accounting fork on PostgreSQL, database-level integrity controls | Next |
+| Ledger: python-accounting fork vendored in `vendor/python-accounting`, its 162-test suite passing on PostgreSQL 16 | Built |
+| Ledger: tables in the `ledger` schema, database-level integrity controls, separate ledger role | Next |
 | Identity: party, roles, user accounts, two-factor sign-in | Planned |
 | Inventory: spaces, categories, homes, one availability calendar | Planned |
 | Single-ledger proof: four scenarios and peak load tests | Planned |
@@ -50,4 +51,5 @@ migrations/versions/   schema, constraints and triggers, one file per step
 src/upp/               application code, one package per domain
 tests/                 run against a real PostgreSQL database, never a mock
 docs/decisions/        technology and design decision records
+vendor/python-accounting/  the ledger library fork (MIT); UPSTREAM.md records every change
 ```

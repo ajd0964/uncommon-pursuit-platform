@@ -1,8 +1,9 @@
+import os
 from datetime import datetime
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from python_accounting.models import Entity, Base, Currency, LineItem
 from python_accounting.database.session import get_session
 from python_accounting.config import config
@@ -35,10 +36,18 @@ def freeze_today(monkeypatch):
 
 @pytest.fixture
 def engine():
+    # Fork change: PA_TEST_DATABASE_URL runs the suite on a real server (PostgreSQL),
+    # starting each test from an empty public schema. Unset, upstream's in-memory SQLite.
     database = config.database
-    engine = create_engine(database["url"], echo=database["echo"])
+    url = os.environ.get("PA_TEST_DATABASE_URL", database["url"])
+    engine = create_engine(url, echo=database["echo"])
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+            connection.execute(text("CREATE SCHEMA public"))
     Base.metadata.create_all(engine)
-    return engine
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture
