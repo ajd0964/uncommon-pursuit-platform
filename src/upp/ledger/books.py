@@ -1,0 +1,180 @@
+"""Opening an entity's books and posting with context, on top of the forked library."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+
+from python_accounting.models import Account, Currency, LineItem
+from python_accounting.models import Entity as LedgerEntity
+from sqlalchemy import text
+
+# The starting chart each entity inherits. Codes are assigned by the library.
+STANDARD_CHART: dict[str, Account.AccountType] = {
+    "Operating bank": Account.AccountType.BANK,
+    "Trust bank": Account.AccountType.BANK,
+    "Resident receivables": Account.AccountType.RECEIVABLE,
+    "Guest ledger": Account.AccountType.RECEIVABLE,
+    "City ledger": Account.AccountType.RECEIVABLE,
+    "Tenant receivables": Account.AccountType.RECEIVABLE,
+    "Vendor payables": Account.AccountType.PAYABLE,
+    "Lot rent": Account.AccountType.OPERATING_REVENUE,
+    "Late fees": Account.AccountType.OPERATING_REVENUE,
+    "Rooms revenue": Account.AccountType.OPERATING_REVENUE,
+    "Food and beverage revenue": Account.AccountType.OPERATING_REVENUE,
+    "CAM recoveries": Account.AccountType.OPERATING_REVENUE,
+    "Common area expense": Account.AccountType.OPERATING_EXPENSE,
+    "Due from affiliates": Account.AccountType.CURRENT_ASSET,
+    "Due to affiliates": Account.AccountType.CURRENT_LIABILITY,
+    "Owner distributions": Account.AccountType.EQUITY,
+    "Owner equity": Account.AccountType.EQUITY,
+    "Investment income": Account.AccountType.NON_OPERATING_REVENUE,
+}
+
+
+@dataclass
+class Books:
+    entity_id: uuid.UUID
+    ledger_entity: LedgerEntity
+    currency: Currency
+    accounts: dict[str, Account] = field(default_factory=dict)
+
+    def __getitem__(self, name: str) -> Account:
+        return self.accounts[name]
+
+
+def open_books(s, entity_id: uuid.UUID, name: str) -> Books:
+    """Create the library entity, its currency and the standard chart, and link the books
+    to the platform entity (one set of books per entity, enforced by ledger.entity_book)."""
+    le = LedgerEntity(name=name)
+    s.add(le)
+    s.flush()
+    # The library's ORM listeners do not accept textual SQL, so go to the connection.
+    s.connection().execute(
+        text("INSERT INTO ledger.entity_book (entity_id, ledger_entity_id) VALUES (:e, :l)"),
+        {"e": entity_id, "l": le.id},
+    )
+    currency = Currency(name="US Dollars", code="USD", entity_id=le.id)
+    s.add(currency)
+    s.flush()
+    books = Books(entity_id, le, currency)
+    for label, kind in STANDARD_CHART.items():
+        a = Account(name=label, account_type=kind, currency_id=currency.id, entity_id=le.id)
+        s.add(a)
+        books.accounts[label] = a
+    s.flush()
+    return books
+
+
+def draft(
+    s,
+    kind,
+    main: Account,
+    lines: list[tuple[Account, Decimal | str]],
+    *,
+    narration: str,
+    when: datetime | None = None,
+    credited: bool | None = None,
+):
+    """Build a library transaction with its line items, flushed but not posted."""
+    extra = {} if credited is None else {"credited": credited}
+    t = kind(
+        narration=narration,
+        transaction_date=when or datetime.now(),
+        account_id=main.id,
+        entity_id=main.entity_id,
+        **extra,
+    )
+    s.add(t)
+    s.flush()
+    for account, amount in lines:
+        li = LineItem(
+            narration=narration,
+            account_id=account.id,
+            amount=Decimal(amount),
+            entity_id=main.entity_id,
+        )
+        s.add(li)
+        s.flush()
+        t.line_items.add(li)
+    s.flush()
+    return t
+
+
+def record_context(
+    s,
+    transaction_id: int,
+    subledger: str,
+    *,
+    property_id: uuid.UUID | None = None,
+    space_id: uuid.UUID | None = None,
+    party_id: uuid.UUID | None = None,
+    agreement_id: uuid.UUID | None = None,
+    folio_window: str | None = None,
+    counterpart_transaction_id: int | None = None,
+) -> None:
+    # The library's ORM listeners do not accept textual SQL, so go to the connection.
+    s.connection().execute(
+        text(
+            "INSERT INTO ledger.posting_context (transaction_id, subledger, property_id, "
+            "space_id, party_id, agreement_id, folio_window, counterpart_transaction_id) "
+            "VALUES (:t, :sl, :pr, :sp, :pa, :ag, :fw, :cp)"
+        ),
+        {
+            "t": transaction_id,
+            "sl": subledger,
+            "pr": property_id,
+            "sp": space_id,
+            "pa": party_id,
+            "ag": agreement_id,
+            "fw": folio_window,
+            "cp": counterpart_transaction_id,
+        },
+    )
+
+
+def post(
+    s,
+    kind,
+    main: Account,
+    lines: list[tuple[Account, Decimal | str]],
+    *,
+    narration: str,
+    subledger: str,
+    when: datetime | None = None,
+    credited: bool | None = None,
+    **context,
+):
+    """Post a library transaction and record its context in the same database transaction.
+    The caller commits."""
+    t = draft(s, kind, main, lines, narration=narration, when=when, credited=credited)
+    record_context(s, t.id, subledger, **context)
+    t.post(s)
+    return t
+
+
+def post_intercompany(
+    s_from,
+    s_to,
+    *,
+    from_main: Account,
+    from_lines: list[tuple[Account, Decimal | str]],
+    to_main: Account,
+    to_lines: list[tuple[Account, Decimal | str]],
+    narration: str,
+    kind,
+    from_credited: bool = True,
+    to_credited: bool = False,
+):
+    """The two halves of an intercompany entry, each in its own entity's books, posted in
+    the same database transaction and linked to each other. Both sessions must share one
+    connection; the caller commits it, so both halves exist or neither does."""
+    t_from = draft(s_from, kind, from_main, from_lines, narration=narration, credited=from_credited)
+    t_to = draft(s_to, kind, to_main, to_lines, narration=narration, credited=to_credited)
+    record_context(s_from, t_from.id, "intercompany", counterpart_transaction_id=t_to.id)
+    record_context(s_to, t_to.id, "intercompany", counterpart_transaction_id=t_from.id)
+    t_from.post(s_from)
+    t_to.post(s_to)
+    return t_from, t_to
