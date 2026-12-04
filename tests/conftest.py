@@ -8,6 +8,7 @@ library commits as part of its API), get a fresh copy of the template for each t
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -88,3 +89,10 @@ def run_deferred_checks(session: Session) -> None:
     session.flush()
     session.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
     session.execute(text("SET CONSTRAINTS ALL DEFERRED"))
+
+
+@contextmanager
+def db_raises(session: Session, exc, match: str | None = None):
+    """Expect a database error inside a savepoint, so the test can keep using the session."""
+    with pytest.raises(exc, match=match), session.begin_nested():
+        yield
