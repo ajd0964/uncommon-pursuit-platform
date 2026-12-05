@@ -21,6 +21,7 @@ Rent Manager until two month-end closes reconcile to the cent.
 | Single-ledger proof: the four exit-gate scenarios (lot rent with late fee and partial payment, guest folio split to a company, CAM reconciliation, owner distribution) on one journal | Built |
 | Privacy controls: sign-in sessions carry identity into the database; row-level security limits every team to its own properties' people, spaces and books; password hashes and second-factor secrets readable only by the sign-in role; second-factor secrets sealed with AES-256-GCM under a rotating key ring; a secret ledger salt per environment (decision 0004) | Built |
 | Governance: canon standards as data with their citations (D02 §06 response clocks and authority guidelines, D24 rights deadlines), the D17 retention schedule, a jurisdiction rules library, a monthly append-only audit trail that records which columns changed but never their values, documents filed under shortcodes, legal holds that block erasure (decision 0005) | Built |
+| Agreements: the lot lease from draft to move-out; terms as signed versions; charges by ledger account; signatures over the filed document's digest with consent to electronic records; the lot held on the one calendar; renewals on the D02 clock; departures typed per D05 (decision 0006) | Built |
 | Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
 
 ## Principles in the code
