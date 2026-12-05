@@ -28,6 +28,7 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     "Food and beverage revenue": Account.AccountType.OPERATING_REVENUE,
     "CAM recoveries": Account.AccountType.OPERATING_REVENUE,
     "Common area expense": Account.AccountType.OPERATING_EXPENSE,
+    "Bank service charges": Account.AccountType.OPERATING_EXPENSE,
     "Due from affiliates": Account.AccountType.CURRENT_ASSET,
     "Due to affiliates": Account.AccountType.CURRENT_LIABILITY,
     "Owner distributions": Account.AccountType.EQUITY,
