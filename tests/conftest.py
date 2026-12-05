@@ -10,6 +10,9 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 
+# Tests run with the published development secrets; production refuses them (upp.config).
+os.environ.setdefault("UPP_ENV", "test")
+
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
@@ -96,3 +99,17 @@ def db_raises(session: Session, exc, match: str | None = None):
     """Expect a database error inside a savepoint, so the test can keep using the session."""
     with pytest.raises(exc, match=match), session.begin_nested():
         yield
+
+
+@contextmanager
+def as_role(session: Session, role: str, session_token: str | None = None):
+    """Run the block as a database role (upp_app, upp_auth), optionally carrying a sign-in
+    session token, as the doors and the sign-in service will."""
+    session.flush()
+    session.execute(text(f"SET ROLE {role}"))
+    session.execute(text("SELECT set_config('upp.session', :t, false)"), {"t": session_token or ""})
+    try:
+        yield session
+    finally:
+        session.execute(text("RESET ROLE"))
+        session.execute(text("SELECT set_config('upp.session', '', false)"))
