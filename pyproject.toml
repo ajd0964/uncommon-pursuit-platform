@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "alembic>=1.14,<2",
     "python-dateutil>=2.9",
+    "cryptography>=44,<47",
 ]
 
 [dependency-groups]

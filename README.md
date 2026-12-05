@@ -4,8 +4,9 @@ One platform for asset management and operations across manufactured housing, mu
 mixed use and hospitality: one identity, one inventory and one ledger, behind six front
 doors (guest, resident, team member, owner, investor, vendor).
 
-This repository holds Phase 0, the foundation. Nothing here is used at a property yet.
-Its purpose is to prove the single ledger before any property depends on it.
+This repository holds Phase 0, the foundation, and the Phase 1 build for the Kingsbrook
+Estates pilot. Nothing here is used at a property yet: Kingsbrook runs in parallel with
+Rent Manager until two month-end closes reconcile to the cent.
 
 ## What is built
 
@@ -18,6 +19,7 @@ Its purpose is to prove the single ledger before any property depends on it.
 | Identity: one party per person or organization with logged merges, effective-dated roles, households, consent ledger, dossier categories enforced, one sign-in per person with scrypt passwords and TOTP two-factor | Built |
 | Inventory: property profiles for all four asset classes, one space tree per property, categories, homes as assets placed on lots, one availability calendar that refuses any double booking, even under concurrency | Built |
 | Single-ledger proof: the four exit-gate scenarios (lot rent with late fee and partial payment, guest folio split to a company, CAM reconciliation, owner distribution) on one journal | Built |
+| Privacy controls: sign-in sessions carry identity into the database; row-level security limits every team to its own properties' people, spaces and books; password hashes and second-factor secrets readable only by the sign-in role; second-factor secrets sealed with AES-256-GCM under a rotating key ring; a secret ledger salt per environment (decision 0004) | Built |
 | Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
 
 ## Principles in the code
@@ -34,7 +36,13 @@ Its purpose is to prove the single ledger before any property depends on it.
 
 Requires Python 3.12+, [uv](https://docs.astral.sh/uv/) and PostgreSQL 16 (or Docker).
 
+Secrets come from the environment (`UPP_<NAME>` or `UPP_<NAME>_FILE`). Outside
+`UPP_ENV=development` or `test` the platform refuses to start without `UPP_DATA_KEYS`
+(`<id>:<base64 32-byte key>`, comma-separated, first one active) and `UPP_LEDGER_SALT`
+(32 characters or more). An unset `UPP_ENV` is treated as production.
+
 ```sh
+export UPP_ENV=development
 docker compose up -d db
 uv sync --group dev
 uv run alembic upgrade head      # migrates DATABASE_URL (default: local upp database)
