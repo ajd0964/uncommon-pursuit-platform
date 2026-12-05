@@ -35,6 +35,7 @@ from upp.identity.service import (
     record_consent,
     sign_in,
 )
+from upp.service import complete_inspection, plan_punch_list
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 LEASE_PDF = b"%PDF-1.7 Kingsbrook lot lease A-001"
@@ -232,6 +233,8 @@ def test_notice_and_move_out_end_the_lease_and_free_the_lot(session, ke):
     _signable(session, ke, lease)
     _sign_all(session, ke, lease)
     activate(session, lease)
+    punch, _ = plan_punch_list(session, lease, move_in_on=date(2027, 1, 1), items_total=12)
+    complete_inspection(session, punch, items_complete=12)
     record_move_in(session, lease, date(2027, 1, 1))
     guide_due = give_notice(
         session,
