@@ -1,0 +1,32 @@
+<article class="lease-doc" lang="en">
+<p class="lease-specimen">Specimen of the terms on record, prepared for the {{ t.community }} demonstration. Not a legal instrument.</p>
+<h1>Home Site Lease</h1>
+<p class="lease-ref">{{ t.community }} &middot; Lease {{ t.reference }} &middot; Version&nbsp;{{ t.version }}</p>
+
+<h2>The parties</h2>
+<p>This lease is between {{ t.issuer }} (&ldquo;the community&rdquo;) and {{ t.lessees | join(' and ') }} (&ldquo;the resident&rdquo;){% if t.occupants %}, with {{ t.occupants | join(' and ') }} also living in the home{% endif %}.</p>
+
+<h2>The home site</h2>
+<p>The community leases home site {{ t.home_site }} at {{ t.community }} to the resident, for the resident's manufactured home.</p>
+
+<h2>The term</h2>
+{% if t.month_to_month %}
+<p>The lease runs month to month from {{ t.starts_on.strftime('%B %-d, %Y') }}.{% if t.notice_days %} Either party may end it with {{ t.notice_days }} days' written notice.{% endif %}</p>
+{% else %}
+<p>The lease runs from {{ t.starts_on.strftime('%B %-d, %Y') }} through the day before {{ t.ends_on.strftime('%B %-d, %Y') }}.{% if t.notice_days %} Notice of non-renewal is {{ t.notice_days }} days.{% endif %}</p>
+{% endif %}
+
+<h2>Monthly charges</h2>
+<table class="lease-charges">
+<thead><tr><th scope="col">Charge</th><th scope="col">Amount</th><th scope="col">Due</th></tr></thead>
+<tbody>
+{% for c in t.charges %}
+<tr><td>{{ c.description }}</td><td>${{ '{:,.2f}'.format(c.amount) }}</td><td>{% if c.frequency == 'monthly' %}Day {{ c.due_day }} of each month{% else %}{{ c.frequency | replace('_', ' ') }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot><tr><th scope="row">Each month</th><td>${{ '{:,.2f}'.format(t.monthly_total) }}</td><td></td></tr></tfoot>
+</table>
+
+<h2>Signatures</h2>
+<p>Each resident named above signs this version. The lease takes effect on the platform when the last of them has signed.</p>
+</article>
