@@ -1,0 +1,24 @@
+{% extends "team/base.html" %}
+{% block title %}Requests{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Requests</h1><p class="sub">{{ open|length }} open, soonest clock first</p></div></header>
+{% if not open %}
+<div class="card quiet"><p class="figure-sm">Nothing open.</p><p class="muted u-mt-4px">Every request is answered and resolved.</p></div>
+{% else %}
+<ul class="list flush">
+  {% for r in open %}
+  <li><a class="item" href="/team/requests/{{ r.id }}">
+    <span class="what"><span class="title"><span class="dot {{ '' if (r.response_late or r.resolution_late or r.category == 'emergency_maintenance') else 'soft' }}"></span>{{ r.summary }}</span>
+      <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Lot {{ r.site }}{% endif %} · {{ r.category_name }}</span></span>
+    <span class="end small">{% if r.status == 'open' %}{% if r.response_late %}Response overdue{% else %}Respond by {{ r.response_due|clock(tz) }}{% endif %}{% elif r.resolution_due %}{% if r.resolution_late %}Resolution overdue{% else %}Resolve by {{ r.resolution_due|clock(tz) }}{% endif %}{% else %}In progress{% endif %}<span class="chev"></span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if done %}
+<h2 class="u-m-36px-0-6px">Recently resolved</h2>
+<ul class="list flush">
+  {% for r in done %}<li><a class="item" href="/team/requests/{{ r.id }}"><span class="what"><span class="title">{{ r.summary }}</span><span class="meta">{{ r.who or 'Resident' }} · resolved {{ r.resolved_at|clock(tz) }}</span></span><span class="end small muted">{{ 'Late' if r.resolution_late else 'On time' }}<span class="chev"></span></span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "resident/base.html" %}
+{% block title %}{{ r.summary }}{% endblock %}
+{% block main %}
+<p class="small"><a class="link" href="/requests">Requests</a></p>
+<header class="u-m-14px-0-24px"><h1 class="u-fs-28px">{{ r.summary }}</h1><p class="muted u-mt-6px">{{ status[r.status] }}</p></header>
+<div class="stack">
+  {% if r.status == 'open' %}
+  <div class="card band"><p class="u-fs-18px">Thank you. We have it, and we'll be in touch by {{ r.response_due|clock(tz) if r.response_due else 'the end of the day' }}.</p></div>
+  {% elif r.latest %}
+  <div class="card"><p class="eyebrow">{{ 'From the team' if r.status == 'responded' else 'Resolved' }}</p><p class="u-mt-8px u-fs-17px">{{ r.latest }}</p></div>
+  {% endif %}
+  {% if words %}<div class="card quiet"><p class="eyebrow">What you told us</p><p class="u-mt-8px">{{ words }}</p></div>{% endif %}
+  <p class="muted small">Sent {{ r.reported_at|clock(tz) }}.</p>
+</div>
+{% endblock %}

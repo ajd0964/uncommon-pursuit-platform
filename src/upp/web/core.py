@@ -1,0 +1,239 @@
+"""What every door shares: the request's database transaction under row-level security, the
+sign-in cookie, form protection and the templates (decision 0011).
+
+Every page runs in one database transaction as the doors' role (upp_app) carrying the
+caller's sign-in token, so the database alone decides what the caller may see and change.
+Ledger postings (a payment, the rent run) run through the platform's unit of work only
+after the caller's right to act has been confirmed under that same row-level security."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
+
+from fastapi import HTTPException, Request
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
+
+from upp.agreement.signing import charge_label
+from upp.config import SecretMissing, get_secret, is_production
+
+COOKIE = "upp_session"
+HERE = Path(__file__).parent
+templates = Jinja2Templates(directory=HERE / "templates")
+
+
+# Formatting ---------------------------------------------------------------------------------
+
+
+def money(value) -> str:
+    v = Decimal(value or 0)
+    sign = "-" if v < 0 else ""
+    return f"{sign}${abs(v):,.2f}"
+
+
+def day(value: date | datetime | None, fmt: str = "long") -> str:
+    if value is None:
+        return ""
+    if fmt == "short":
+        return f"{value:%b} {value.day}"
+    if fmt == "weekday":
+        return f"{value:%A}, {value:%B} {value.day}"
+    return f"{value:%B} {value.day}, {value.year}"
+
+
+def clock(value: datetime | None, tz: str | None = None) -> str:
+    """A time as a person says it, in the property's zone: "4:30 PM today", "Tuesday 9:00 AM"."""
+    if value is None:
+        return ""
+    zone = ZoneInfo(tz) if tz else None
+    local = value.astimezone(zone) if zone else value
+    now = datetime.now(zone) if zone else datetime.now(local.tzinfo)
+    t = f"{local:%I:%M %p}".lstrip("0")
+    delta = (local.date() - now.date()).days
+    if delta == 0:
+        return f"{t} today"
+    if delta == 1:
+        return f"{t} tomorrow"
+    if delta == -1:
+        return f"{t} yesterday"
+    if -6 <= delta < 0 or 1 < delta <= 6:
+        return f"{local:%A} {t}"
+    return f"{local:%b} {local.day}, {t}"
+
+
+def greeting(tz: str | None) -> str:
+    hour = datetime.now(ZoneInfo(tz) if tz else None).hour
+    if hour < 12:
+        return "Good morning"
+    if hour < 17:
+        return "Good afternoon"
+    return "Good evening"
+
+
+templates.env.filters.update(money=money, day=day, clock=clock)
+templates.env.globals.update(charge_label=charge_label)
+templates.env.globals.update(greeting=greeting)
+
+
+# Secrets and form protection ----------------------------------------------------------------
+
+_DEV_SECRET = "development-only-web-secret-not-for-production"
+
+
+def web_secret() -> bytes:
+    """Signs the form-protection tokens. Production refuses to start without its own."""
+    value = get_secret("WEB_SECRET")
+    if value is None:
+        if is_production():
+            raise SecretMissing("UPP_WEB_SECRET is required outside development and test")
+        value = _DEV_SECRET
+    elif is_production() and (len(value) < 32 or value == _DEV_SECRET):
+        raise SecretMissing("UPP_WEB_SECRET must be a secret of 32 characters or more")
+    return value.encode()
+
+
+def csrf_for(token: str) -> str:
+    return hmac.new(web_secret(), token.encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def same_origin(request: Request) -> bool:
+    """A form post must come from this site's own pages."""
+    origin = request.headers.get("origin") or request.headers.get("referer")
+    if not origin:
+        return True  # some privacy settings strip both; the form token still protects
+    host = request.headers.get("host", "")
+    return urlparse(origin).netloc == host
+
+
+async def form_of(request: Request, door: Door | None = None) -> dict:
+    """The posted form, after checking where it came from and, for a signed-in caller, its
+    form token."""
+    if not same_origin(request):
+        raise HTTPException(403, "This form came from another site.")
+    form = dict(await request.form())
+    if door is not None and not hmac.compare_digest(form.get("csrf", ""), door.csrf):
+        raise HTTPException(403, "This page expired. Please go back and try again.")
+    return form
+
+
+# The caller ---------------------------------------------------------------------------------
+
+
+@dataclass
+class Door:
+    """The signed-in caller and their transaction."""
+
+    session: Session
+    token: str
+    party_id: uuid.UUID
+    name: str
+    given_name: str
+    team_properties: list[uuid.UUID]
+
+    @property
+    def is_team(self) -> bool:
+        return bool(self.team_properties)
+
+    @property
+    def csrf(self) -> str:
+        return csrf_for(self.token)
+
+    def rows(self, sql: str, **params):
+        return self.session.execute(text(sql), params).mappings().all()
+
+    def row(self, sql: str, **params):
+        return self.session.execute(text(sql), params).mappings().one_or_none()
+
+    def value(self, sql: str, **params):
+        return self.session.execute(text(sql), params).scalar()
+
+
+class SignInRequired(Exception):
+    pass
+
+
+@contextmanager
+def transaction(engine: Engine, role: str, token: str | None = None) -> Iterator[Session]:
+    """One transaction as `role`, carrying the sign-in token. Commits on success."""
+    with engine.connect() as conn, conn.begin():
+        conn.execute(text(f"SET LOCAL ROLE {role}"))
+        conn.execute(text("SELECT set_config('upp.session', :t, true)"), {"t": token or ""})
+        session = Session(bind=conn, join_transaction_mode="create_savepoint")
+        try:
+            yield session
+            session.commit()  # releases the session's savepoint; the block commits
+        finally:
+            session.close()
+
+
+@contextmanager
+def door(request: Request) -> Iterator[Door]:
+    """The signed-in caller's transaction, or SignInRequired."""
+    token = request.cookies.get(COOKIE)
+    if not token:
+        raise SignInRequired
+    with transaction(request.app.state.engine, "upp_app", token) as s:
+        me = (
+            s.execute(
+                text(
+                    "SELECT p.id, p.given_name, p.family_name, p.preferred_name, "
+                    "governance.team_entities() AS team FROM identity.party p "
+                    "WHERE p.id = governance.actor_party()"
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if me is None:
+            raise SignInRequired
+        given = me["preferred_name"] or me["given_name"] or ""
+        yield Door(
+            session=s,
+            token=token,
+            party_id=me["id"],
+            name=" ".join(x for x in (me["given_name"], me["family_name"]) if x),
+            given_name=given,
+            team_properties=list(me["team"] or []),
+        )
+
+
+def page(request: Request, name: str, d: Door | None = None, **context):
+    context.setdefault("flash", FLASHES.get(request.query_params.get("done", "")))
+    return templates.TemplateResponse(request, name, {"me": d, **context})
+
+
+def go(url: str, done: str | None = None) -> RedirectResponse:
+    if done:
+        url += ("&" if "?" in url else "?") + f"done={done}"
+    return RedirectResponse(url, status_code=303)
+
+
+# Confirmations shown after an action. Fixed text, chosen by key, so a link cannot put
+# words in the platform's mouth.
+FLASHES: dict[str, tuple[str, str]] = {
+    "sent": ("ok", "The lease is on its way. They can sign it from their phone."),
+    "sent_all": ("ok", "Every waiting lease is on its way to its residents."),
+    "called": ("ok", "Noted. The call is on the record."),
+    "emailed": ("ok", "Noted. The email is on the record."),
+    "paid": ("ok", "Payment recorded and applied to the oldest charges first."),
+    "reported": ("ok", "Request recorded. The response clock has started."),
+    "responded": ("ok", "Response recorded."),
+    "resolved": ("ok", "Marked resolved. Thank you for closing the loop."),
+    "billed": ("ok", "Rent is billed for the month."),
+    "signed_out": ("ok", "You are signed out."),
+    "thanks_paid": ("ok", "Thank you. Your payment is recorded."),
+    "nothing_due": ("guidance", "There is nothing to pay right now."),
+}

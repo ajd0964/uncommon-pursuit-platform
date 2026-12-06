@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block door %}portal{% endblock %}
+{% block body %}
+<nav class="tabbar" aria-label="Your home">
+  <a href="/" {% if nav == 'home' %}aria-current="page"{% endif %}>Home</a>
+  <a href="/pay" {% if nav == 'pay' %}aria-current="page"{% endif %}>Pay</a>
+  <a href="/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Requests</a>
+  <a href="/account" {% if nav == 'account' %}aria-current="page"{% endif %}>Account</a>
+</nav>
+<div class="shell">
+  <main id="main" class="page">
+    {% include "_flash.html" %}
+    {% block main %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

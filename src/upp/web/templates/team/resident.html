@@ -1,0 +1,96 @@
+{% extends "team/base.html" %}
+{% block title %}{{ a.names or a.reference }}{% endblock %}
+{% block main %}
+<p class="small"><a class="link" href="/team/residents">Residents</a></p>
+<header class="head u-mt-14px">
+  <div><h1>{{ a.names or a.reference }}</h1>
+    <p class="sub">{% if a.site %}Lot {{ a.site }} · {% endif %}{{ status_words[a.status] }} · Lease {{ a.reference }}</p></div>
+</header>
+
+{% if problem == 'amount' %}<p class="note guidance u-mb-20px" role="alert">Please enter the amount received and how it was paid.</p>{% endif %}
+{% if problem == 'request' %}<p class="note guidance u-mb-20px" role="alert">Please choose what it is about, how it reached you, and write it in their words.</p>{% endif %}
+
+<div class="grid main-side">
+  <section class="stack-lg">
+
+    {% if a.status == 'draft' and a.site %}
+    <div class="card band stack">
+      <p class="eyebrow">The lease</p>
+      <p class="u-fs-18px">The lease has not been sent yet. Send it and {{ signers|length > 1 and 'each resident' or 'they' }} can sign from their phone. Billing starts once it is signed.</p>
+      <form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn" type="submit">Send the lease for signature</button></form>
+    </div>
+    {% elif a.status == 'pending_signature' %}
+    <div class="card stack">
+      <p class="eyebrow">Waiting for signature</p>
+      <ul class="list flush">
+        {% for s in signers %}<li class="item"><span class="what"><span class="title">{{ s.name }}</span></span><span class="end small {{ '' if s.signed_at else 'muted' }}">{% if s.signed_at %}Signed {{ s.signed_at|clock(tz) }}{% else %}Not yet signed{% endif %}</span></li>{% endfor %}
+      </ul>
+    </div>
+    {% elif welcome_due and not (moments.lease_execution_call and moments.lease_execution_email) %}
+    <div class="card band stack">
+      <p class="eyebrow">Welcome Home · Moment Two</p>
+      <p class="u-fs-18px">The lease is signed. A personal call and an email are owed today.</p>
+      <div class="actions">
+        {% for m, label in [('lease_execution_call', 'I called'), ('lease_execution_email', 'I sent the email')] %}
+        {% if moments[m] %}<span class="pill line">{{ 'Called' if m.endswith('call') else 'Emailed' }} {{ moments[m].done_at|clock(tz) }}</span>
+        {% else %}<form method="post" action="/team/residents/{{ a.id }}/welcome">{% include "team/_csrf.html" %}<input type="hidden" name="moment" value="{{ m }}"><button class="btn {{ '' if loop.first else 'quiet' }}" type="submit">{{ label }}</button></form>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div>
+      <h2 class="u-mb-6px">Account</h2>
+      {% if activity %}
+      <ul class="list flush">
+        {% for x in activity %}<li class="item"><span class="what"><span class="title">{{ charge_label(x.code, x.what) if x.code else x.what }}</span><span class="meta">{{ x.on_date|day('short') }}</span></span><span class="end num">{{ '' if x.kind == 'charge' else '−' }}{{ x.amount|money }}</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">Nothing billed or paid on the platform yet. The opening balance carried over from conversion is included in the balance.</p>{% endif %}
+    </div>
+
+    <div>
+      <h2 class="u-mb-6px">Requests</h2>
+      {% if requests %}
+      <ul class="list flush">{% for r in requests %}<li><a class="item" href="/team/requests/{{ r.id }}"><span class="what"><span class="title">{{ r.summary }}</span><span class="meta">{{ r.reported_at|clock(tz) }}</span></span><span class="end small">{{ r.status|replace('_', ' ')|capitalize }}<span class="chev"></span></span></a></li>{% endfor %}</ul>
+      {% else %}<p class="muted">None so far.</p>{% endif %}
+      <details class="u-mt-14px">
+        <summary class="linkbtn u-d-inline-block">Record a request for them</summary>
+        <form method="post" action="/team/residents/{{ a.id }}/request" class="card u-mt-14px">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">What is it about</span><select class="select" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">How it reached you</span><select class="select" name="channel">{% for k, l in channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">In their words</span><textarea class="textarea" name="their_words" required></textarea><span class="hint">Write it the way they said it. The response clock starts when you save.</span></label>
+          <div class="field"><button class="btn" type="submit">Save request</button></div>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">Balance</p>
+      <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
+      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}{% if deposit %} · Deposit held {{ deposit|money }}{% endif %}</p>
+      {% if can_take_payment and a.status != 'ended' %}
+      <details class="u-mt-16px">
+        <summary class="linkbtn u-d-inline-block">Record a payment</summary>
+        <form class="u-mt-14px" method="post" action="/team/residents/{{ a.id }}/payment">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
+          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
+          <div class="field"><button class="btn block" type="submit">Record payment</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% if charges %}
+    <div class="card">
+      <p class="eyebrow">Each month</p>
+      <ul class="list flush u-mt-6px">{% for c in charges %}<li class="item u-minh-44px u-p-10px-0"><span class="what">{{ charge_label(c.code, c.description) }}</span><span class="end num">{{ c.amount|money }}</span></li>{% endfor %}
+        <li class="item u-minh-44px u-p-10px-0"><span class="what title">Total</span><span class="end num title">{{ monthly|money }}</span></li></ul>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

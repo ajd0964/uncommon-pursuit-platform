@@ -1,0 +1,21 @@
+{% extends "resident/base.html" %}
+{% block title %}Request service{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>How can we help?</h1></header>
+<form method="post" action="/requests/new" class="stack-lg">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <fieldset class="u-bd-0 u-p-0 u-m-0">
+    <legend class="sr-only">What is it about</legend>
+    <div class="choices">
+      {% for k, label, hint in asks %}
+      <label class="choice"><input type="radio" name="kind" value="{{ k }}" {% if k == kind %}checked{% endif %}><span><b>{{ label }}</b><small>{{ hint }}</small></span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <label class="field"><span class="label">Tell us what's happening</span>
+    <textarea class="textarea" name="their_words" required placeholder="The kitchen faucet has been dripping since this morning."></textarea>
+    {% if problem == 'words' %}<span class="note guidance u-d-block u-mt-10px" role="alert">A few words help us bring the right tools the first time.</span>{% endif %}</label>
+  <p class="muted small">If anyone is in danger, call 911 first.</p>
+  <button class="btn block" type="submit">Send request</button>
+</form>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "resident/base.html" %}
+{% block title %}Account{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>{{ me.name }}</h1>{% if home %}<p class="muted u-mt-4px">{{ home.community }} · Home site {{ home.home_site }}</p>{% endif %}</header>
+<div class="stack-lg">
+  {% if home %}
+  <div class="card">
+    <ul class="list flush">
+      <li class="item"><span class="what">Each month</span><span class="end num">{{ home.monthly_total|money }}</span></li>
+      <li class="item"><span class="what">Balance</span><span class="end num">{{ home.balance|money }}</span></li>
+      {% if home.deposit_held %}<li class="item"><span class="what">Security deposit held</span><span class="end num">{{ home.deposit_held|money }}</span></li>{% endif %}
+      <li><a class="item" href="{{ '/lease' if home.status in ('pending_signature', 'active', 'notice_given') else '#' }}"><span class="what">Your lease</span><span class="end small muted">{{ {'draft': 'Being prepared', 'pending_signature': 'Ready to sign' if home.awaiting_my_signature else 'Signed by you', 'active': 'Signed', 'notice_given': 'Signed', 'ended': 'Ended'}[home.status] }}<span class="chev"></span></span></a></li>
+    </ul>
+  </div>
+  {% endif %}
+  <div>
+    <h2 class="u-mb-6px">History</h2>
+    {% if activity %}
+    <ul class="list flush">{% for x in activity %}<li class="item"><span class="what"><span class="title">{{ charge_label(x.code, x.what) if x.code else x.what }}</span><span class="meta">{{ x.on_date|day('short') }}</span></span><span class="end num">{{ '' if x.kind == 'charge' else '−' }}{{ x.amount|money }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Your charges and payments will appear here.</p>{% endif %}
+  </div>
+  <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="btn quiet block" type="submit">Sign out</button></form>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "resident/base.html" %}
+{% block title %}Your lease{% endblock %}
+{% block main %}
+<p class="small"><a class="link" href="/">Home</a></p>
+<header class="u-m-14px-0-20px"><h1 class="u-fs-30px">{{ 'Review and sign' if waiting else 'Your lease' }}</h1>
+  <p class="muted u-mt-6px">{{ packet.title }}</p></header>
+<div class="stack-lg">
+  <div class="lease-frame" aria-label="Lease document">{{ document|safe }}</div>
+  {% if waiting %}
+  <form method="post" action="/lease" class="stack-lg">
+    <input type="hidden" name="csrf" value="{{ me.csrf }}">
+    <input type="hidden" name="sha256" value="{{ packet.sha256.hex() }}">
+    {% if problem %}<p class="note guidance" role="alert">{{ problem }}</p>{% endif %}
+    <label class="check"><input type="checkbox" name="agree" value="yes" required><span>{{ disclosure }}</span></label>
+    <label class="field"><span class="label">Type your full name to sign</span>
+      <input class="input" name="typed_name" value="{{ typed or '' }}" autocomplete="name" placeholder="{{ me.name }}" required>
+      <span class="hint">Signing as {{ me.name }}. Your typed name is your signature on exactly the document above.</span></label>
+    <button class="btn block" type="submit">Sign lease</button>
+  </form>
+  {% else %}
+  <p><a class="link" href="/lease/document">Open a printable copy</a></p>
+  {% endif %}
+  <p class="fingerprint">Document fingerprint (SHA-256): {{ packet.sha256.hex() }}</p>
+</div>
+{% endblock %}

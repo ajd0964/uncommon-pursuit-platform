@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ packet.title }}{% endblock %}
+{% block body %}
+<main id="main" class="page u-pb-48px">{{ document|safe }}
+<p class="fingerprint u-mt-24px">Document fingerprint (SHA-256): {{ packet.sha256.hex() }}</p>
+<p class="u-mt-20px"><a class="link" href="/lease">Back</a></p></main>
+{% endblock %}

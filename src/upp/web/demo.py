@@ -1,0 +1,502 @@
+"""A synthetic Kingsbrook for showing the doors: every name, figure and request is invented.
+
+Builds the community the way the real one was built: a month-end pull in Rent Manager's
+shapes goes through the conversion (decision 0010), so the demonstration starts where the
+Kingsbrook MVP+ starts, with every lease a draft. It then gives the synthetic residents
+names, opens sign-ins for a team member and a few residents, signs a handful of leases
+through the real signing path, and reports some service requests.
+
+    UPP_ENV=development uv run python -m upp.web.demo
+
+Refuses to run outside development and test. Sign in afterwards with the logins printed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import sys
+import tempfile
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
+
+from upp.agreement.signing import send_lease, sign_lease, signing_packet
+from upp.config import environment
+from upp.conversion import convert, load_pull
+from upp.db import make_engine
+from upp.identity.service import create_account, create_person, grant_role, sign_in
+from upp.ledger import ledger_engine
+from upp.ledger.books import use_books
+from upp.ledger.engine import unit_of_work
+from upp.service.service import report_issue
+from upp.web.core import transaction
+
+AS_OF = date(2026, 11, 30)
+SHORTCODE = "KBX"
+PASSWORD = "welcome home"
+
+GIVEN = [
+    "Maria",
+    "James",
+    "Linda",
+    "Robert",
+    "Patricia",
+    "Michael",
+    "Barbara",
+    "William",
+    "Elizabeth",
+    "David",
+    "Jennifer",
+    "Richard",
+    "Susan",
+    "Joseph",
+    "Jessica",
+    "Thomas",
+    "Sarah",
+    "Charles",
+    "Karen",
+    "Daniel",
+    "Nancy",
+    "Matthew",
+    "Lisa",
+    "Anthony",
+    "Betty",
+    "Mark",
+    "Sandra",
+    "Donald",
+    "Ashley",
+    "Steven",
+    "Kimberly",
+    "Paul",
+    "Donna",
+    "Andrew",
+    "Emily",
+    "Joshua",
+    "Carol",
+    "Kenneth",
+    "Michelle",
+    "Kevin",
+    "Amanda",
+    "Brian",
+    "Melissa",
+    "George",
+    "Deborah",
+    "Timothy",
+    "Stephanie",
+    "Ronald",
+    "Rebecca",
+    "Jason",
+    "Laura",
+    "Edward",
+    "Helen",
+    "Jeffrey",
+    "Sharon",
+    "Ryan",
+    "Cynthia",
+    "Jacob",
+    "Kathleen",
+    "Gary",
+    "Amy",
+    "Nicholas",
+    "Shirley",
+    "Eric",
+    "Angela",
+    "Jonathan",
+    "Anna",
+    "Stephen",
+    "Ruth",
+    "Larry",
+    "Brenda",
+    "Justin",
+    "Pamela",
+    "Scott",
+    "Nicole",
+    "Brandon",
+    "Katherine",
+    "Benjamin",
+    "Samantha",
+    "Samuel",
+    "Christine",
+    "Gregory",
+    "Emma",
+    "Alexander",
+    "Catherine",
+    "Frank",
+    "Debra",
+    "Patrick",
+    "Virginia",
+    "Raymond",
+    "Rachel",
+    "Jack",
+    "Carolyn",
+    "Dennis",
+    "Janet",
+    "Jerry",
+    "Maria",
+    "Tyler",
+    "Heather",
+    "Aaron",
+    "Diane",
+    "Jose",
+    "Julie",
+    "Adam",
+    "Joyce",
+    "Nathan",
+    "Victoria",
+]
+FAMILY = [
+    "Alvarez",
+    "Bennett",
+    "Carter",
+    "Delgado",
+    "Ellis",
+    "Foster",
+    "Garcia",
+    "Hughes",
+    "Ingram",
+    "Jensen",
+    "Keller",
+    "Lawson",
+    "Morales",
+    "Nguyen",
+    "Owens",
+    "Patel",
+    "Quinn",
+    "Ramirez",
+    "Sullivan",
+    "Turner",
+    "Underwood",
+    "Vasquez",
+    "Walsh",
+    "Young",
+    "Zimmerman",
+    "Abbott",
+    "Brooks",
+    "Castillo",
+    "Dawson",
+    "Everett",
+    "Fleming",
+    "Grant",
+    "Harper",
+    "Iverson",
+    "Jordan",
+    "Kowalski",
+    "Lindqvist",
+    "Mendoza",
+    "Novak",
+    "Ortega",
+    "Park",
+    "Reyes",
+    "Santos",
+    "Thornton",
+    "Vance",
+    "Whitaker",
+    "Archer",
+    "Blake",
+    "Chen",
+    "Dunn",
+    "Espinoza",
+    "Fitzgerald",
+    "Gallagher",
+    "Hayes",
+    "Kim",
+    "Larsen",
+    "Murphy",
+    "Nash",
+    "O'Brien",
+    "Pruitt",
+    "Rhodes",
+    "Shaw",
+    "Tate",
+    "Valdez",
+    "Wells",
+]
+
+
+def _write(folder: Path, name: str, data) -> None:
+    (folder / name).write_text(json.dumps(data))
+
+
+def synthetic_pull(folder: Path, rng: random.Random, sites: int = 233, occupied: int = 214):
+    """A month-end pull in Rent Manager's shapes, wholly invented."""
+    t = AS_OF.isoformat()
+    _write(folder, "properties.json", [{"Name": "Kingsbrook Estates"}])
+    _write(
+        folder,
+        "unittypes.json",
+        [{"UnitTypeID": 1, "Name": "Single section"}, {"UnitTypeID": 2, "Name": "Multi section"}],
+    )
+    _write(
+        folder,
+        "units_all.json",
+        [
+            {"UnitID": u, "Name": f"{u:03d}", "UnitTypeID": 1 if u % 3 else 2}
+            for u in range(1, sites + 1)
+        ],
+    )
+    taken = sorted(rng.sample(range(1, sites + 1), occupied))
+    leases, roll, aged, deposits = [], [], [], []
+    for n, unit in enumerate(taken):
+        tenant, display = 1000 + n, 500 + n
+        move_in = date(2004, 1, 1) + timedelta(
+            days=rng.randrange(0, (AS_OF - date(2004, 1, 1)).days)
+        )
+        leases.append(
+            {"TenantID": tenant, "Leases": [{"UnitID": unit, "MoveInDate": f"{move_in}T00:00:00"}]}
+        )
+        rent = 612.0 if unit % 3 else 689.0
+        roll.append({"CustomerID": tenant, "CustomerDisplayID": display, "ct2": rent, "ct73": 11.0})
+        if rng.random() < 0.16:
+            owed = rng.choice([rent + 11, rent + 11, 2 * (rent + 11), 75.0, 150.0, 311.5])
+            aged.append(
+                {
+                    "AccountsAccountID": tenant,
+                    "CustomersCustomerDisplayID": display,
+                    "TotalLeft": owed,
+                }
+            )
+        elif rng.random() < 0.04:
+            aged.append(
+                {
+                    "AccountsAccountID": tenant,
+                    "CustomersCustomerDisplayID": display,
+                    "TotalLeft": -50.0,
+                }
+            )
+        if rng.random() < 0.7:
+            deposits.append(
+                {"AccountsAccountID": tenant, "CustomersCustomerDisplayID": display, "Held": rent}
+            )
+    aged.append({"AccountsAccountID": 999, "CustomersCustomerDisplayID": 499, "TotalLeft": 420.0})
+    _write(folder, "tenants_kb_current_leases.json", leases)
+    _write(
+        folder,
+        "chargetypes.json",
+        [
+            {"ChargeTypeID": 2, "Name": "RC-L", "GLAccountID": 400},
+            {"ChargeTypeID": 73, "Name": "TRASH", "GLAccountID": 430},
+        ],
+    )
+    _write(
+        folder,
+        "glaccounts_all.json",
+        [
+            {"GLAccountID": 400, "Reference": "400.01", "Name": "Rental Income"},
+            {"GLAccountID": 430, "Reference": "450.50", "Name": "Waste/Trash Removal"},
+        ],
+    )
+    _write(folder, f"report67_RentRoll_{t}.json", {"Grid1": roll})
+    _write(folder, f"report78_AgedReceivables_{t}.json", {"Grid1": aged})
+    _write(folder, f"report83_securitydeposit_{t}.json", {"Grid1": deposits})
+    ar = round(sum(a["TotalLeft"] for a in aged), 2)
+    dep = round(sum(d["Held"] for d in deposits), 2)
+    bank, income, trash = 184_250.00, 1_496_310.00, 25_740.00
+    equity = round(bank + ar - dep - income - trash, 2)
+
+    def tb(name, kind, amount):
+        return {
+            "GLAccountName": name,
+            "GLAccountTypeName": kind,
+            "Debit": amount if amount > 0 else 0.0,
+            "Credit": -amount if amount < 0 else 0.0,
+        }
+
+    _write(
+        folder,
+        f"trialbalance_163_{t}.json",
+        {
+            "Grid1": [
+                tb("100.03 Operating Bank", "Bank", bank),
+                tb("110 Accounts Receivable", "Accounts Receivable", ar),
+                tb("240 Tenant Deposits", "Other Current Liability", -dep),
+                tb("301 Retained Earnings", "Equity", -equity),
+                tb("400.01 Rental Income", "Income", -income),
+                tb("450.50 Waste/Trash Removal", "Income", -trash),
+            ]
+        },
+    )
+
+
+def _account(s: Session, party, login: str, role: str, entity) -> None:
+    acct = create_account(s, party, login, PASSWORD)
+    # Demonstration accounts sign in with a password alone; real ones keep the second factor.
+    s.execute(
+        text("UPDATE identity.user_account SET mfa_required = false WHERE id = :a"), {"a": acct}
+    )
+
+
+def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
+    rng = random.Random(seed)
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        synthetic_pull(folder, rng)
+        pull = load_pull(folder, AS_OF)
+    conv = convert(plain, ledger, pull, shortcode=SHORTCODE)
+    prop = conv.property_id
+
+    # Names for the synthetic residents, in place of the conversion's pseudonyms.
+    names = [(g, f) for g in GIVEN for f in FAMILY]
+    rng.shuffle(names)
+    with Session(plain) as s:
+        s.execute(
+            text("UPDATE entity.entity SET display_name = 'Kingsbrook Estates' WHERE id = :p"),
+            {"p": prop},
+        )
+        s.execute(
+            text(
+                "UPDATE inventory.property_profile SET address_line1 = '1 Kingsbrook Drive', "
+                "locality = 'Demonstration', postal_code = '00000' WHERE entity_id = :p"
+            ),
+            {"p": prop},
+        )
+        parties = s.execute(
+            text(
+                "SELECT DISTINCT ap.party_id FROM agreement.agreement_party ap "
+                "JOIN agreement.agreement a ON a.id = ap.agreement_id "
+                "WHERE a.property_id = :p ORDER BY 1"
+            ),
+            {"p": prop},
+        ).scalars()
+        for party, (given, family) in zip(parties, names, strict=False):
+            s.execute(
+                text("UPDATE identity.party SET given_name = :g, family_name = :f WHERE id = :p"),
+                {"g": given, "f": family, "p": party},
+            )
+        # The team member who runs the console.
+        jordan = create_person(s, "Jordan", "Reyes", registered_at=prop)
+        grant_role(s, jordan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+        _account(s, jordan, "jordan@kingsbrook.example", "team_member", prop)
+        # Residents with sign-ins: the first few current leases by home site.
+        homes = s.execute(
+            text(
+                "SELECT a.id, ap.party_id, p.given_name, p.family_name, sp.code "
+                "FROM agreement.agreement a JOIN agreement.agreement_party ap "
+                "ON ap.agreement_id = a.id AND ap.role = 'lessee' "
+                "JOIN identity.party p ON p.id = ap.party_id "
+                "JOIN agreement.agreement_space x ON x.agreement_id = a.id "
+                "JOIN inventory.space sp ON sp.id = x.space_id "
+                "WHERE a.property_id = :p ORDER BY sp.code"
+            ),
+            {"p": prop},
+        ).all()
+        logins = []
+        for h in homes[:8]:
+            login = f"{h.given_name}.{h.family_name}@kingsbrook.example".lower().replace("'", "")
+            _account(s, h.party_id, login, "resident", prop)
+            logins.append((login, h))
+        s.commit()
+
+    # The operating bank account, so payments have somewhere to land.
+    with unit_of_work(ledger) as ls:
+        books = use_books(ls, prop)
+        ls.connection().execute(
+            text(
+                "INSERT INTO ledger.bank_account (entity_id, ledger_account_id, name, institution, "
+                "account_last4, is_trust, purpose, opened_on) VALUES (:e, :l, 'Operating', "
+                "'Demonstration Bank', '0000', false, 'operating', '2026-01-01')"
+            ),
+            {"e": prop, "l": books["Operating bank"].id},
+        )
+
+    def signed_in(login: str) -> str:
+        with transaction(plain, "upp_auth") as s:
+            return sign_in(s, login, PASSWORD).session_token
+
+    team_token = signed_in("jordan@kingsbrook.example")
+    # Three residents have signed already. The first lease stays a draft and the second is
+    # sent and waiting, so the whole flow can be shown from the start.
+    for login, h in logins[2:5]:
+        with transaction(plain, "upp_app", team_token) as s:
+            send_lease(s, h.id, actor="demo")
+        with transaction(plain, "upp_app", signed_in(login)) as s:
+            packet = signing_packet(s, h.id)
+            sign_lease(
+                s,
+                h.id,
+                typed_name=f"{h.given_name} {h.family_name}",
+                shown_sha256=packet["sha256"].hex(),
+                agreed_to_electronic_records=True,
+                device={"ip": "198.51.100.1", "user_agent": "demonstration seed"},
+            )
+    with transaction(plain, "upp_app", team_token) as s:
+        send_lease(s, logins[1][1].id, actor="demo")  # sent, waiting for the resident
+
+    # Service requests, in residents' words.
+    now = datetime.now(UTC)
+    asks = [
+        (
+            homes[10],
+            "routine_maintenance",
+            "The outdoor spigot by the driveway won't shut off "
+            "all the way. It's been dripping since yesterday.",
+            timedelta(hours=5),
+        ),
+        (
+            homes[25],
+            "resident_inquiry",
+            "Could someone tell me when the pool opens for the "
+            "season? My grandchildren are visiting in May.",
+            timedelta(hours=1),
+        ),
+        (
+            homes[40],
+            "noise_neighbor",
+            "There has been a dog barking late at night two doors "
+            "down. I didn't want to knock on their door myself.",
+            timedelta(minutes=30),
+        ),
+        (
+            logins[0][1],
+            "routine_maintenance",
+            "The streetlight in front of my home flickers after dark.",
+            timedelta(minutes=20),
+        ),
+    ]
+    with Session(plain) as s:
+        for h, category, words, ago in asks:
+            report_issue(
+                s,
+                property_id=prop,
+                category=category,
+                channel="phone" if category != "routine_maintenance" else "portal",
+                summary=words.split(".")[0][:80],
+                their_words=words,
+                party_id=h.party_id,
+                agreement_id=h.id,
+                reported_at=now - ago,
+                actor="demo",
+            )
+        s.commit()
+    return {"property": prop, "logins": logins}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.parse_args(argv)
+    if environment() not in ("development", "test"):
+        print("The demonstration builds only in development or test.", file=sys.stderr)
+        return 2
+    plain = make_engine()
+    with plain.connect() as c:
+        exists = c.execute(
+            text("SELECT EXISTS (SELECT 1 FROM entity.entity WHERE shortcode = :s)"),
+            {"s": SHORTCODE},
+        ).scalar()
+    if exists:
+        print("The demonstration community already exists. Use a fresh database.")
+        return 1
+    result = build(plain, ledger_engine())
+    print("Synthetic Kingsbrook is ready. Password for every sign-in:", PASSWORD)
+    print("  Team console:    jordan@kingsbrook.example")
+    for login, h in result["logins"][:5]:
+        print(f"  Resident, {h.code}: {login}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

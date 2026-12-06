@@ -1,0 +1,76 @@
+{% extends "team/base.html" %}
+{% block title %}Today · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<header class="head">
+  <div>
+    <p class="eyebrow">{{ today|day('weekday') }}</p>
+    <h1 class="u-mt-8px">{{ greeting(tz) }}, {{ me.given_name }}.</h1>
+  </div>
+  <form class="only-narrow" method="post" action="/sign-out">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Sign out</button></form>
+</header>
+
+<div class="grid main-side">
+  <section class="stack-lg">
+    <div>
+      <div class="row u-mb-6px"><h2>Needs you now</h2></div>
+      {% set nothing = not requests and not welcome and not drafts %}
+      {% if nothing %}
+      <div class="card quiet"><p class="figure-sm">You are clear.</p><p class="muted u-mt-4px">Nothing is waiting on a person right now.</p></div>
+      {% else %}
+      <ul class="list flush">
+        {% for r in requests %}
+        <li><a class="item" href="/team/requests/{{ r.id }}">
+          <span class="what"><span class="title"><span class="dot {{ '' if (r.response_late or r.resolution_late or r.category == 'emergency_maintenance') else 'soft' }}"></span>{{ r.summary }}</span>
+            <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Lot {{ r.site }}{% endif %}</span></span>
+          <span class="end small">{% if r.status == 'open' and r.response_late %}Response overdue{% elif r.status == 'open' %}Respond by {{ r.response_due|clock(tz) }}{% elif r.resolution_late %}Resolution overdue{% else %}Resolve by {{ r.resolution_due|clock(tz) }}{% endif %}<span class="chev"></span></span>
+        </a></li>
+        {% endfor %}
+        {% for w in welcome %}
+        <li><div class="item stackable">
+          <a class="what" href="/team/residents/{{ w.id }}"><span class="title"><span class="dot noir"></span>Welcome {{ w.names }}</span>
+            <span class="meta">Lease signed {{ w.activated_at|clock(tz) }}{% if w.site %} · Lot {{ w.site }}{% endif %}. A call and an email today.</span></a>
+          <span class="end actions">
+            {% for m, label, done in [('lease_execution_call', 'Called', w.called), ('lease_execution_email', 'Emailed', w.emailed)] %}
+            {% if not done %}<form method="post" action="/team/residents/{{ w.id }}/welcome">{% include "team/_csrf.html" %}<input type="hidden" name="moment" value="{{ m }}"><input type="hidden" name="back" value="/team"><button class="btn quiet small" type="submit">{{ label }}</button></form>{% endif %}
+            {% endfor %}
+          </span>
+        </div></li>
+        {% endfor %}
+        {% if drafts %}
+        <li><div class="item stackable">
+          <span class="what"><span class="title"><span class="dot soft"></span>{{ drafts|length }} lease{{ '' if drafts|length == 1 else 's' }} ready to send for signature</span>
+            <span class="meta">Each resident signs from their phone. A lease is billed once it is signed.</span></span>
+          <span class="end"><form method="post" action="/team/leases/send-all">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send {{ 'it' if drafts|length == 1 else 'all' }}</button></form></span>
+        </div></li>
+        {% endif %}
+      </ul>
+      {% endif %}
+    </div>
+
+    <div>
+      <h2 class="u-mb-6px">Coming up</h2>
+      <ul class="list flush">
+        <li><a class="item" href="/team/residents?show=waiting"><span class="what"><span class="title">Waiting for residents to sign</span><span class="meta">Sent and not yet signed by everyone on the lease</span></span><span class="end num">{{ pending|length }}<span class="chev"></span></span></a></li>
+        <li><a class="item" href="/team/residents?show=owing"><span class="what"><span class="title">Open balances to reach personally</span><span class="meta">The first conversation is a call, not a notice</span></span><span class="end num">{{ owing|length }}<span class="chev"></span></span></a></li>
+        <li><a class="item" href="/team/billing"><span class="what"><span class="title">Rent for the month</span><span class="meta">Bill active leases in one step</span></span><span class="end"><span class="chev"></span></span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <aside class="stack">
+    {% if standard %}
+    <div class="card band">
+      <p class="eyebrow">Standard of the Day · {{ standard.number }} of 7</p>
+      <p class="display u-fs-26px u-lh-1-2 u-mt-10px">{{ standard.name }}</p>
+      <p class="muted small u-mt-10px">For today's Lineup.</p>
+    </div>
+    {% endif %}
+    <div class="kpis u-cols-two">
+      <div class="kpi"><p class="eyebrow">Homes</p><p class="figure-sm num">{{ occupied }}<span class="muted u-fs-15px"> / {{ lots }}</span></p></div>
+      <div class="kpi"><p class="eyebrow">Leases active</p><p class="figure-sm num">{{ active }}</p></div>
+      <div class="kpi"><p class="eyebrow">Open requests</p><p class="figure-sm num">{{ open_requests }}</p></div>
+      <div class="kpi"><p class="eyebrow">Owed</p><p class="figure-sm num">{{ owed|money }}</p></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
