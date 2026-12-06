@@ -20,8 +20,10 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     "City ledger": Account.AccountType.RECEIVABLE,
     "Tenant receivables": Account.AccountType.RECEIVABLE,
     "Vendor payables": Account.AccountType.PAYABLE,
+    "Security deposits held": Account.AccountType.CURRENT_LIABILITY,
     "Lot rent": Account.AccountType.OPERATING_REVENUE,
     "Late fees": Account.AccountType.OPERATING_REVENUE,
+    "Damage recoveries": Account.AccountType.OPERATING_REVENUE,
     "Rooms revenue": Account.AccountType.OPERATING_REVENUE,
     "Food and beverage revenue": Account.AccountType.OPERATING_REVENUE,
     "CAM recoveries": Account.AccountType.OPERATING_REVENUE,
@@ -89,6 +91,31 @@ def use_books(s, entity_id: uuid.UUID) -> Books:
     return books
 
 
+def ensure_reporting_period(s, ledger_entity_id: int, when: datetime) -> None:
+    """Open the entity's reporting period for the calendar year of `when` if it has none,
+    so a posting dated in a new year does not fail. Closing a period remains a deliberate
+    act, enforced in the database (decision 0002)."""
+    from python_accounting.models import ReportingPeriod
+
+    year = ReportingPeriod.date_year(when, s.entity)
+    exists = (
+        s.query(ReportingPeriod)
+        .filter(
+            ReportingPeriod.entity_id == ledger_entity_id,
+            ReportingPeriod.calendar_year == year,
+        )
+        .first()
+    )
+    if exists is None:
+        count = (
+            s.query(ReportingPeriod).filter(ReportingPeriod.entity_id == ledger_entity_id).count()
+        )
+        s.add(
+            ReportingPeriod(calendar_year=year, period_count=count + 1, entity_id=ledger_entity_id)
+        )
+        s.flush()
+
+
 def draft(
     s,
     kind,
@@ -101,6 +128,7 @@ def draft(
 ):
     """Build a library transaction with its line items, flushed but not posted."""
     extra = {} if credited is None else {"credited": credited}
+    ensure_reporting_period(s, main.entity_id, when or datetime.now())
     t = kind(
         narration=narration,
         transaction_date=when or datetime.now(),
