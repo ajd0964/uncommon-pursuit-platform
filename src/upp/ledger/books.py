@@ -86,6 +86,10 @@ def use_books(s, entity_id: uuid.UUID) -> Books:
     by_name = {a.name.lower(): a for a in s.query(Account).filter(Account.entity_id == le.id).all()}
     currency = s.query(Currency).filter(Currency.entity_id == le.id).first()
     books = Books(entity_id, le, currency)
+    # Every account of the entity, under its own name: the standard chart and any account a
+    # conversion added (a converted lease's charge may post to one).
+    for account in by_name.values():
+        books.accounts[account.name] = account
     for label in STANDARD_CHART:
         if label.lower() in by_name:
             books.accounts[label] = by_name[label.lower()]
