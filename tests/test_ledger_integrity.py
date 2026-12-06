@@ -249,10 +249,12 @@ def test_the_ledger_writer_cannot_write_the_chain(posted, ledger_url):
         eng.dispose()
 
 
-def test_the_application_role_can_read_but_not_write_the_ledger(posted, ledger_url):
+def test_the_application_role_cannot_write_the_ledger(posted, ledger_url):
+    # What the application role may read is scoped by property (decision 0004,
+    # tests/test_privacy_controls.py); with no signed-in team member it reads nothing.
     eng = _as_role(ledger_url, "upp_app")
     try:
-        assert sql(eng, "SELECT count(*) FROM ledger.ledger").scalar_one() == 4
+        assert sql(eng, "SELECT count(*) FROM ledger.ledger").scalar_one() == 0
         with pytest.raises(ProgrammingError, match="permission denied"):
             sql(
                 eng,
