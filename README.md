@@ -26,6 +26,7 @@ Rent Manager until two month-end closes reconcile to the cent.
 | Service: one record for every need from any channel with D02 §06 response and resolution clocks fixed at reporting, work orders with resident-facing summaries and bounded vendor access, the five-step Recovery Sequence held in order, gestures over the authority guideline logged with their judgment, keys refused before a complete punch list, incident clocks from discovery, the Daily Lineup with the Seven Standards in rotation (decision 0008) | Built |
 | Bank reconciliation: OFX and CSV statements filed and refused when for another account or out of balance, lines kept once by the bank's id, automatic exact and same-day batch matching against the journal, reconciliation complete only at zero difference and then fixed (decision 0009) | Built |
 | Parallel run: Rent Manager month-end exports filed and compared to the platform figure by figure (tenant balances, deposits, trial balance), every exception recorded, cutover ready only after two consecutive month ends tie to the cent (decision 0009) | Built |
+| Conversion: a property stood up from a Rent Manager month-end pull, residents under pseudonyms, opening balances by lease, Rent Manager's own gaps posted and named, then tied out (Kingsbrook MVP+, decision 0010) | Built |
 | Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
 
 ## Principles in the code
