@@ -1,0 +1,361 @@
+"""The resident portal (F03.04): the resident's own home, in as few steps as possible.
+
+Paying and asking for service are each two taps from the home screen (D16 §05, F01.11).
+The resident never sees the back end: no work order numbers, no ledger codes, no account
+references (D16 §03 Rule 1). Words follow The Register (D15 v80): home site, not lot;
+service request, not work order; open balance, never past due."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from sqlalchemy import text
+
+from upp.agreement.signing import (
+    ELECTRONIC_RECORDS_DISCLOSURE,
+    SigningRefused,
+    sign_lease,
+    signing_packet,
+)
+from upp.config import environment
+from upp.receivables.service import record_payment
+from upp.service.service import report_issue
+from upp.web.core import Door, door, form_of, go, page
+
+router = APIRouter()
+
+# What a resident can ask for, in their words, not ours.
+ASKS = [
+    ("routine_maintenance", "Something needs fixing", "Our team responds within four hours"),
+    (
+        "emergency_maintenance",
+        "Something urgent",
+        "Water, gas, electrical or safety. We are on site within the hour",
+    ),
+    ("resident_inquiry", "A question", "For the community office"),
+    ("noise_neighbor", "A neighbor concern", "Handled personally and privately"),
+]
+
+STATUS = {
+    "open": "Received",
+    "responded": "In progress",
+    "resolved": "Resolved",
+    "closed": "Resolved",
+    "cancelled": "Withdrawn",
+}
+
+
+def demo_payments() -> bool:
+    """No card or bank rail is connected yet (each needs its own D16 §03 evaluation), so
+    payments in the portal are demonstration entries, offered only outside production."""
+    return environment() in ("development", "test")
+
+
+class resident_door:
+    def __init__(self, request: Request):
+        self.request = request
+
+    def __enter__(self) -> Door:
+        self.cm = door(self.request)
+        d = self.cm.__enter__()
+        if d.is_team:
+            self.cm.__exit__(None, None, None)
+            raise HTTPException(303, headers={"Location": "/team"})
+        return d
+
+    def __exit__(self, *exc):
+        return self.cm.__exit__(*exc)
+
+
+def my_home(d: Door) -> dict | None:
+    rows = d.rows("SELECT * FROM agreement.my_homes()")
+    return dict(rows[0]) if rows else None
+
+
+def my_requests(d: Door, limit: int = 20) -> list[dict]:
+    return [
+        dict(r)
+        for r in d.rows(
+            "SELECT i.id, i.summary, i.category, i.status, i.reported_at, i.response_due, "
+            "i.responded_at, i.resolved_at, (SELECT u.note FROM service.my_updates() u "
+            " WHERE u.issue_id = i.id ORDER BY u.at DESC LIMIT 1) AS latest "
+            "FROM service.service_issue i WHERE i.party_id = :p "
+            "ORDER BY i.status IN ('resolved', 'closed', 'cancelled'), i.reported_at DESC "
+            "LIMIT :n",
+            p=d.party_id,
+            n=limit,
+        )
+    ]
+
+
+def next_due(d: Door, agreement_id: uuid.UUID):
+    return d.row(
+        "SELECT due_on, sum(open_amount) AS amount FROM ledger.open_charge "
+        "WHERE agreement_id = :a AND open_amount > 0 GROUP BY due_on ORDER BY due_on LIMIT 1",
+        a=agreement_id,
+    )
+
+
+def _ctx(d: Door, nav: str) -> dict:
+    home = my_home(d)
+    return {"home": home, "nav": nav, "tz": home["time_zone"] if home else None}
+
+
+@router.get("/")
+def home(request: Request):
+    with door(request) as d:
+        if d.is_team:
+            return go("/team")
+        ctx = _ctx(d, "home")
+        due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
+        return page(
+            request,
+            "resident/home.html",
+            d,
+            **ctx,
+            due=due,
+            requests=[r for r in my_requests(d, 3) if r["status"] in ("open", "responded")],
+        )
+
+
+# Pay ---------------------------------------------------------------------------------------
+
+
+@router.get("/pay")
+def pay(request: Request):
+    with resident_door(request) as d:
+        ctx = _ctx(d, "pay")
+        due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
+        return page(request, "resident/pay.html", d, **ctx, due=due, demo=demo_payments())
+
+
+@router.post("/pay")
+async def pay_submit(request: Request):
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        home_ = my_home(d)
+        if home_ is None or not demo_payments():
+            raise HTTPException(404)
+        try:
+            amount = Decimal(form.get("amount", "0")).quantize(Decimal("0.01"))
+        except InvalidOperation:
+            amount = Decimal(0)
+        if amount <= 0:
+            return go("/pay", "nothing_due")
+        today = datetime.now(ZoneInfo(home_["time_zone"])).date()
+    # The resident's own agreement is confirmed above under row-level security; the bank
+    # account it pays into is the community's, which the resident cannot read.
+    with request.app.state.ledger.connect() as c:
+        bank = c.execute(
+            text(
+                "SELECT b.id FROM ledger.bank_account b JOIN agreement.agreement a "
+                "ON a.issuing_entity_id = b.entity_id WHERE a.id = :a "
+                "AND b.purpose = 'operating' AND b.closed_on IS NULL LIMIT 1"
+            ),
+            {"a": home_["agreement_id"]},
+        ).scalar()
+    if bank is None:
+        # A resident never hears that a system is missing (D16 §03 Rule 3); the team does.
+        return go("/", "nothing_due")
+    record_payment(
+        request.app.state.ledger,
+        home_["agreement_id"],
+        amount=amount,
+        method="ach",
+        received_on=today,
+        bank_account_id=bank,
+        party_id=d.party_id,
+        reference="Demonstration payment: no money moved",
+    )
+    return go("/", "thanks_paid")
+
+
+# Requests ----------------------------------------------------------------------------------
+
+
+@router.get("/requests")
+def requests(request: Request):
+    with resident_door(request) as d:
+        return page(
+            request,
+            "resident/requests.html",
+            d,
+            **_ctx(d, "requests"),
+            requests=my_requests(d),
+            status=STATUS,
+        )
+
+
+@router.get("/requests/new")
+def new_request(request: Request, kind: str = "routine_maintenance"):
+    with resident_door(request) as d:
+        return page(
+            request,
+            "resident/request_new.html",
+            d,
+            **_ctx(d, "requests"),
+            asks=ASKS,
+            kind=kind if kind in {a[0] for a in ASKS} else "routine_maintenance",
+        )
+
+
+@router.post("/requests/new")
+async def new_request_submit(request: Request):
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        home_ = my_home(d)
+        words = (form.get("their_words") or "").strip()
+        kind = form.get("kind")
+        if home_ is None or kind not in {a[0] for a in ASKS}:
+            raise HTTPException(400)
+        if not words:
+            return page(
+                request,
+                "resident/request_new.html",
+                d,
+                **_ctx(d, "requests"),
+                asks=ASKS,
+                kind=kind,
+                problem="words",
+            )
+        first = words.splitlines()[0].strip()
+        issue = report_issue(
+            d.session,
+            property_id=home_["property_id"],
+            category=kind,
+            channel="portal",
+            summary=first if len(first) <= 80 else first[:77].rsplit(" ", 1)[0] + "...",
+            their_words=words,
+            party_id=d.party_id,
+            agreement_id=home_["agreement_id"],
+            actor=f"party:{d.party_id}",
+        )
+    return go(f"/requests/{issue.id}", "reported")
+
+
+@router.get("/requests/{issue_id}")
+def request_detail(request: Request, issue_id: uuid.UUID):
+    with resident_door(request) as d:
+        r = next((x for x in my_requests(d, 200) if x["id"] == issue_id), None)
+        if r is None:
+            raise HTTPException(404)
+        full = d.row("SELECT their_words FROM service.service_issue WHERE id = :i", i=issue_id)
+        return page(
+            request,
+            "resident/request.html",
+            d,
+            **_ctx(d, "requests"),
+            r=r,
+            words=full["their_words"] if full else None,
+            status=STATUS,
+        )
+
+
+# Account ------------------------------------------------------------------------------------
+
+
+@router.get("/account")
+def account(request: Request):
+    with resident_door(request) as d:
+        ctx = _ctx(d, "account")
+        activity = []
+        if ctx["home"]:
+            activity = d.rows(
+                "SELECT * FROM ("
+                " SELECT 'charge' AS kind, code, description AS what, amount, due_on AS on_date, "
+                "        created_at FROM ledger.charge WHERE agreement_id = :a "
+                " UNION ALL SELECT 'payment', NULL, 'Payment received', amount, received_on, "
+                "        created_at FROM ledger.payment WHERE agreement_id = :a"
+                ") x ORDER BY on_date DESC, created_at DESC LIMIT 24",
+                a=ctx["home"]["agreement_id"],
+            )
+        return page(request, "resident/account.html", d, **ctx, activity=activity)
+
+
+# The lease ------------------------------------------------------------------------------------
+
+
+@router.get("/lease")
+def lease(request: Request):
+    with resident_door(request) as d:
+        ctx = _ctx(d, "home")
+        if ctx["home"] is None:
+            return go("/")
+        packet = signing_packet(d.session, ctx["home"]["agreement_id"])
+        if packet is None:
+            return go("/")
+        return page(
+            request,
+            "resident/lease.html",
+            d,
+            **ctx,
+            packet=packet,
+            document=packet["content"].decode("utf-8"),
+            disclosure=ELECTRONIC_RECORDS_DISCLOSURE,
+            waiting=ctx["home"]["awaiting_my_signature"],
+        )
+
+
+@router.post("/lease")
+async def lease_sign(request: Request):
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        home_ = my_home(d)
+        if home_ is None:
+            return go("/")
+        try:
+            with d.session.begin_nested():
+                result = sign_lease(
+                    d.session,
+                    home_["agreement_id"],
+                    typed_name=form.get("typed_name", ""),
+                    shown_sha256=form.get("sha256", ""),
+                    agreed_to_electronic_records=form.get("agree") == "yes",
+                    device={
+                        "ip": request.client.host if request.client else None,
+                        "user_agent": request.headers.get("user-agent", "")[:300],
+                    },
+                )
+        except SigningRefused as refused:
+            packet = signing_packet(d.session, home_["agreement_id"])
+            return page(
+                request,
+                "resident/lease.html",
+                d,
+                **_ctx(d, "home"),
+                packet=packet,
+                document=packet["content"].decode("utf-8") if packet else "",
+                disclosure=ELECTRONIC_RECORDS_DISCLOSURE,
+                waiting=True,
+                problem=str(refused),
+                typed=form.get("typed_name", ""),
+            )
+        return page(
+            request,
+            "resident/signed.html",
+            d,
+            **_ctx(d, "home"),
+            activated=result.activated,
+        )
+
+
+@router.get("/lease/document", response_class=HTMLResponse)
+def lease_document(request: Request):
+    """The signed lease on its own, for printing or saving."""
+    with resident_door(request) as d:
+        home_ = my_home(d)
+        packet = signing_packet(d.session, home_["agreement_id"]) if home_ else None
+        if packet is None:
+            raise HTTPException(404)
+        return page(
+            request,
+            "resident/lease_print.html",
+            d,
+            document=packet["content"].decode("utf-8"),
+            packet=packet,
+        )

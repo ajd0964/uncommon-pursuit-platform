@@ -1,0 +1,38 @@
+{% extends "team/base.html" %}
+{% block title %}{{ i.summary }}{% endblock %}
+{% block main %}
+<p class="small"><a class="link" href="/team/requests">Requests</a></p>
+<header class="head u-mt-14px"><div><h1>{{ i.summary }}</h1>
+  <p class="sub">{{ i.category_name }} · {{ i.who or 'Resident' }}{% if i.site %} · Lot {{ i.site }}{% endif %} · by {{ i.channel|replace('_', ' ') }}, {{ i.reported_at|clock(tz) }}</p></div></header>
+<div class="grid main-side">
+  <section class="stack-lg">
+    {% if i.their_words %}<blockquote class="card quiet u-m-0"><p class="eyebrow">In their words</p><p class="u-mt-8px u-fs-18px u-lh-1-55">{{ i.their_words }}</p></blockquote>{% endif %}
+    {% if i.status in ('open', 'responded') %}
+    <form method="post" action="/team/requests/{{ i.id }}/{{ 'respond' if i.status == 'open' else 'resolve' }}" class="card">
+      {% include "team/_csrf.html" %}
+      <label class="field"><span class="label">{{ 'Your response' if i.status == 'open' else 'What was done' }}</span>
+        <textarea class="textarea" name="note" required placeholder="{{ 'I received your request about the kitchen faucet. James will be there tomorrow between 9 and 11.' if i.status == 'open' else 'James replaced the inlet valve and everything tested clean.' }}"></textarea>
+        <span class="hint">{{ 'Write it to them, by name, with a time.' if i.status == 'open' else 'This is what they will read.' }}</span></label>
+      <div class="field actions"><button class="btn" type="submit">{{ 'Send response' if i.status == 'open' else 'Mark resolved' }}</button>
+        {% if i.status == 'open' %}<button class="linkbtn" formaction="/team/requests/{{ i.id }}/resolve" type="submit">Resolve now instead</button>{% endif %}</div>
+    </form>
+    {% endif %}
+    {% if events %}
+    <div><h2 class="u-mb-6px">History</h2>
+      <ul class="list flush">{% for e in events %}<li class="item"><span class="what"><span class="title">{{ e.kind|replace('_', ' ')|capitalize }}{% if e.who %} by {{ e.who }}{% endif %}</span>{% if e.note %}<span class="meta u-ws-normal">{{ e.note }}</span>{% endif %}</span><span class="end small muted">{{ e.at|clock(tz) }}</span></li>{% endfor %}</ul></div>
+    {% endif %}
+  </section>
+  <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">The clocks</p>
+      <ul class="list flush u-mt-6px">
+        {% if i.response_due %}<li class="item"><span class="what">Response</span><span class="end small">{% if i.responded_at %}{{ 'Late' if i.response_late else 'Met' }}, {{ i.responded_at|clock(tz) }}{% else %}{{ 'Overdue since' if i.response_late else 'By' }} {{ i.response_due|clock(tz) }}{% endif %}</span></li>{% endif %}
+        {% if i.resolution_due %}<li class="item"><span class="what">Resolution</span><span class="end small">{% if i.resolved_at %}{{ 'Late' if i.resolution_late else 'Met' }}, {{ i.resolved_at|clock(tz) }}{% else %}{{ 'Overdue since' if i.resolution_late else 'By' }} {{ i.resolution_due|clock(tz) }}{% endif %}</span></li>{% endif %}
+        {% if not i.response_due and not i.resolution_due %}<li class="item"><span class="muted small">No canon clock applies to this kind of request.</span></li>{% endif %}
+      </ul>
+      {% if i.standard_code %}<p class="muted small u-mt-10px">Clocks from D02 §06, set when it was reported.</p>{% endif %}
+    </div>
+    {% if i.agreement_id %}<p><a class="link" href="/team/residents/{{ i.agreement_id }}">Open {{ i.who or 'their' }}'s record</a></p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

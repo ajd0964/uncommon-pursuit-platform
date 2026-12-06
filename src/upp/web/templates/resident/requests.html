@@ -1,0 +1,18 @@
+{% extends "resident/base.html" %}
+{% block title %}Requests{% endblock %}
+{% block main %}
+<header class="row u-mb-24px u-ai-flex-end"><h1>Requests</h1><a class="btn small" href="/requests/new">New request</a></header>
+{% if not requests %}
+<div class="card quiet"><p>Nothing yet. Whenever something needs attention, tell us here and we'll take care of it.</p></div>
+{% else %}
+<ul class="list flush">
+  {% for r in requests %}
+  <li><a class="item" href="/requests/{{ r.id }}">
+    <span class="what"><span class="title">{{ r.summary }}</span>
+      <span class="meta">{{ status[r.status] }} · {{ r.reported_at|clock(tz) }}</span></span>
+    <span class="end"><span class="chev"></span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

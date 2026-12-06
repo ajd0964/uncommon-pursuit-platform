@@ -27,6 +27,7 @@ Rent Manager until two month-end closes reconcile to the cent.
 | Bank reconciliation: OFX and CSV statements filed and refused when for another account or out of balance, lines kept once by the bank's id, automatic exact and same-day batch matching against the journal, reconciliation complete only at zero difference and then fixed (decision 0009) | Built |
 | Parallel run: Rent Manager month-end exports filed and compared to the platform figure by figure (tenant balances, deposits, trial balance), every exception recorded, cutover ready only after two consecutive month ends tie to the cent (decision 0009) | Built |
 | Conversion: a property stood up from a Rent Manager month-end pull, residents under pseudonyms, opening balances by lease, Rent Manager's own gaps posted and named, then tied out (Kingsbrook MVP+, decision 0010) | Built |
+| Doors: team console (Today with the next actions, residents, service requests, billing), resident portal (home, two-tap pay, service requests, account) and lease signing that activates a lease for the rent run; server-rendered, mobile first, canon palette, row-level security per request (decision 0011) | Built (MVP+, synthetic data) |
 | Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
 
 ## Principles in the code
@@ -58,6 +59,18 @@ uv run ruff check . && uv run ruff format --check .
 uv run python -m upp.ledger.verify   # exit 1 if the ledger chain is broken
 uv run python -m bench.ledger_load --lots 10000 --rooms 2000 --workers 4   # disposable DB only
 ```
+
+To see the doors on synthetic Kingsbrook data (development only):
+
+```sh
+createdb upp_demo
+export DATABASE_URL=postgresql+psycopg://upp:upp@localhost:5432/upp_demo
+uv run alembic upgrade head
+uv run python -m upp.web.demo        # prints the sign-ins; password "welcome home"
+uv run uvicorn upp.web.app:create_app --factory --port 8077
+```
+
+Outside development the web app needs `UPP_WEB_SECRET`.
 
 `DATABASE_URL` and `TEST_DATABASE_URL` override the defaults
 (`postgresql+psycopg://upp:upp@localhost:5432/upp` and `.../upp_test`).

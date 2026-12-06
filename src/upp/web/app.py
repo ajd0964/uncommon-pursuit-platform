@@ -1,0 +1,123 @@
+"""The web doors: the team console (/team) and the resident portal (/), one application,
+server-rendered, working without JavaScript (decision 0011).
+
+Run locally:  uv run uvicorn upp.web.app:create_app --factory --reload
+Demo data:    uv run python -m upp.web.demo   (synthetic Kingsbrook, development only)
+"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.engine import Engine
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from upp.config import is_production
+from upp.db import make_engine
+from upp.identity.service import SignIn, sign_in, sign_out
+from upp.ledger import ledger_engine
+from upp.web import resident, team
+from upp.web.core import (
+    COOKIE,
+    HERE,
+    SignInRequired,
+    door,
+    form_of,
+    go,
+    page,
+    transaction,
+    web_secret,
+)
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+        "font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+
+class SecurityHeaders(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        for k, v in SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)
+        if not request.url.path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        if is_production():
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
+            )
+        return response
+
+
+def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> FastAPI:
+    web_secret()  # fail closed at start-up, not on the first form
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.engine = engine or make_engine()
+    app.state.ledger = ledger or ledger_engine()
+    app.add_middleware(SecurityHeaders)
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+    @app.exception_handler(SignInRequired)
+    async def _sign_in_first(request: Request, exc: SignInRequired):
+        response = RedirectResponse("/sign-in", status_code=303)
+        response.delete_cookie(COOKIE, path="/")
+        return response
+
+    @app.get("/sign-in")
+    def sign_in_page(request: Request):
+        return page(request, "sign_in.html", step="password")
+
+    @app.post("/sign-in")
+    async def sign_in_submit(request: Request):
+        form = await form_of(request)
+        login = (form.get("login") or "").strip()
+        password = form.get("password") or ""
+        code = (form.get("code") or "").strip() or None
+        with transaction(request.app.state.engine, "upp_auth") as s:
+            result = sign_in(s, login, password, code)
+        if result.outcome is SignIn.NEEDS_CODE:
+            return page(request, "sign_in.html", step="code", login=login)
+        if result.outcome is SignIn.NEEDS_ENROLMENT:
+            return page(request, "sign_in.html", step="password", login=login, problem="enrol")
+        if result.outcome is not SignIn.OK:
+            return page(
+                request,
+                "sign_in.html",
+                step="code" if code else "password",
+                login=login,
+                problem="denied",
+            )
+        response = go("/")
+        response.set_cookie(
+            COOKIE,
+            result.session_token,
+            httponly=True,
+            secure=is_production(),
+            samesite="lax",
+            path="/",
+        )
+        return response
+
+    @app.post("/sign-out")
+    async def sign_out_submit(request: Request):
+        with door(request) as d:
+            await form_of(request, d)
+            sign_out(d.session, d.token)
+        response = go("/sign-in", "signed_out")
+        response.delete_cookie(COOKIE, path="/")
+        return response
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True}
+
+    app.include_router(team.router)
+    app.include_router(resident.router)
+    return app

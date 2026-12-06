@@ -1,0 +1,25 @@
+{% extends "resident/base.html" %}
+{% block title %}Pay{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Pay</h1></header>
+{% if not home or home.balance <= 0 %}
+<div class="card quiet"><p class="figure-sm">You're all paid up.</p>{% if home and home.balance < 0 %}<p class="muted u-mt-6px">A credit of {{ (-home.balance)|money }} will be applied to your next charges.</p>{% endif %}</div>
+<p class="u-mt-20px"><a class="link" href="/account">See your account history</a></p>
+{% else %}
+<form method="post" action="/pay" class="stack-lg">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <div class="card">
+    <p class="eyebrow">Amount</p>
+    <p class="figure num u-mt-8px">{{ home.balance|money }}</p>
+    <p class="muted small u-mt-6px">{% if due %}Due {{ due.due_on|day('short') }} · {% endif %}{{ home.community }}, home site {{ home.home_site }}</p>
+    <input type="hidden" name="amount" value="{{ '%.2f'|format(home.balance) }}">
+  </div>
+  {% if demo %}
+  <p class="note small">This is a demonstration. No money moves; the payment is recorded so you can see it applied.</p>
+  <button class="btn block" type="submit">Pay {{ home.balance|money }}</button>
+  {% else %}
+  <p class="note">To pay today, call or stop by the community office and we'll take care of it with you.</p>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}

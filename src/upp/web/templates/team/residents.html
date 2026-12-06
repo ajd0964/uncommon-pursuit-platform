@@ -1,0 +1,30 @@
+{% extends "team/base.html" %}
+{% block title %}Residents{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Residents</h1><p class="sub">{{ rows|length }} {{ 'person' if rows|length == 1 else 'households' }}{% if show == 'owing' %} with an open balance{% elif show == 'waiting' %} waiting on a lease{% elif show == 'past' %}, past and away{% endif %}</p></div></header>
+
+<form method="get" action="/team/residents" class="stack" role="search">
+  <label class="search"><span class="sr-only">Search residents</span>
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Name or lot" autocomplete="off"></label>
+  <input type="hidden" name="show" value="{{ show }}">
+  <div class="actions" role="group" aria-label="Show">
+    {% for key, label in [('all', 'Current'), ('owing', 'Open balance'), ('waiting', 'Lease waiting'), ('past', 'Past')] %}
+    <a class="pill {{ 'dark' if show == key else '' }}" href="/team/residents?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" {% if show == key %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </div>
+</form>
+
+{% if not rows %}
+<div class="card quiet u-mt-24px"><p>No one matches{% if q %} &ldquo;{{ q }}&rdquo;{% endif %}.</p>{% if q %}<p class="u-mt-8px"><a class="link" href="/team/residents?show={{ show }}">Clear the search</a></p>{% endif %}</div>
+{% else %}
+<ul class="list flush u-mt-20px">
+  {% for r in rows %}
+  <li><a class="item" href="/team/residents/{{ r.id }}">
+    <span class="what"><span class="title">{{ r.names or r.reference }}</span>
+      <span class="meta">{% if r.site %}Lot {{ r.site }} · {% endif %}{{ status_words[r.status] if r.site else 'Former resident' }}{% if r.open_requests %} · {{ r.open_requests }} open request{{ '' if r.open_requests == 1 else 's' }}{% endif %}</span></span>
+    <span class="end num">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="muted">{{ (-r.balance)|money }} credit</span>{% endif %}<span class="chev"></span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

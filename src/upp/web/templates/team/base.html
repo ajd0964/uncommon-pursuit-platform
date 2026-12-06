@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block door %}console{% endblock %}
+{% block body %}
+<nav class="tabbar" aria-label="Console">
+  <span class="brandmark">{{ prop.name if prop else 'The Uncommon Pursuit' }}</span>
+  <a href="/team" {% if nav == 'today' %}aria-current="page"{% endif %}>Today</a>
+  <a href="/team/residents" {% if nav == 'residents' %}aria-current="page"{% endif %}>Residents</a>
+  <a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Requests</a>
+  <a href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
+  <div class="foot">
+    <div>{{ me.name }}</div>
+    <form class="u-mt-6px" method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>
+  </div>
+</nav>
+<div class="shell">
+  <main id="main" class="page page-wide">
+    {% include "_flash.html" %}
+    {% block main %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

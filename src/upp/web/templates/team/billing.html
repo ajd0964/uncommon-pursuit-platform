@@ -1,0 +1,29 @@
+{% extends "team/base.html" %}
+{% block title %}Billing{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Billing</h1><p class="sub">Rent is billed from each signed lease's monthly charges.</p></div></header>
+<div class="actions u-mb-24px" role="group" aria-label="Month">
+  {% for m in months %}<a class="pill {{ 'dark' if m == chosen else '' }}" href="/team/billing?month={{ m.isoformat() }}" {% if m == chosen %}aria-current="true"{% endif %}>{{ m.strftime('%B %Y') }}</a>{% endfor %}
+</div>
+<div class="grid main-side">
+  <section class="card stack">
+    <p class="eyebrow">{{ chosen.strftime('%B') }} rent</p>
+    {% if billed.leases and billed.leases >= due.leases %}
+    <p class="figure num">{{ billed.total|money }}</p>
+    <p class="muted">Billed to {{ billed.leases }} lease{{ '' if billed.leases == 1 else 's' }}. Running it again bills nothing twice.</p>
+    {% elif due.leases %}
+    <p class="figure num">{{ due.total|money }}</p>
+    <p class="muted">{{ due.leases }} signed lease{{ '' if due.leases == 1 else 's' }} to bill{% if billed.leases %}, {{ billed.leases }} already billed{% endif %}. Partial months are prorated by day.</p>
+    <form method="post" action="/team/billing/run">{% include "team/_csrf.html" %}<input type="hidden" name="month" value="{{ chosen.isoformat() }}"><button class="btn" type="submit">Bill {{ chosen.strftime('%B') }} rent</button></form>
+    {% else %}
+    <p class="figure-sm">No signed leases yet.</p>
+    <p class="muted">A lease is billed once every resident on it has signed.</p>
+    {% endif %}
+  </section>
+  <aside class="stack">
+    {% if waiting %}
+    <a class="card item u-p-20px" href="/team/residents?show=waiting"><span class="what"><span class="title">{{ waiting }} lease{{ '' if waiting == 1 else 's' }} not yet signed</span><span class="meta">Not billed until signed</span></span><span class="end"><span class="chev"></span></span></a>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

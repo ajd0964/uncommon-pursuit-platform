@@ -1,0 +1,565 @@
+"""The team member console (F03.10): one workspace that puts the next action first, then the
+person, then the standard for the moment.
+
+Today is the front page: what needs a person now, in the order it is owed. Every row leads
+to the one screen where it is finished, and every finished act returns to where the team
+member was, so no task ends at a dead end."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, HTTPException, Request
+
+from upp.agreement.signing import SigningRefused, record_welcome_moment, send_lease
+from upp.receivables.service import record_payment, run_rent
+from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.web.core import Door, door, form_of, go, page
+
+router = APIRouter(prefix="/team")
+
+# D03 v94, Moment Two: a phone call and an email on the business day the lease is executed.
+WELCOME_WINDOW = timedelta(days=7)
+
+# What a team member records on a resident's behalf (D16 §03 Rule 2: accept every channel).
+TEAM_CHANNELS = [
+    ("phone", "Phone call"),
+    ("in_person", "In person"),
+    ("text", "Text message"),
+    ("email", "Email"),
+    ("staff_observed", "Noticed by the team"),
+]
+CATEGORIES = [
+    ("routine_maintenance", "Something needs fixing"),
+    ("emergency_maintenance", "Emergency: water, gas, electrical or safety"),
+    ("resident_inquiry", "A question for the office"),
+    ("noise_neighbor", "A neighbor concern"),
+    ("other", "Something else"),
+]
+PAYMENT_METHODS = [("check", "Check"), ("money_order", "Money order"), ("cash", "Cash")]
+
+
+class team_door:
+    def __init__(self, request: Request):
+        self.request = request
+
+    def __enter__(self) -> Door:
+        self.cm = door(self.request)
+        d = self.cm.__enter__()
+        if not d.is_team:
+            self.cm.__exit__(None, None, None)
+            raise HTTPException(303, headers={"Location": "/"})
+        return d
+
+    def __exit__(self, *exc):
+        return self.cm.__exit__(*exc)
+
+
+def properties(d: Door) -> list[dict]:
+    return [
+        dict(r)
+        for r in d.rows(
+            "SELECT e.id, coalesce(e.display_name, e.legal_name) AS name, pp.time_zone, "
+            "(SELECT count(*) FROM inventory.space s WHERE s.property_id = e.id "
+            " AND s.space_type = 'lot' AND s.retired_at IS NULL) AS lots "
+            "FROM entity.entity e JOIN inventory.property_profile pp ON pp.entity_id = e.id "
+            "WHERE e.id = ANY(:p) ORDER BY 2",
+            p=d.team_properties,
+        )
+    ]
+
+
+def _today(tz: str) -> date:
+    return datetime.now(ZoneInfo(tz)).date()
+
+
+def _base(d: Door, nav: str) -> dict:
+    props = properties(d)
+    return {"props": props, "prop": props[0] if props else None, "nav": nav}
+
+
+RESIDENTS_SQL = """
+SELECT a.id, a.reference, a.status, a.property_id, a.activated_at,
+       coalesce((SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '
+                                   ORDER BY ap.id)
+                   FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id
+                  WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names,
+       (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
+           ON sp.id = s.space_id WHERE s.agreement_id = a.id ORDER BY sp.code LIMIT 1) AS site,
+       coalesce(b.balance, 0) AS balance,
+       (SELECT count(*) FROM service.service_issue i WHERE i.agreement_id = a.id
+           AND i.status IN ('open', 'responded')) AS open_requests
+  FROM agreement.agreement a
+  LEFT JOIN (SELECT agreement_id, sum(signed_amount) AS balance FROM ledger.journal_line
+              WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:props)
+              GROUP BY agreement_id) b ON b.agreement_id = a.id
+ WHERE a.property_id = ANY(:props) AND a.type = 'lot_lease' AND a.status <> 'cancelled'
+"""
+
+
+def residents(d: Door, *, q: str = "", show: str = "all") -> list[dict]:
+    rows = [dict(r) for r in d.rows(RESIDENTS_SQL, props=d.team_properties)]
+    if q:
+        needle = q.casefold()
+        rows = [
+            r
+            for r in rows
+            if needle in r["names"].casefold()
+            or needle in (r["site"] or "").casefold()
+            or needle in r["reference"].casefold()
+        ]
+    if show == "owing":
+        rows = [r for r in rows if r["balance"] > 0]
+        rows.sort(key=lambda r: -r["balance"])
+        return rows
+    if show == "waiting":
+        rows = [r for r in rows if r["status"] in ("draft", "pending_signature")]
+    elif show == "past":
+        rows = [r for r in rows if r["status"] == "ended" or r["site"] is None]
+    else:
+        rows = [r for r in rows if r["site"] is not None and r["status"] != "ended"]
+    rows.sort(key=lambda r: (r["site"] is None, r["site"] or "", r["reference"]))
+    return rows
+
+
+STATUS_WORDS = {
+    "draft": "Lease not yet sent",
+    "pending_signature": "Waiting for signature",
+    "active": "Active",
+    "notice_given": "Notice given",
+    "ended": "Moved out",
+    "cancelled": "Cancelled",
+}
+
+
+# Today -----------------------------------------------------------------------------------
+
+
+@router.get("")
+def today(request: Request):
+    with team_door(request) as d:
+        ctx = _base(d, "today")
+        prop = ctx["prop"]
+        tz = prop["time_zone"] if prop else "UTC"
+        everyone = residents(d, show="all")
+        standard = None
+        if prop:
+            number = next_standard_of_the_day(d.session, prop["id"])
+            standard = {
+                "number": number,
+                "name": d.value(
+                    "SELECT name FROM service.seven_standards WHERE number = :n", n=number
+                ),
+            }
+        soon = datetime.now(ZoneInfo(tz)) + timedelta(hours=2)
+        requests = d.rows(
+            "SELECT i.id, i.summary, i.category, i.status, i.response_due, i.resolution_due, "
+            "c.response_late, c.resolution_late, i.agreement_id, "
+            "(SELECT concat_ws(' ', p.given_name, p.family_name) FROM identity.party p "
+            " WHERE p.id = i.party_id) AS who, "
+            "(SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
+            " ON sp.id = s.space_id WHERE s.agreement_id = i.agreement_id LIMIT 1) AS site "
+            "FROM service.service_issue i JOIN service.issue_clock c ON c.id = i.id "
+            "WHERE i.property_id = ANY(:p) AND i.status IN ('open', 'responded') "
+            "AND (c.response_late OR c.resolution_late OR "
+            "     (i.status = 'open' AND i.response_due <= :soon) OR i.category = "
+            "     'emergency_maintenance') "
+            "ORDER BY coalesce(CASE WHEN i.status = 'open' THEN i.response_due END, "
+            "i.resolution_due) NULLS LAST LIMIT 12",
+            p=d.team_properties,
+            soon=soon,
+        )
+        welcome = d.rows(
+            "SELECT a.id, a.activated_at, "
+            "(SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & ') FROM "
+            " agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
+            " WHERE ap.agreement_id = a.id AND ap.role = 'lessee') AS names, "
+            "(SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
+            " ON sp.id = s.space_id WHERE s.agreement_id = a.id LIMIT 1) AS site, "
+            "EXISTS (SELECT 1 FROM agreement.welcome_moment w WHERE w.agreement_id = a.id "
+            " AND w.moment = 'lease_execution_call') AS called, "
+            "EXISTS (SELECT 1 FROM agreement.welcome_moment w WHERE w.agreement_id = a.id "
+            " AND w.moment = 'lease_execution_email') AS emailed "
+            "FROM agreement.agreement a WHERE a.property_id = ANY(:p) AND a.status = 'active' "
+            "AND a.activated_at >= now() - :w ORDER BY a.activated_at",
+            p=d.team_properties,
+            w=WELCOME_WINDOW,
+        )
+        welcome = [w for w in welcome if not (w["called"] and w["emailed"])]
+        drafts = [r for r in everyone if r["status"] == "draft"]
+        pending = [r for r in everyone if r["status"] == "pending_signature"]
+        owing = [r for r in everyone if r["balance"] > 0]
+        open_requests = d.value(
+            "SELECT count(*) FROM service.service_issue WHERE property_id = ANY(:p) "
+            "AND status IN ('open', 'responded')",
+            p=d.team_properties,
+        )
+        lots = sum(p["lots"] for p in ctx["props"])
+        return page(
+            request,
+            "team/today.html",
+            d,
+            **ctx,
+            tz=tz,
+            today=_today(tz),
+            standard=standard,
+            requests=requests,
+            welcome=welcome,
+            drafts=drafts,
+            pending=pending,
+            owing=owing,
+            owed=sum((r["balance"] for r in owing), Decimal(0)),
+            open_requests=open_requests,
+            occupied=len(everyone),
+            lots=lots,
+            active=sum(1 for r in everyone if r["status"] == "active"),
+        )
+
+
+# Residents --------------------------------------------------------------------------------
+
+
+@router.get("/residents")
+def resident_list(request: Request, q: str = "", show: str = "all"):
+    with team_door(request) as d:
+        rows = residents(d, q=q.strip(), show=show)
+        return page(
+            request,
+            "team/residents.html",
+            d,
+            **_base(d, "residents"),
+            rows=rows,
+            q=q,
+            show=show,
+            status_words=STATUS_WORDS,
+        )
+
+
+def _agreement_or_404(d: Door, agreement_id: uuid.UUID) -> dict:
+    a = d.row(RESIDENTS_SQL + " AND a.id = :a", props=d.team_properties, a=agreement_id)
+    if a is None:
+        raise HTTPException(404, "No such resident at your community.")
+    return dict(a)
+
+
+@router.get("/residents/{agreement_id}")
+def resident_detail(request: Request, agreement_id: uuid.UUID):
+    with team_door(request) as d:
+        a = _agreement_or_404(d, agreement_id)
+        version = d.row("SELECT * FROM agreement.current_version(:a)", a=agreement_id)
+        signers = d.rows(
+            "SELECT p.id, concat_ws(' ', p.given_name, p.family_name) AS name, s.signed_at, "
+            "s.method FROM agreement.agreement_party ap JOIN identity.party p "
+            "ON p.id = ap.party_id LEFT JOIN agreement.signature s ON s.party_id = p.id "
+            "AND s.term_version_id = :v WHERE ap.agreement_id = :a AND ap.role = 'lessee' "
+            "ORDER BY ap.id",
+            a=agreement_id,
+            v=version["id"] if version else None,
+        )
+        charges = d.rows(
+            "SELECT code, description, amount, due_day FROM agreement.charge_schedule "
+            "WHERE agreement_id = :a AND frequency = 'monthly' AND effective @> current_date "
+            "ORDER BY amount DESC",
+            a=agreement_id,
+        )
+        activity = d.rows(
+            "SELECT * FROM ("
+            " SELECT 'charge' AS kind, code, description AS what, amount, due_on AS on_date, "
+            "        created_at FROM ledger.charge WHERE agreement_id = :a "
+            " UNION ALL SELECT 'payment', NULL, 'Payment, ' || replace(method, '_', ' '), amount, "
+            "        received_on, created_at FROM ledger.payment WHERE agreement_id = :a"
+            ") x ORDER BY on_date DESC, created_at DESC LIMIT 12",
+            a=agreement_id,
+        )
+        deposit = d.value(
+            "SELECT -coalesce(sum(j.signed_amount), 0) FROM ledger.journal_line j "
+            "JOIN ledger.account acc ON acc.id = j.account_id WHERE j.agreement_id = :a "
+            "AND lower(acc.name) = 'security deposits held'",
+            a=agreement_id,
+        )
+        requests = d.rows(
+            "SELECT i.id, i.summary, i.status, i.reported_at, i.response_due FROM "
+            "service.service_issue i WHERE i.agreement_id = :a ORDER BY i.reported_at DESC "
+            "LIMIT 8",
+            a=agreement_id,
+        )
+        moments = {
+            r["moment"]: r
+            for r in d.rows(
+                "SELECT moment, done_at FROM agreement.welcome_moment WHERE agreement_id = :a",
+                a=agreement_id,
+            )
+        }
+        bank = _operating_account(d, a["property_id"])
+        prop = next(p for p in properties(d) if p["id"] == a["property_id"])
+        return page(
+            request,
+            "team/resident.html",
+            d,
+            **_base(d, "residents"),
+            a=a,
+            tz=prop["time_zone"],
+            version=version,
+            signers=signers,
+            charges=charges,
+            monthly=sum((c["amount"] for c in charges), Decimal(0)),
+            activity=activity,
+            deposit=deposit,
+            requests=requests,
+            moments=moments,
+            welcome_due=a["status"] == "active"
+            and a["activated_at"] is not None
+            and a["activated_at"] >= datetime.now(a["activated_at"].tzinfo) - WELCOME_WINDOW,
+            can_take_payment=bank is not None,
+            status_words=STATUS_WORDS,
+            categories=CATEGORIES,
+            channels=TEAM_CHANNELS,
+            methods=PAYMENT_METHODS,
+            problem=request.query_params.get("problem"),
+        )
+
+
+@router.post("/residents/{agreement_id}/send-lease")
+async def send_one(request: Request, agreement_id: uuid.UUID):
+    with team_door(request) as d:
+        await form_of(request, d)
+        _agreement_or_404(d, agreement_id)
+        try:
+            with d.session.begin_nested():
+                send_lease(d.session, agreement_id, actor=f"party:{d.party_id}")
+        except SigningRefused:
+            return go(f"/team/residents/{agreement_id}")
+    return go(f"/team/residents/{agreement_id}", "sent")
+
+
+@router.post("/leases/send-all")
+async def send_all(request: Request):
+    with team_door(request) as d:
+        await form_of(request, d)
+        for r in residents(d, show="waiting"):
+            if r["status"] == "draft" and r["names"]:
+                with d.session.begin_nested():
+                    send_lease(d.session, r["id"], actor=f"party:{d.party_id}")
+    return go("/team", "sent_all")
+
+
+@router.post("/residents/{agreement_id}/welcome")
+async def welcome_moment(request: Request, agreement_id: uuid.UUID):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        moment = form.get("moment")
+        if moment not in ("lease_execution_call", "lease_execution_email"):
+            raise HTTPException(400)
+        _agreement_or_404(d, agreement_id)
+        record_welcome_moment(d.session, agreement_id, moment)
+    back = form.get("back") or f"/team/residents/{agreement_id}"
+    if not back.startswith("/team"):
+        back = "/team"
+    return go(back, "called" if moment.endswith("call") else "emailed")
+
+
+def _operating_account(d: Door, property_id: uuid.UUID):
+    return d.value(
+        "SELECT b.id FROM ledger.bank_account b JOIN agreement.agreement a "
+        "ON a.issuing_entity_id = b.entity_id WHERE a.property_id = :p "
+        "AND b.purpose = 'operating' AND b.closed_on IS NULL ORDER BY b.opened_on LIMIT 1",
+        p=property_id,
+    )
+
+
+def _amount(raw: str | None) -> Decimal | None:
+    try:
+        v = Decimal((raw or "").replace("$", "").replace(",", "").strip())
+    except InvalidOperation:
+        return None
+    return v.quantize(Decimal("0.01")) if v > 0 else None
+
+
+@router.post("/residents/{agreement_id}/payment")
+async def take_payment(request: Request, agreement_id: uuid.UUID):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        a = _agreement_or_404(d, agreement_id)
+        bank = _operating_account(d, a["property_id"])
+        amount = _amount(form.get("amount"))
+        method = form.get("method")
+        reference = (form.get("reference") or "").strip() or None
+        if bank is None or amount is None or method not in dict(PAYMENT_METHODS):
+            return go(f"/team/residents/{agreement_id}?problem=amount")
+        tz = next(p for p in properties(d) if p["id"] == a["property_id"])["time_zone"]
+    record_payment(
+        request.app.state.ledger,
+        agreement_id,
+        amount=amount,
+        method=method,
+        received_on=_today(tz),
+        bank_account_id=bank,
+        reference=reference,
+    )
+    return go(f"/team/residents/{agreement_id}", "paid")
+
+
+@router.post("/residents/{agreement_id}/request")
+async def report_for_resident(request: Request, agreement_id: uuid.UUID):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        a = _agreement_or_404(d, agreement_id)
+        words = (form.get("their_words") or "").strip()
+        category = form.get("category")
+        channel = form.get("channel")
+        if not words or category not in dict(CATEGORIES) or channel not in dict(TEAM_CHANNELS):
+            return go(f"/team/residents/{agreement_id}?problem=request")
+        party = d.value(
+            "SELECT party_id FROM agreement.agreement_party WHERE agreement_id = :a "
+            "AND role = 'lessee' ORDER BY id LIMIT 1",
+            a=agreement_id,
+        )
+        report_issue(
+            d.session,
+            property_id=a["property_id"],
+            category=category,
+            channel=channel,
+            summary=_summary(words),
+            their_words=words,
+            party_id=party,
+            agreement_id=agreement_id,
+            actor=f"party:{d.party_id}",
+        )
+    return go(f"/team/residents/{agreement_id}", "reported")
+
+
+def _summary(words: str) -> str:
+    first = words.splitlines()[0].strip()
+    return first if len(first) <= 80 else first[:77].rsplit(" ", 1)[0] + "..."
+
+
+# Requests ----------------------------------------------------------------------------------
+
+REQUEST_SQL = """
+SELECT i.*, c.response_late, c.resolution_late, cat.name AS category_name,
+       (SELECT concat_ws(' ', p.given_name, p.family_name) FROM identity.party p
+         WHERE p.id = i.party_id) AS who,
+       (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
+           ON sp.id = s.space_id WHERE s.agreement_id = i.agreement_id LIMIT 1) AS site
+  FROM service.service_issue i JOIN service.issue_clock c ON c.id = i.id
+  JOIN service.issue_category cat ON cat.code = i.category
+ WHERE i.property_id = ANY(:p)
+"""
+
+
+@router.get("/requests")
+def request_list(request: Request):
+    with team_door(request) as d:
+        ctx = _base(d, "requests")
+        open_ = d.rows(
+            REQUEST_SQL + " AND i.status IN ('open', 'responded') ORDER BY "
+            "coalesce(CASE WHEN i.status = 'open' THEN i.response_due END, i.resolution_due) "
+            "NULLS LAST",
+            p=d.team_properties,
+        )
+        done = d.rows(
+            REQUEST_SQL + " AND i.status IN ('resolved', 'closed') "
+            "ORDER BY i.resolved_at DESC NULLS LAST LIMIT 10",
+            p=d.team_properties,
+        )
+        tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
+        return page(request, "team/requests.html", d, **ctx, open=open_, done=done, tz=tz)
+
+
+@router.get("/requests/{issue_id}")
+def request_detail(request: Request, issue_id: uuid.UUID):
+    with team_door(request) as d:
+        ctx = _base(d, "requests")
+        i = d.row(REQUEST_SQL + " AND i.id = :i", p=d.team_properties, i=issue_id)
+        if i is None:
+            raise HTTPException(404, "No such request at your community.")
+        events = d.rows(
+            "SELECT e.kind, e.note, e.at, concat_ws(' ', p.given_name, p.family_name) AS who "
+            "FROM service.issue_event e LEFT JOIN identity.party p ON p.id = e.by_party "
+            "WHERE e.issue_id = :i ORDER BY e.at",
+            i=issue_id,
+        )
+        tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
+        return page(request, "team/request.html", d, **ctx, i=i, events=events, tz=tz)
+
+
+@router.post("/requests/{issue_id}/{act}")
+async def request_act(request: Request, issue_id: uuid.UUID, act: str):
+    if act not in ("respond", "resolve"):
+        raise HTTPException(404)
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        note = (form.get("note") or "").strip()
+        if not d.row(REQUEST_SQL + " AND i.id = :i", p=d.team_properties, i=issue_id):
+            raise HTTPException(404)
+        if not note:
+            return go(f"/team/requests/{issue_id}")
+        (respond if act == "respond" else resolve)(
+            d.session, issue_id, note=note, by_party=d.party_id
+        )
+    return go(f"/team/requests/{issue_id}", "responded" if act == "respond" else "resolved")
+
+
+# Billing ------------------------------------------------------------------------------------
+
+
+def _months(tz: str) -> list[date]:
+    first = _today(tz).replace(day=1)
+    nxt = (first + timedelta(days=32)).replace(day=1)
+    return [first, nxt]
+
+
+@router.get("/billing")
+def billing(request: Request, month: str | None = None):
+    with team_door(request) as d:
+        ctx = _base(d, "billing")
+        tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
+        months = _months(tz)
+        chosen = next((m for m in months if m.isoformat() == month), months[0])
+        everyone = residents(d, show="all")
+        billed = d.row(
+            "SELECT count(DISTINCT agreement_id) AS leases, coalesce(sum(amount), 0) AS total "
+            "FROM ledger.charge WHERE property_id = ANY(:p) AND charge_schedule_id IS NOT NULL "
+            "AND lower(period) >= :m AND lower(period) < :n",
+            p=d.team_properties,
+            m=chosen,
+            n=(chosen + timedelta(days=32)).replace(day=1),
+        )
+        due = d.row(
+            "SELECT count(DISTINCT a.id) AS leases, coalesce(sum(cs.amount), 0) AS total "
+            "FROM agreement.agreement a JOIN agreement.charge_schedule cs "
+            "ON cs.agreement_id = a.id AND cs.frequency = 'monthly' AND cs.effective @> "
+            "CAST(:m AS date) WHERE a.property_id = ANY(:p) "
+            "AND a.status IN ('active', 'notice_given')",
+            p=d.team_properties,
+            m=chosen,
+        )
+        return page(
+            request,
+            "team/billing.html",
+            d,
+            **ctx,
+            months=months,
+            chosen=chosen,
+            billed=billed,
+            due=due,
+            waiting=sum(1 for r in everyone if r["status"] in ("draft", "pending_signature")),
+        )
+
+
+@router.post("/billing/run")
+async def billing_run(request: Request):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        tz = properties(d)[0]["time_zone"] if d.team_properties else "UTC"
+        months = _months(tz)
+        chosen = next((m for m in months if m.isoformat() == form.get("month")), None)
+        if chosen is None:
+            raise HTTPException(400)
+        scope = list(d.team_properties)
+    for prop in scope:
+        run_rent(request.app.state.ledger, prop, chosen)
+    return go(f"/team/billing?month={chosen.isoformat()}", "billed")
