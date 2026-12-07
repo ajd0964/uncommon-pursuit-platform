@@ -3,7 +3,7 @@
 {% block title %}{{ a.names or a.reference }}{% endblock %}
 {% block main %}
 {% set monthly_safe = monthly if monthly else none %}
-<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ a.shortcode }}</a><span>/</span><a href="/team/residents">Households</a><span>/</span><span aria-current="page">{% if a.site %}Home site {{ a.site }}{% else %}{{ a.reference }}{% endif %}</span></nav>
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/scope/{{ a.property_id }}?next=/team/community">{{ a.shortcode }}</a><span>/</span><a href="/team/residents">Households</a><span>/</span><span aria-current="page">{% if a.site %}Home site {{ a.site }}{% else %}{{ a.reference }}{% endif %}</span></nav>
 <header class="ph">
   <div>
     <p class="eyebrow">Household{% if a.site %} · home site {{ a.site }}{% endif %}</p>
