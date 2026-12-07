@@ -74,8 +74,10 @@
     status();
   }
 
-  async function capture(form) {
+  async function capture(form, submitter) {
     const entries = [];
+    // The button pressed says where a note goes (request or office).
+    if (submitter && submitter.name) entries.push([submitter.name, submitter.value]);
     for (const [k, v] of new FormData(form).entries()) {
       if (v instanceof File) { if (v.size) entries.push([k, v, v.name]); } else entries.push([k, v]);
     }
@@ -85,26 +87,29 @@
 
   // Show on the page that the step is saved on the phone, and clear what was typed.
   function queued(form) {
-    const where = form.closest("li") || form;
-    where.classList.add("queued");
-    let note = where.querySelector(".saved-here");
-    if (!note) {
+    const li = form.closest("li");
+    const anchor = form.closest("details") || form;
+    (li || form).classList.add("queued");
+    let note = anchor.previousElementSibling;
+    if (!note || !note.classList.contains("saved-here")) {
       note = document.createElement("span");
       note.className = "t2 saved-here";
-      (form.closest("li") ? form.parentNode : form).insertBefore(note, form.closest("li") ? form : form.firstChild);
+      anchor.parentNode.insertBefore(note, anchor);
     }
     note.textContent = "Saved on this phone · sends when signal returns";
     form.reset();
-    // A one-tap step (I'm here) is done once saved: take the button away.
+    form.querySelectorAll(".shotbtn span").forEach((x) => { x.textContent = "Take a photo"; });
+    if (anchor !== form) anchor.open = false;
+    // A one-tap step (I'm here, OK) is done once saved: take the button away.
     if (!form.querySelector("input:not([type=hidden]), textarea, select")) form.hidden = true;
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!form.closest(".walk")) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   document.querySelectorAll("form[method=post]").forEach((form) => {
     if (form.closest(".ftabs")) return;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const item = await capture(form);
+      const item = await capture(form, e.submitter);
       const waiting = (await all().catch(() => [])).length;
       if (!navigator.onLine || waiting) {
         await add(item); queued(form); await status(); flush(); return;
@@ -124,6 +129,14 @@
     input.addEventListener("change", () => { if (input.files.length) input.form.requestSubmit(); });
     const btn = input.form.querySelector("button");
     if (btn) btn.hidden = true;
+  });
+
+  // A walk note's photo: say it is ready, since the note is saved with its words.
+  document.querySelectorAll(".shotbtn input[type=file]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const label = input.previousElementSibling;
+      if (label) label.textContent = input.files.length ? "Photo ready · tap to retake" : "Take a photo";
+    });
   });
 
   window.addEventListener("online", flush);

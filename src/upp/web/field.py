@@ -136,6 +136,7 @@ def today(request: Request):
                 if lineup
                 else next_standard_of_the_day(d.session, prop["id"])
             )
+        walk_next = _route_rows(d, prop["id"])[:1] if prop else []
         return page(
             request,
             "field/today.html",
@@ -156,6 +157,7 @@ def today(request: Request):
                 and r["due"].astimezone(ZoneInfo(tz)).date() == local.date()
             ),
             punch=punch,
+            walk_next=walk_next[0] if walk_next else None,
             lineup=lineup,
             standard=standard,
         )
@@ -406,3 +408,270 @@ def service_worker():
 def offline(request: Request):
     """The page a phone shows when it has no signal and has not saved the page asked for."""
     return page(request, "field/offline.html", None, tab="")
+
+
+# Home site walks (decision 0023) ------------------------------------------------------------
+
+
+def _prop_or_404(d) -> dict:
+    prop = _base(d, "field")["prop"]
+    if prop is None:
+        raise HTTPException(404, "No community in scope.")
+    return prop
+
+
+def _route_rows(d, property_id: uuid.UUID) -> list[dict]:
+    """Each route with its home sites, when it was last walked and any walk under way: walks
+    under way first, then the route walked longest ago."""
+    from upp.service import walk as ws
+
+    last = {
+        r["route"]: dict(r)
+        for r in d.rows(
+            "SELECT route, max(completed_at) AS last_walked, "
+            "(array_agg(id ORDER BY started_at DESC) FILTER (WHERE completed_at IS NULL))[1] "
+            "AS open_id FROM service.walk WHERE property_id = :p GROUP BY route",
+            p=property_id,
+        )
+    }
+    rows = []
+    for r in ws.routes(d.session, property_id):
+        seen = last.get(r.name, {})
+        rows.append(
+            {
+                "key": r.key,
+                "name": r.name,
+                "badge": (
+                    "".join(w[0] for w in r.name.split()[:2]).upper()
+                    if r.section_id
+                    else r.sites[0]["code"]
+                ),
+                "sites": len(r.sites),
+                "last_walked": seen.get("last_walked"),
+                "open_id": seen.get("open_id"),
+            }
+        )
+    never = datetime.min.replace(tzinfo=UTC)
+    rows.sort(key=lambda r: (r["open_id"] is None, r["last_walked"] or never))
+    return rows
+
+
+@router.get("/walks")
+def walks(request: Request):
+    """Every route at the asset, the one walked longest ago first, and any walk under way."""
+    from upp.service import walk as ws
+
+    with team_door(request) as d:
+        ctx = _base(d, "field")
+        prop = ctx["prop"]
+        rows = _route_rows(d, prop["id"]) if prop else []
+        return page(
+            request,
+            "field/walks.html",
+            d,
+            **ctx,
+            tab="walks",
+            tz=prop["time_zone"] if prop else "UTC",
+            routes=rows,
+            checks=ws.checklist(d.session, prop["id"]) if prop else [],
+        )
+
+
+@router.post("/walks/start")
+async def walk_start(request: Request):
+    from upp.service import walk as ws
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        prop = _prop_or_404(d)
+        key = form.get("route")
+        route = next((r for r in ws.routes(d.session, prop["id"]) if r.key == key), None)
+        if route is None or not route.sites:
+            return go("/field/walks")
+        try:
+            at = _once(d, request)
+        except Duplicate:
+            return go("/field/walks")
+        walk_id = ws.start(d.session, prop["id"], route, by_party=d.party_id, at=at)
+    return go(f"/field/walks/{walk_id}")
+
+
+def _walk_or_404(d, walk_id: uuid.UUID) -> dict:
+    w = d.row(
+        "SELECT w.*, concat_ws(' ', p.given_name, p.family_name) AS started_by_name "
+        "FROM service.walk w LEFT JOIN identity.party p ON p.id = w.started_by "
+        "WHERE w.id = :w AND w.property_id = ANY(:p)",
+        w=walk_id,
+        p=d.team_properties,
+    )
+    if w is None:
+        raise HTTPException(404, "No such walk at your community.")
+    return dict(w)
+
+
+def _walk_sites(d, walk_id: uuid.UUID) -> list[dict]:
+    return [
+        dict(r)
+        for r in d.rows(
+            "SELECT ws.space_id AS id, sp.code, ws.position, "
+            "(SELECT a.id FROM agreement.agreement_space s JOIN agreement.agreement a "
+            "ON a.id = s.agreement_id WHERE s.space_id = sp.id AND a.status NOT IN "
+            "('ended', 'cancelled') ORDER BY a.id DESC LIMIT 1) AS agreement_id "
+            "FROM service.walk_site ws JOIN inventory.space sp ON sp.id = ws.space_id "
+            "WHERE ws.walk_id = :w ORDER BY ws.position",
+            w=walk_id,
+        )
+    ]
+
+
+@router.get("/walks/{walk_id}")
+def walk_page(request: Request, walk_id: uuid.UUID, site: str = ""):
+    """The whole walk on one page, so it keeps working with no signal once loaded: one home
+    site shown at a time, the next a tap away without a trip to the server."""
+    from upp.service import walk as ws
+
+    with team_door(request) as d:
+        ctx = _base(d, "field")
+        w = _walk_or_404(d, walk_id)
+        checks = ws.walk_checks(d.session, walk_id)
+        have = ws.marks(d.session, walk_id)
+        sites = _walk_sites(d, walk_id)
+        for s in sites:
+            s["marks"] = [have.get((s["id"], c["id"])) for c in checks]
+            s["marked"] = sum(1 for m in s["marks"] if m)
+            s["notes"] = sum(1 for m in s["marks"] if m and m["outcome"] == "note")
+            s["done"] = s["marked"] == len(checks)
+        for n, s in enumerate(sites):
+            s["next"] = next((x for x in sites[n + 1 :] if not x["done"]), None) or next(
+                (x for x in sites[:n] if not x["done"]), None
+            )
+        asked = next((s for s in sites if s["code"] == site), None)
+        if asked is None or asked["done"]:
+            after = sites[sites.index(asked) + 1 :] if asked else sites
+            now_site = next((s for s in after if not s["done"]), None) or next(
+                (s for s in sites if not s["done"]), None
+            )
+        else:
+            now_site = asked
+        walked = sum(1 for s in sites if s["done"])
+        return page(
+            request,
+            "field/walk.html",
+            d,
+            **ctx,
+            tab="walks",
+            tz=ctx["prop"]["time_zone"] if ctx["prop"] else "UTC",
+            w=w,
+            checks=checks,
+            sites=sites,
+            now_site=now_site,
+            walked=walked,
+            notes=sum(s["notes"] for s in sites),
+        )
+
+
+def _site_or_404(d, walk_id: uuid.UUID, code: str) -> dict:
+    s = next((s for s in _walk_sites(d, walk_id) if s["code"] == code), None)
+    if s is None:
+        raise HTTPException(404, "That home site is not on this walk.")
+    return s
+
+
+@router.post("/walks/{walk_id}/ok")
+async def walk_ok(request: Request, walk_id: uuid.UUID):
+    """One check OK, or every check not yet marked at the home site when none is named."""
+    from upp.service import walk as ws
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        w = _walk_or_404(d, walk_id)
+        s = _site_or_404(d, walk_id, form.get("site", ""))
+        back = f"/field/walks/{walk_id}?site={s['code']}"
+        if w["completed_at"]:
+            return go(back)
+        checks = ws.walk_checks(d.session, walk_id)
+        have = ws.marks(d.session, walk_id)
+        named = form.get("check")
+        if named:
+            ids = [c["id"] for c in checks if str(c["id"]) == named]
+        else:
+            ids = [c["id"] for c in checks if (s["id"], c["id"]) not in have]
+        if not ids:
+            return go(back)
+        try:
+            at = _once(d, request, w["started_at"])
+        except Duplicate:
+            return go(back)
+        done = ws.mark_ok(d.session, walk_id, s["id"], ids, by_party=d.party_id, at=at)
+    return go(back, "walk_done" if done else "walk_marked")
+
+
+@router.post("/walks/{walk_id}/note")
+async def walk_note(request: Request, walk_id: uuid.UUID):
+    from upp.service import walk as ws
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        w = _walk_or_404(d, walk_id)
+        s = _site_or_404(d, walk_id, form.get("site", ""))
+        back = f"/field/walks/{walk_id}?site={s['code']}"
+        if w["completed_at"]:
+            return go(back)
+        check = next(
+            (c for c in ws.walk_checks(d.session, walk_id) if str(c["id"]) == form.get("check")),
+            None,
+        )
+        upload = form.get("photo")
+        content = b""
+        media_type = ""
+        if upload is not None and not isinstance(upload, str):
+            content = await upload.read()
+            media_type = (upload.content_type or "").lower()
+        words = (form.get("words") or "").strip()
+        follow_up = form.get("follow_up", "")
+        if (
+            check is None
+            or not words
+            or follow_up not in ("request", "office")
+            or not content
+            or len(content) > fs.MAX_PHOTO
+            or media_type not in fs.PHOTO_TYPES
+        ):
+            return go(back, "walk_refused")
+        try:
+            at = _once(d, request, w["started_at"])
+        except Duplicate:
+            return go(back)
+        issue_id, done = ws.mark_note(
+            d.session,
+            walk_id,
+            s["id"],
+            check["id"],
+            words=words,
+            photo=content,
+            media_type=media_type,
+            follow_up=follow_up,
+            agreement_id=s["agreement_id"],
+            by_party=d.party_id,
+            at=at,
+        )
+    return go(back, "walk_done" if done else ("walk_requested" if issue_id else "walk_marked"))
+
+
+@router.get("/walks/photos/{mark_id}")
+def walk_photo(request: Request, mark_id: uuid.UUID):
+    with team_door(request) as d:
+        p = d.row(
+            "SELECT m.media_type, m.photo FROM service.walk_mark m JOIN service.walk w "
+            "ON w.id = m.walk_id WHERE m.id = :m AND w.property_id = ANY(:p) "
+            "AND m.photo IS NOT NULL",
+            m=mark_id,
+            p=d.team_properties,
+        )
+        if p is None:
+            raise HTTPException(404)
+        return Response(
+            bytes(p["photo"]),
+            media_type=p["media_type"],
+            headers={"Cache-Control": "private, max-age=86400"},
+        )

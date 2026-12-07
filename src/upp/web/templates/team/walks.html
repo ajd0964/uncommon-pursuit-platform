@@ -1,0 +1,46 @@
+{% extends "team/base.html" %}
+{% block title %}Home site walks{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Home site walks</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate</p>
+    <h1 class="serif">Home site walks</h1>
+    <p class="facts-line"><span>Walked street by street in field mode</span><span>Every check OK, or a note with its photo</span><span>Last 90 days</span></p>
+  </div>
+  <a class="btn small" href="/field/walks">Walk in field mode</a>
+</header>
+
+<section class="pcard flat">
+  <header><h2>Notes for the office</h2><span class="mini">{{ office|length }} in 90 days · newest first · notes made into requests are in <a href="/team/requests">Service</a></span></header>
+  {% if office %}
+  <div class="tscroll"><table class="t">
+    <thead><tr><th>Note</th><th>{{ 'Asset · site' if many_assets else 'Site' }}</th><th class="hp">Check</th><th class="hp">Walk</th><th>Noted</th><th class="hp">Photo</th></tr></thead>
+    <tbody>{% for n in office %}
+      <tr><td class="wrap">{{ n.words }} <span class="mini">{{ n.by_name }}</span></td>
+        <td>{% if many_assets %}<span class="code">{{ n.shortcode }}</span> {% endif %}{{ n.site }}</td>
+        <td class="hp">{{ n.label }}</td>
+        <td class="hp"><a href="/field/walks/{{ n.walk_id }}#site-{{ n.site }}">{{ n.route }}</a></td>
+        <td>{{ n.marked_at|clock(tz) }}</td>
+        <td class="hp"><a href="/field/walks/photos/{{ n.id }}"><img class="thumb" src="/field/walks/photos/{{ n.id }}" alt="{{ n.label }} at home site {{ n.site }}" width="40" height="40"></a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No notes for the office in the last 90 days.</p>{% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Walks</h2><span class="mini">{{ walks|length }} in 90 days</span></header>
+  {% if walks %}
+  <div class="tscroll"><table class="t">
+    <thead><tr><th>Route</th><th class="hp">Walked by</th><th>Started</th><th>Status</th><th class="r">Home sites</th><th class="r">Notes</th><th class="r hp">Requests made</th></tr></thead>
+    <tbody>{% for w in walks %}
+      <tr><td><a class="n" href="/field/walks/{{ w.id }}">{% if many_assets %}<span class="code">{{ w.shortcode }}</span> {% endif %}{{ w.route }}</a></td>
+        <td class="hp">{{ w.walker or '' }}</td>
+        <td>{{ w.started_at|clock(tz) }}</td>
+        <td>{% if w.completed_at %}Complete {{ w.completed_at|clock(tz) }}{% else %}<span class="pill attn">Under way</span>{% endif %}</td>
+        <td class="r">{{ w.sites }}</td><td class="r">{{ w.notes }}</td><td class="r hp">{{ w.requests }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No walks yet. Start one from <a href="/field/walks">field mode</a>.</p>{% endif %}
+</section>
+{% endblock %}
