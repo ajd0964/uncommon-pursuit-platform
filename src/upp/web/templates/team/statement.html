@@ -1,34 +1,45 @@
 {% extends "team/base.html" %}
-{% from "team/_ui.html" import household_head, household_tabs %}
 {% block title %}Statement · {{ a.names or a.reference }}{% endblock %}
 {% block main %}
-{{ household_head(a, status_words) }}
-{{ household_tabs(a, 'statement') }}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/residents">Households</a><span>/</span><a href="/team/residents/{{ a.id }}">{{ a.names or a.reference }}</a><span>/</span><span aria-current="page">Ledger</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Household ledger{% if a.site %} · home site {{ a.site }}{% endif %}</p>
+    <h1 class="serif">{{ a.names or a.reference }}</h1>
+    <p class="facts-line"><span>Lease <b>{{ a.reference }}</b></span><span>Resident receivable</span><span>{{ lines|length }} lines</span></p>
+  </div>
+</header>
+<nav class="rtabs" aria-label="{{ a.names or a.reference }}">
+  <a href="/team/residents/{{ a.id }}">Overview</a>
+  <a href="/team/residents/{{ a.id }}/statement" aria-current="page">Ledger <span>{{ lines|length }}</span></a>
+  <a href="/team/residents/{{ a.id }}/lease">Lease and documents</a>
+</nav>
 
-<div class="tiles three u-mb-24px">
-  <div class="tile"><p class="eyebrow">Balance</p><p class="figure-sm num">{{ a.balance|money }}</p><span class="meta">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</span></div>
-  <div class="tile"><p class="eyebrow">Charged</p><p class="figure-sm num">{{ charged|money }}</p><span class="meta">Including the balance carried over</span></div>
-  <div class="tile"><p class="eyebrow">Paid and credited</p><p class="figure-sm num">{{ paid|money }}</p><span class="meta">Applied oldest first</span></div>
-</div>
+<section class="kpis k6" aria-label="Account figures">
+  <div class="kpi"><p class="eyebrow">Balance</p><p class="v">{{ a.balance|money }}</p><p class="d">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Charged</p><p class="v">{{ charged|money }}</p><p class="d">Including the balance carried over</p></div>
+  <div class="kpi"><p class="eyebrow">Paid and credited</p><p class="v">{{ paid|money }}</p><p class="d">Applied oldest first</p></div>
+</section>
 
-{% if lines %}
-<table class="ledger">
-  <thead><tr><th>Date</th><th>Description</th><th class="r wide-only">Charge</th><th class="r wide-only">Payment</th><th class="r">Balance</th></tr></thead>
-  <tbody>
-    {% for x in lines %}
-    {% set carried = x.narration.startswith('Opening balance') %}
-    <tr class="{{ 'carried' if carried else '' }}">
-      <td class="when num">{{ x.at|day('short') }}<span class="what-sub">{{ x.at.year }}</span></td>
-      <td>{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|replace('_', ' ') }}{% else %}{{ x.narration }}{% endif %}
-        <span class="what-sub">{% if carried %}From Rent Manager at conversion, {{ x.at|day }}{% elif x.ref %}Reference {{ x.ref }}{% endif %}</span><span class="only-narrow-inline num">{{ 'Charge' if x.amount > 0 else 'Payment' }} {{ x.amount|abs|money }}</span></td>
-      <td class="r num wide-only">{{ x.amount|money if x.amount > 0 else '' }}</td>
-      <td class="r num wide-only">{{ (-x.amount)|money if x.amount < 0 else '' }}</td>
-      <td class="r num">{{ x.running|money }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="card quiet empty-state"><p class="display">Nothing on the account yet.</p><p class="muted u-mt-8px">Charges appear once the lease is signed and billed; payments as they are recorded.</p></div>
-{% endif %}
+<section class="pcard flat">
+  <header><h2>Every line</h2><span class="mini">Oldest first, with the running balance</span></header>
+  {% if lines %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Date</th><th>Description</th><th class="hp">Entry</th><th class="r">Charge</th><th class="r">Payment</th><th class="r">Balance</th></tr></thead>
+    <tbody>
+      {% for x in lines %}{% set carried = x.narration.startswith('Opening balance') %}
+      <tr><td>{{ x.at|day('short') }} {{ x.at.year }}</td>
+        <td class="wrap">{% if carried %}Balance carried over <span class="mini">From Rent Manager at conversion, {{ x.at|day }}</span>{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|replace('_', ' ') }}{% if x.ref %} <span class="mini">Reference {{ x.ref }}</span>{% endif %}{% else %}{{ x.narration }}{% endif %}</td>
+        <td class="hp"><a href="/team/ledger/entry/{{ x.id }}">{{ x.transaction_no or x.id }}</a></td>
+        <td class="r">{{ x.amount|money if x.amount > 0 else '' }}</td>
+        <td class="r">{{ (-x.amount)|money if x.amount < 0 else '' }}</td>
+        <td class="r">{{ x.running|money }}</td></tr>
+      {% endfor %}
+      <tr class="tot"><td colspan="3">Balance</td><td class="r">{{ charged|money }}</td><td class="r">{{ paid|money }}</td><td class="r">{{ a.balance|money }}</td></tr>
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">Nothing on the account yet. Charges appear once the lease is signed and billed; payments as they are recorded.</p>{% endif %}
+</section>
 {% endblock %}

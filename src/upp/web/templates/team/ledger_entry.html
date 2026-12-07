@@ -1,0 +1,51 @@
+{% extends "team/base.html" %}
+{% block title %}Entry {{ t.transaction_no or t.id }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><span>Accounting</span><span>/</span><a href="/team/ledger">General ledger</a><span>/</span><span aria-current="page">Entry {{ t.transaction_no or t.id }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Journal entry · {{ source }}</p>
+    <h1 class="serif">{{ t.transaction_no or ('Entry ' ~ t.id) }}</h1>
+    <p class="facts-line"><span>{{ t.at|day }}</span><span>{{ t.narration }}</span><span class="pill ok">Posted</span><span class="pill {{ 'ok' if chain_ok else 'urgent' }}">{{ 'Chain verified' if chain_ok else 'Chain problem' }}</span></p>
+  </div>
+</header>
+
+<div class="cols c75">
+  <section class="pcard">
+    <header><h2>Lines</h2><span class="mini">{{ 'Balanced' if debits == credits else 'Not balanced' }}</span></header>
+    <div class="tscroll">
+    <table class="t">
+      <thead><tr><th>Account</th><th class="hp">Asset</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead>
+      <tbody>
+        {% for x in lines %}<tr><td><a class="n" href="/team/ledger/{{ x.account_id }}?month={{ t.at.strftime('%Y-%m') }}">{{ x.code }} {{ x.name }}</a></td><td class="hp"><span class="code">{{ shortcodes.get(x.entity_id, '') }}</span></td><td class="r">{{ x.amount|money if x.side == 'DEBIT' else '' }}</td><td class="r">{{ x.amount|money if x.side == 'CREDIT' else '' }}</td></tr>{% endfor %}
+        <tr class="tot strong"><td colspan="2">{{ 'Balanced' if debits == credits else 'Not balanced' }}</td><td class="r">{{ debits|money }}</td><td class="r">{{ credits|money }}</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="pcard">
+    <header><h2>Source</h2></header>
+    <dl class="kv">
+      {% if ctx and ctx.agreement_id %}<div><dt>Household</dt><dd><a href="/team/residents/{{ ctx.agreement_id }}/statement">{{ ctx.names or ctx.lease }}</a></dd></div><div><dt>Lease</dt><dd>{{ ctx.lease }}</dd></div>{% endif %}
+      {% if payment %}<div><dt>Payment</dt><dd>{{ payment.method|replace('_', ' ')|capitalize }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</dd></div><div><dt>Received</dt><dd>{{ payment.received_on|day }}</dd></div><div><dt>Recorded by</dt><dd>{{ payment.created_by or 'Not recorded' }}</dd></div>{% endif %}
+      {% if charge %}<div><dt>Charge</dt><dd>{{ charge.description }}</dd></div><div><dt>Due</dt><dd>{{ charge.due_on|day }}</dd></div><div><dt>Posted by</dt><dd>{{ charge.created_by or 'Rent run' }}</dd></div>{% endif %}
+      {% if not payment and not charge %}<div><dt>Kind</dt><dd>{{ 'Carried in at conversion' if source == 'Carried' else 'Journal entry' }}</dd></div>{% endif %}
+      {% if t.reference %}<div><dt>Reference</dt><dd>{{ t.reference }}</dd></div>{% endif %}
+    </dl>
+    {% if applied %}<div class="pbody"><p class="eyebrow">Applied to</p>{% for a in applied %}<p class="mini">{{ a.description }} · due {{ a.due_on|day }} · {{ a.amount|money }}</p>{% endfor %}</div>{% endif %}
+  </section>
+</div>
+
+<section class="pcard flat">
+  <header><h2>Integrity</h2><span class="mini">Each line's place in the ledger's SHA-256 chain (ADR 0002)</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Line</th><th class="r">Sequence</th><th>Previous digest</th><th>Digest</th><th>Link</th></tr></thead>
+    <tbody>
+      {% for x in lines %}<tr><td>{{ x.code }} {{ x.name }}</td><td class="r">{{ x.seq if x.seq is not none else '—' }}</td><td><span class="mono">{{ (x.prev_digest or '')[:8] }}…{{ (x.prev_digest or '')[-4:] }}</span></td><td><span class="mono">{{ (x.digest or '')[:8] }}…{{ (x.digest or '')[-4:] }}</span></td><td>{% if x.seq is not none and x.linked %}<span class="pill ok">Linked</span>{% else %}<span class="pill urgent">Not linked</span>{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

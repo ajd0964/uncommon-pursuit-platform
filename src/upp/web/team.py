@@ -339,8 +339,10 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             a=agreement_id,
         )
         from upp.web.team_detail import (
+            aging,
             documents_for,
             household,
+            household_activity,
             lease_summary,
             site_of,
             statement_lines,
@@ -354,9 +356,10 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             a=agreement_id,
         )
         requests = d.rows(
-            "SELECT i.id, i.summary, i.status, i.reported_at, i.response_due FROM "
-            "service.service_issue i WHERE i.agreement_id = :a ORDER BY i.reported_at DESC "
-            "LIMIT 8",
+            "SELECT i.id, i.summary, i.status, i.reported_at, i.response_due, i.category, "
+            "i.responded_at, i.resolved_at, c.response_late FROM service.service_issue i "
+            "JOIN service.issue_clock c ON c.id = i.id WHERE i.agreement_id = :a "
+            "ORDER BY i.reported_at DESC LIMIT 8",
             a=agreement_id,
         )
         moments = {
@@ -368,6 +371,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
         }
         bank = _operating_account(d, a["property_id"])
         prop = next(p for p in properties(d) if p["id"] == a["property_id"])
+        a["shortcode"] = d.value("SELECT shortcode FROM entity.entity WHERE id = :p", p=prop["id"])
         return page(
             request,
             "team/resident.html",
@@ -379,8 +383,12 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             signers=signers,
             charges=charges,
             monthly=sum((c["amount"] for c in charges), Decimal(0)),
-            recent=list(reversed(lines))[:6],
-            more_lines=max(len(lines) - 6, 0),
+            recent=list(reversed(lines))[:14],
+            more_lines=max(len(lines) - 14, 0),
+            line_count=len(lines),
+            aged=aging(d, [a]) if a["balance"] > 0 else None,
+            last_payment=next((x for x in reversed(lines) if x["amount"] < 0), None),
+            activity=household_activity(d, prop, agreement_id),
             people=household(d, agreement_id),
             home_site=site_of(d, agreement_id),
             today_local=_today(prop["time_zone"]),

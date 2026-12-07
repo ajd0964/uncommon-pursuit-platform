@@ -466,7 +466,7 @@ def aging(d: Door, owing: list[dict]) -> dict:
 
 ACTIVITY_SQL = """
 SELECT occurred_at AS at, action, table_name, record_id, actor, reason
-  FROM governance.property_activity(:p, 24)
+  FROM governance.property_activity(:p, :n)
 """
 
 POSTINGS_SQL = """
@@ -512,14 +512,16 @@ UNION ALL SELECT id, title FROM governance.document WHERE id = ANY(:ids)
 """
 
 
-def activity(d: Door, prop: dict) -> list[dict]:
+def activity(d: Door, prop: dict, limit: int = 24, keep: set | None = None) -> list[dict]:
     """Every recorded change to the asset's records, who made it and why, from the audit
     trail, with the journal's postings beside them. Rows the audit trail holds without an
     actor (bulk loads) are summarised by their postings, not listed one by one."""
     from zoneinfo import ZoneInfo
 
     tz = ZoneInfo(prop["time_zone"])
-    changes = [dict(r) for r in d.rows(ACTIVITY_SQL, p=prop["id"])]
+    changes = [dict(r) for r in d.rows(ACTIVITY_SQL, p=prop["id"], n=limit)]
+    if keep is not None:
+        changes = [r for r in changes if r["record_id"] in keep]
     ids = list({r["record_id"] for r in changes if r["record_id"]})
     labels = {r["id"]: r["label"] for r in d.rows(LABELS_SQL, ids=ids)} if ids else {}
     pids = list({p for r in changes if (p := _actor_party(r["actor"]))})
@@ -561,7 +563,7 @@ def activity(d: Door, prop: dict) -> list[dict]:
                 "kind": "change",
             }
         )
-    for r in d.rows(POSTINGS_SQL, p=prop["id"]):
+    for r in d.rows(POSTINGS_SQL, p=prop["id"]) if keep is None else []:
         n = r["n"]
         why = f"{n} {'posting' if n == 1 else 'postings'}"
         if r["amount"] is not None:
@@ -962,10 +964,15 @@ def statement_lines(d: Door, agreement_id: uuid.UUID) -> list[dict]:
         "(SELECT c.description FROM ledger.charge c WHERE c.transaction_id = t.id LIMIT 1) "
         " AS charge_what, "
         "(SELECT p.method FROM ledger.payment p WHERE p.transaction_id = t.id) AS method, "
-        "(SELECT p.reference FROM ledger.payment p WHERE p.transaction_id = t.id) AS ref "
+        "(SELECT p.reference FROM ledger.payment p WHERE p.transaction_id = t.id) AS ref, "
+        "t.transaction_no, coalesce("
+        " (SELECT p.created_by FROM ledger.payment p WHERE p.transaction_id = t.id), "
+        " (SELECT c.created_by FROM ledger.charge c WHERE c.transaction_id = t.id LIMIT 1)) "
+        " AS posted_by "
         "FROM ledger.journal_line j JOIN ledger.transaction t ON t.id = j.transaction_id "
         "WHERE j.agreement_id = :a AND j.account_type = 'RECEIVABLE' "
-        "GROUP BY t.id, t.transaction_date, t.narration ORDER BY t.transaction_date, t.id",
+        "GROUP BY t.id, t.transaction_date, t.narration, t.transaction_no "
+        "ORDER BY t.transaction_date, t.id",
         a=agreement_id,
     )
     running = ZERO
@@ -1161,3 +1168,17 @@ def lease_summary(d: Door, agreement_id: uuid.UUID):
 
 def first_date(lines: list[dict]) -> date | None:
     return lines[0]["at"].date() if lines else None
+
+
+def household_activity(d: Door, prop: dict, agreement_id: uuid.UUID) -> list[dict]:
+    """The asset's activity trail narrowed to one household: changes to its lease, its
+    service requests and its documents."""
+    mine = {agreement_id}
+    mine |= {
+        r["id"]
+        for r in d.rows(
+            "SELECT id FROM service.service_issue WHERE agreement_id = :a", a=agreement_id
+        )
+    }
+    mine |= {r.id for r in documents_for(d, agreement_id)}
+    return [a for a in activity(d, prop, limit=100, keep=mine) if a["kind"] == "change"][:8]

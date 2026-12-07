@@ -33,6 +33,7 @@
   <a href="/team/sites" {% if nav == 'sites' %}aria-current="page"{% endif %}>Home sites{% if nc.get('sites') is not none %}<span class="count">{{ nc.sites }}</span>{% endif %}</a>
   <a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>
   <span class="section">Accounting</span>
+  <a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General ledger</a>
   <a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial balance</a>
   <div class="foot">
     <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>

@@ -194,3 +194,20 @@
 .inst .colstack .pcard { margin-bottom: 0; }
 @media (max-width: 640px) { .inst .t .hp { display: none; } }
 .inst .t td.wrap { white-space: normal; }
+
+/* General ledger and household (decision 0018) */
+.inst .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--limestone); border-radius: 6px; margin-bottom: 12px; }
+.inst .fbar label { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; background: #FFFFFF; border: 1px solid var(--limestone); border-radius: 4px; }
+.inst .fbar .k { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #7A6850; }
+.inst .fbar select { border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--ink); }
+.inst .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--slate); }
+.inst .pill.src-payment { background: #E8F1EC; color: #24563A; }
+.inst .pill.src-charge { background: var(--panel); color: var(--ink); }
+.inst .pill.src-carried { background: #EFEDE8; color: var(--slate); }
+.inst .pill.src-journal { background: #EEE8F5; color: var(--plum); }
+@media (min-width: 1024px) { .inst .cols.c-main-rail { grid-template-columns: minmax(0, 1fr) 340px; } }
+.inst .figure-lg { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; font-variant-numeric: tabular-nums; }
+.inst .legend i[class^="age-"] { box-shadow: none; }
+.inst .fbar .btn { height: 30px; }
+.inst dl.kv dd a { color: var(--plum); text-decoration: underline; text-decoration-color: var(--plum-soft); text-underline-offset: 3px; }
+@media (max-width: 1023px) { .inst .rail-first { order: -1; } }
