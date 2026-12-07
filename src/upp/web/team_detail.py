@@ -256,6 +256,9 @@ def _today_at(prop: dict) -> date:
 
 @router.get("/community")
 def community(request: Request):
+    """The asset record (decision 0017): header, tabs, eight figures with their basis, the
+    operating statement, the rent roll by site type, the open balance by age, the asset's
+    particulars, the home site map and the activity behind the figures."""
     with team_door(request) as d:
         prop = _prop_or_404(d)
         c = _community(d, prop)
@@ -270,9 +273,315 @@ def community(request: Request):
             top_owing=owing[:5],
             owing_count=len(owing),
             owed=owed,
-            owed_months=(owed / c["rent_roll"]) if c["rent_roll"] else None,
+            owed_share=(100 * owed / c["rent_roll"]) if c["rent_roll"] else None,
+            statement=operating_statement(d, prop, c["total"]),
+            roll=rent_roll_by_type(c["site_map"]),
+            aging=aging(d, owing),
+            activity=activity(d, prop),
             status_words=STATUS_WORDS,
         )
+
+
+@router.get("/community/statement.csv")
+def statement_csv(request: Request):
+    """The operating statement, year to date, filed under the asset's shortcode."""
+    import csv
+    import io
+
+    with team_door(request) as d:
+        prop = _prop_or_404(d)
+        c = _community(d, prop)
+        st = operating_statement(d, prop, c["total"])
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(["Section", "Account", f"Actual {st['year']} to date", "Per site", "Of income"])
+        for section, rows, total in (
+            ("Income", st["income"], st["income_total"]),
+            ("Operating expenses", st["expense"], st["expense_total"]),
+        ):
+            for r in rows:
+                w.writerow(
+                    [
+                        section,
+                        r["name"],
+                        f"{r['amount']:.2f}",
+                        f"{r['per_site']:.2f}",
+                        "" if r["share"] is None else f"{r['share']:.1f}",
+                    ]
+                )
+            w.writerow([section, f"Total {section.lower()}", f"{total:.2f}", "", ""])
+        w.writerow(["Net operating income", "", f"{st['noi']:.2f}", "", ""])
+        name = f"{c['profile']['shortcode']}_OperatingStatement{st['year']}_{st['as_of']}_v01.csv"
+        return Response(
+            out.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+
+def operating_statement(d: Door, prop: dict, sites: int) -> dict:
+    """Income and operating expense by account, year to date, from the journal. Budget and
+    prior-year columns are added once a budget is loaded and a year has closed here."""
+    today = _today_at(prop)
+    rows = d.rows(
+        "SELECT acc.name, j.account_type::text AS type, sum(j.signed_amount) AS signed "
+        "FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id "
+        "WHERE j.entity_id = :p AND j.transaction_date >= :y "
+        "AND j.account_type::text = ANY(:types) GROUP BY acc.name, j.account_type "
+        "HAVING sum(j.signed_amount) <> 0 ORDER BY acc.name",
+        p=prop["id"],
+        y=date(today.year, 1, 1),
+        types=list(INCOME_TYPES + EXPENSE_TYPES),
+    )
+    income = [
+        {"name": r["name"], "amount": -r["signed"]} for r in rows if r["type"] in INCOME_TYPES
+    ]
+    expense = [
+        {"name": r["name"], "amount": r["signed"]} for r in rows if r["type"] in EXPENSE_TYPES
+    ]
+    income.sort(key=lambda r: -r["amount"])
+    expense.sort(key=lambda r: -r["amount"])
+    income_total = sum((r["amount"] for r in income), ZERO)
+    expense_total = sum((r["amount"] for r in expense), ZERO)
+    for r in income + expense:
+        r["per_site"] = (r["amount"] / sites) if sites else ZERO
+        r["share"] = (100 * r["amount"] / income_total) if income_total else None
+    return {
+        "year": today.year,
+        "as_of": today,
+        "income": income,
+        "expense": expense,
+        "income_total": income_total,
+        "expense_total": expense_total,
+        "noi": income_total - expense_total,
+        "noi_meaningful": bool(expense),
+        "margin": (100 * (income_total - expense_total) / income_total)
+        if income_total and expense
+        else None,
+        "per_site": ((income_total - expense_total) / sites) if sites else ZERO,
+    }
+
+
+def rent_roll_by_type(site_map: list[dict]) -> dict:
+    """The rent roll summarised by site type: sites, occupied, scheduled monthly charges and
+    the average per occupied site. Totals are the sum of the rows."""
+    groups: dict[str, dict] = {}
+    for s in site_map:
+        g = groups.setdefault(
+            s["kind"],
+            {"kind": s["kind"], "code": s["kind_code"], "sites": 0, "occupied": 0, "monthly": ZERO},
+        )
+        g["sites"] += 1
+        if s["agreement_id"]:
+            g["occupied"] += 1
+            g["monthly"] += s["monthly"]
+    rows = sorted(groups.values(), key=lambda g: -g["sites"])
+    for g in rows:
+        g["avg"] = (g["monthly"] / g["occupied"]) if g["occupied"] else None
+        g["occupancy"] = (100 * g["occupied"] / g["sites"]) if g["sites"] else None
+    sites = sum(g["sites"] for g in rows)
+    occupied = sum(g["occupied"] for g in rows)
+    monthly = sum((g["monthly"] for g in rows), ZERO)
+    return {
+        "rows": rows,
+        "sites": sites,
+        "occupied": occupied,
+        "vacant": sites - occupied,
+        "monthly": monthly,
+        "avg": (monthly / occupied) if occupied else None,
+        "occupancy": (100 * occupied / sites) if sites else None,
+    }
+
+
+AGE_BUCKETS = [
+    ("current", "Not yet due", None, 0),
+    ("d30", "1 to 30 days", 1, 30),
+    ("d60", "31 to 60 days", 31, 60),
+    ("d90", "61 to 90 days", 61, 90),
+    ("d90p", "Over 90 days", 91, None),
+]
+
+
+def aging(d: Door, owing: list[dict]) -> dict:
+    """What households owe, by days past due. Each household's balance is matched to its
+    newest open charges first, so the oldest charge is the one still owed; any part of a
+    balance no open charge explains (an opening balance carried in at conversion) is shown
+    on its own line, never guessed into a bucket. The buckets sum to the open balance."""
+    today = date.today()
+    ids = [r["id"] for r in owing]
+    charges: dict[uuid.UUID, list] = {}
+    if ids:
+        for r in d.rows(
+            "SELECT agreement_id, due_on, open_amount FROM ledger.open_charge "
+            "WHERE agreement_id = ANY(:ids) AND open_amount > 0 ORDER BY due_on DESC",
+            ids=ids,
+        ):
+            charges.setdefault(r["agreement_id"], []).append(r)
+    totals = {k: ZERO for k, *_ in AGE_BUCKETS}
+    counts = {k: set() for k, *_ in AGE_BUCKETS}
+    carried = ZERO
+    carried_n = 0
+    for r in owing:
+        left = r["balance"]
+        for ch in charges.get(r["id"], []):
+            if left <= 0:
+                break
+            take = min(left, ch["open_amount"])
+            late = (today - ch["due_on"]).days
+            key = next(
+                k
+                for k, _, lo, hi in AGE_BUCKETS
+                if (lo is None and late <= 0)
+                or (lo is not None and late >= lo and (hi is None or late <= hi))
+            )
+            totals[key] += take
+            counts[key].add(r["id"])
+            left -= take
+        if left > 0:
+            carried += left
+            carried_n += 1
+    owed = sum((r["balance"] for r in owing), ZERO)
+    rows = [
+        {
+            "key": k,
+            "label": label,
+            "amount": totals[k],
+            "count": len(counts[k]),
+            "share": (100 * totals[k] / owed) if owed else None,
+        }
+        for k, label, *_ in AGE_BUCKETS
+    ]
+    if carried:
+        rows.append(
+            {
+                "key": "carried",
+                "label": "Carried in at conversion, age not on file",
+                "amount": carried,
+                "count": carried_n,
+                "share": (100 * carried / owed) if owed else None,
+            }
+        )
+    return {"rows": rows, "owed": owed, "count": len(owing)}
+
+
+ACTIVITY_SQL = """
+SELECT occurred_at AS at, action, table_name, record_id, actor, reason
+  FROM governance.property_activity(:p, 24)
+"""
+
+POSTINGS_SQL = """
+SELECT t.transaction_date::date AS on_day, t.narration, count(DISTINCT t.id) AS n,
+       sum(j.signed_amount) FILTER (WHERE j.signed_amount > 0) AS amount
+  FROM ledger.journal_line j JOIN ledger.transaction t ON t.id = j.transaction_id
+ WHERE j.entity_id = :p
+ GROUP BY 1, 2 ORDER BY 1 DESC, 3 DESC LIMIT 6
+"""
+
+ACTIVITY_WORDS = {
+    "agreement.agreement": ("Lease", "/team/residents/{}"),
+    "service.service_issue": ("Service request", "/team/requests/{}"),
+    "governance.document": ("Document", "/team/documents/{}"),
+    "inventory.property_profile": ("Community details", "/team/community/edit"),
+}
+ACTION_WORDS = {
+    "insert": "recorded",
+    "update": "changed",
+    "delete": "removed",
+    "export": "exported",
+}
+
+
+def _is_uuid(v: str) -> bool:
+    try:
+        uuid.UUID(v)
+    except ValueError:
+        return False
+    return True
+
+
+def _actor_party(actor: str) -> uuid.UUID | None:
+    if actor.startswith("party:") and _is_uuid(actor[6:]):
+        return uuid.UUID(actor[6:])
+    return None
+
+
+LABELS_SQL = """
+SELECT id, reference AS label FROM agreement.agreement WHERE id = ANY(:ids)
+UNION ALL SELECT id, summary FROM service.service_issue WHERE id = ANY(:ids)
+UNION ALL SELECT id, title FROM governance.document WHERE id = ANY(:ids)
+"""
+
+
+def activity(d: Door, prop: dict) -> list[dict]:
+    """Every recorded change to the asset's records, who made it and why, from the audit
+    trail, with the journal's postings beside them. Rows the audit trail holds without an
+    actor (bulk loads) are summarised by their postings, not listed one by one."""
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo(prop["time_zone"])
+    changes = [dict(r) for r in d.rows(ACTIVITY_SQL, p=prop["id"])]
+    ids = list({r["record_id"] for r in changes if r["record_id"]})
+    labels = {r["id"]: r["label"] for r in d.rows(LABELS_SQL, ids=ids)} if ids else {}
+    pids = list({p for r in changes if (p := _actor_party(r["actor"]))})
+    people = (
+        {
+            r["id"]: r["name"]
+            for r in d.rows(
+                "SELECT id, concat_ws(' ', given_name, family_name) AS name "
+                "FROM identity.party WHERE id = ANY(:ids)",
+                ids=pids,
+            )
+        }
+        if pids
+        else {}
+    )
+    out = []
+    seen = set()
+    for r in changes:
+        noun, href = ACTIVITY_WORDS[r["table_name"]]
+        key = (r["table_name"], r["record_id"], r["action"], r["reason"])
+        if key in seen:
+            continue
+        seen.add(key)
+        who = r["actor"]
+        if (pid := _actor_party(who)) is not None:
+            who = people.get(pid) or "A resident"
+        elif who == "demo":
+            who = "Demonstration setup"
+        at = r["at"].astimezone(tz)
+        label = labels.get(r["record_id"])
+        out.append(
+            {
+                "at": at,
+                "day": at.date(),
+                "what": f"{noun} {ACTION_WORDS[r['action']]}" + (f" · {label}" if label else ""),
+                "who": who,
+                "why": r["reason"],
+                "href": href.format(r["record_id"]),
+                "kind": "change",
+            }
+        )
+    for r in d.rows(POSTINGS_SQL, p=prop["id"]):
+        n = r["n"]
+        why = f"{n} {'posting' if n == 1 else 'postings'}"
+        if r["amount"] is not None:
+            why += f" · ${r['amount']:,.2f}"
+        out.append(
+            {
+                "at": None,
+                "day": r["on_day"],
+                "what": r["narration"],
+                "who": None,
+                "why": why,
+                "href": "/team/community/books",
+                "kind": "posting",
+            }
+        )
+    out.sort(
+        key=lambda a: (a["day"], a["at"] is not None, a["at"].timestamp() if a["at"] else 0),
+        reverse=True,
+    )
+    return out[:10]
 
 
 @router.get("/community/edit")
