@@ -27,6 +27,12 @@ from upp.web.team import (
     team_door,
 )
 
+# Rent Manager carried some unit types over unnamed ("#Lot"); show them as not on file,
+# never as "lot" (resident vocabulary is "home site").
+SITE_KIND = (
+    "CASE WHEN c.name LIKE '#%' OR lower(c.name) = 'lot' THEN 'Type not on file' ELSE c.name END"
+)
+
 router = APIRouter(prefix="/team")
 
 ZERO = Decimal(0)
@@ -104,13 +110,13 @@ def _community(d: Door, prop: dict) -> dict:
         p=prop["id"],
     )
     sites = d.rows(
-        "SELECT c.code, c.name, count(s.id) AS total, "
+        f"SELECT c.code, {SITE_KIND} AS name, count(s.id) AS total, "
         "count(s.id) FILTER (WHERE EXISTS (SELECT 1 FROM inventory.occupancy_claim oc "
         " WHERE oc.space_id = s.id AND oc.released_at IS NULL AND oc.during @> now())) "
         " AS occupied "
         "FROM inventory.space_category c JOIN inventory.space s ON s.category_id = c.id "
         "AND s.retired_at IS NULL WHERE c.property_id = :p AND c.retired_at IS NULL "
-        "GROUP BY c.code, c.name ORDER BY c.name",
+        "GROUP BY c.code, c.name ORDER BY 2",
         p=prop["id"],
     )
     site_map = sorted(
@@ -492,7 +498,7 @@ def _bands(owing: list[dict]) -> list[dict]:
 # Home sites ---------------------------------------------------------------------------------
 
 SITES_SQL = """
-SELECT s.id, s.code, s.name, c.name AS kind, c.code AS kind_code,
+SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code,
        oc.agreement_id, oc.lower_at,
        a.status, a.reference,
        coalesce((SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '
@@ -514,7 +520,7 @@ SELECT s.id, s.code, s.name, c.name AS kind, c.code AS kind_code,
         ORDER BY lower(x.during) DESC LIMIT 1) oc ON true
   LEFT JOIN agreement.agreement a ON a.id = oc.agreement_id
  WHERE s.property_id = ANY(:props) AND s.space_type = 'lot' AND s.retired_at IS NULL
-"""
+""".replace("__SITE_KIND__", SITE_KIND)
 
 
 def _site_key(code: str) -> tuple:
@@ -686,7 +692,7 @@ def lease_detail(request: Request, agreement_id: uuid.UUID):
         prop = next(p for p in properties(d) if p["id"] == a["property_id"])
         record = d.row("SELECT * FROM agreement.agreement WHERE id = :a", a=agreement_id)
         site = d.row(
-            "SELECT sp.id, sp.code, c.name AS kind, lower(oc.during) AS since "
+            f"SELECT sp.id, sp.code, {SITE_KIND} AS kind, lower(oc.during) AS since "
             "FROM agreement.agreement_space x JOIN inventory.space sp ON sp.id = x.space_id "
             "JOIN inventory.space_category c ON c.id = sp.category_id "
             "JOIN inventory.occupancy_claim oc ON oc.id = x.claim_id "
@@ -827,7 +833,7 @@ def household(d: Door, agreement_id: uuid.UUID) -> list[dict]:
 
 def site_of(d: Door, agreement_id: uuid.UUID):
     return d.row(
-        "SELECT sp.id, sp.code, c.name AS kind, lower(oc.during) AS since "
+        f"SELECT sp.id, sp.code, {SITE_KIND} AS kind, lower(oc.during) AS since "
         "FROM agreement.agreement_space x "
         "JOIN inventory.space sp ON sp.id = x.space_id JOIN inventory.space_category c "
         "ON c.id = sp.category_id JOIN inventory.occupancy_claim oc ON oc.id = x.claim_id "
