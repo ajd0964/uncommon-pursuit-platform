@@ -25,6 +25,7 @@
   <a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview<span class="count">{{ assets|length }}</span></a>
   <span class="section">Operate</span>
   <a href="/team" {% if nav == 'today' %}aria-current="page"{% endif %}>Today</a>
+  <a class="rail-only" href="/field">Field mode</a>
   <a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Service{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>
   <a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
   <span class="section">{{ prop.name if prop else 'Asset' }}</span>

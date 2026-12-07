@@ -1,0 +1,58 @@
+{% extends "field/base.html" %}
+{% block title %}{{ i.summary }} · field{% endblock %}
+{% block heading %}{{ i.summary }}{% endblock %}
+{% block sub %}{% if i.site %}Home site {{ i.site }} · {% endif %}{{ i.who or i.category_name }} · reported {{ i.reported_at|clock(tz) }}{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
+{% block main %}
+{% if i.their_words %}<blockquote class="quote">“{{ i.their_words }}”<span>In the resident's own words</span></blockquote>{% endif %}
+<div class="clock"><div><span class="t2">{{ 'Response' if i.status == 'open' else 'Resolution' }} clock, fixed when reported</span><b>{{ i.clock }}{% if i.tone == 'attn' %} {{ (i.response_due if i.status == 'open' else i.resolution_due)|clock(tz) }}{% endif %}</b></div>
+<span class="pl {{ 'urg' if i.tone == 'urgent' else ('ok' if i.tone == 'ok' else 'att') }}">{{ 'Past clock' if i.tone == 'urgent' else ('Done' if not open_ else 'On the clock') }}</span></div>
+
+<ol class="steps">
+  <li class="{{ 'done' if v.arrived_at else 'now' }}">
+    <span class="n">{{ '✓' if v.arrived_at else '1' }}</span>
+    <div class="x"><b>Arrived</b>{% if v.arrived_at %}<span class="t2">{{ v.arrived_at|clock(tz) }}{% if v.arrived_by %} · {{ v.arrived_by }}{% endif %}</span>
+    {% elif open_ %}<form method="post" action="/field/requests/{{ i.id }}/arrive">{{ csrf() }}<button class="big p" type="submit">I'm here</button></form>{% endif %}</div>
+  </li>
+  <li class="{{ 'done' if v.before else '' }}">
+    <span class="n">{{ '✓' if v.before else '2' }}</span>
+    <div class="x"><b>Before photos</b><span class="t2">{{ v.before|length }} {{ 'photo' if v.before|length == 1 else 'photos' }}</span>
+    {% if v.before %}<span class="thumbs">{% for p in v.before %}<img src="/field/photos/{{ p.id }}" alt="Before, {{ p.taken_at|clock(tz) }}" width="56" height="56">{% endfor %}</span>{% endif %}
+    {% if open_ %}<form class="snap" method="post" action="/field/requests/{{ i.id }}/photo" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="stage" value="before"><label class="big s">Take a photo<input type="file" name="photo" accept="image/*" capture="environment" required></label><button class="linkbtn small" type="submit">Save photo</button></form>{% endif %}</div>
+  </li>
+  <li class="{{ 'done' if v.found else '' }}">
+    <span class="n">{{ '✓' if v.found else '3' }}</span>
+    <div class="x"><b>What I found</b>{% for n in v.found %}<span class="t2">{{ n.note }}</span>{% endfor %}
+    {% if open_ %}<form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="found"><textarea name="words" rows="2" required placeholder="What it was and what you did"></textarea><button class="btn small" type="submit">Save</button></form>{% endif %}</div>
+  </li>
+  <li class="{{ 'done' if v.parts else '' }}">
+    <span class="n">{{ '✓' if v.parts else '4' }}</span>
+    <div class="x"><b>Parts used</b>{% for n in v.parts %}<span class="t2">{{ n.note }}</span>{% else %}<span class="t2">None recorded</span>{% endfor %}
+    {% if open_ %}<form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="parts"><input type="text" name="words" required placeholder="Part and quantity"><button class="btn small" type="submit">Add</button></form>{% endif %}</div>
+  </li>
+  <li class="{{ 'done' if v.after else '' }}">
+    <span class="n">{{ '✓' if v.after else '5' }}</span>
+    <div class="x"><b>After photos</b><span class="t2">{% if v.after %}{{ v.after|length }} {{ 'photo' if v.after|length == 1 else 'photos' }}{% else %}Needed to resolve{% endif %}</span>
+    {% if v.after %}<span class="thumbs">{% for p in v.after %}<img src="/field/photos/{{ p.id }}" alt="After, {{ p.taken_at|clock(tz) }}" width="56" height="56">{% endfor %}</span>{% endif %}
+    {% if open_ %}<form class="snap" method="post" action="/field/requests/{{ i.id }}/photo" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="stage" value="after"><label class="big s">Take a photo<input type="file" name="photo" accept="image/*" capture="environment" required></label><button class="linkbtn small" type="submit">Save photo</button></form>{% endif %}</div>
+  </li>
+  <li class="{{ 'done' if v.signed or v.note_left else '' }}">
+    <span class="n">{{ '✓' if v.signed or v.note_left else '6' }}</span>
+    <div class="x"><b>Resident</b>
+    {% if v.signed %}<span class="t2">Signed by {{ v.signed.note }} · {{ v.signed.at|clock(tz) }}</span>
+    {% elif v.note_left %}<span class="t2">Note left: {{ v.note_left.note }}</span>
+    {% elif open_ %}
+      <form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="signed"><input type="text" name="words" required placeholder="Resident types their name" autocomplete="off"><button class="btn small" type="submit">Signed</button></form>
+      <form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="note_left"><input type="text" name="words" required placeholder="Or: note left at the door"><button class="btn small" type="submit">Note left</button></form>
+    {% endif %}</div>
+  </li>
+</ol>
+{% endblock %}
+{% block dock %}
+{% if open_ %}
+<form class="dock" method="post" action="/field/requests/{{ i.id }}/resolve">{{ csrf() }}
+  {% if v.missing %}<p class="t2">Still to do: {{ v.missing|join(', ') }}</p>{% endif %}
+  <button class="big {{ 'p' if not v.missing else 'off' }}" type="submit">Resolve request</button>
+</form>
+{% endif %}
+{% endblock %}

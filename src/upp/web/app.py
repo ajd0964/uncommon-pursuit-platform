@@ -17,7 +17,7 @@ from upp.config import is_production
 from upp.db import make_engine
 from upp.identity.service import SignIn, sign_in, sign_out
 from upp.ledger import ledger_engine
-from upp.web import resident, team, team_detail, team_ledger, team_portfolio, team_reports
+from upp.web import field, resident, team, team_detail, team_ledger, team_portfolio, team_reports
 from upp.web.core import (
     COOKIE,
     HERE,
@@ -121,6 +121,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_portfolio.router)
     app.include_router(team_ledger.router)
     app.include_router(team_reports.router)
+    app.include_router(field.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)
     app.include_router(resident.router)

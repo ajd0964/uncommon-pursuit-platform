@@ -1,0 +1,141 @@
+"""A service request worked on site (decision 0021).
+
+Each step is one entry on the request's append-only history, or one photo: arrived, before
+photos, what was found, parts used, after photos, and the resident's sign-off or the note
+left at the door. Arriving on site counts as the first response when none has been
+recorded, because the resident has been answered in person. A request is resolved on site
+only when the team member has arrived, an after photo shows the work, and the resident has
+signed or a note was left; the clocks stay as they were fixed when it was reported."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from upp.service.service import _event, resolve, respond
+
+PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
+MAX_PHOTO = 15_000_000
+
+
+class FieldStepMissing(ValueError):
+    """A step the request needs before it can be resolved on site."""
+
+    def __init__(self, missing: list[str]):
+        self.missing = missing
+        super().__init__("Still to do: " + ", ".join(missing))
+
+
+@dataclass
+class Visit:
+    arrived_at: object = None
+    arrived_by: str | None = None
+    found: list[dict] = field(default_factory=list)
+    parts: list[dict] = field(default_factory=list)
+    before: list[dict] = field(default_factory=list)
+    after: list[dict] = field(default_factory=list)
+    signed: dict | None = None
+    note_left: dict | None = None
+
+    @property
+    def missing(self) -> list[str]:
+        out = []
+        if self.arrived_at is None:
+            out.append("arrive")
+        if not self.after:
+            out.append("an after photo")
+        if self.signed is None and self.note_left is None:
+            out.append("the resident's sign-off or a note left")
+        return out
+
+
+def visit(session: Session, issue_id: uuid.UUID) -> Visit:
+    v = Visit()
+    for e in session.execute(
+        text(
+            "SELECT e.kind, e.note, e.at, concat_ws(' ', p.given_name, p.family_name) AS who "
+            "FROM service.issue_event e LEFT JOIN identity.party p ON p.id = e.by_party "
+            "WHERE e.issue_id = :i AND e.kind IN ('arrived', 'found', 'parts', 'signed', "
+            "'note_left') ORDER BY e.at, e.id"
+        ),
+        {"i": issue_id},
+    ).mappings():
+        row = dict(e)
+        if e["kind"] == "arrived" and v.arrived_at is None:
+            v.arrived_at, v.arrived_by = e["at"], e["who"]
+        elif e["kind"] == "found":
+            v.found.append(row)
+        elif e["kind"] == "parts":
+            v.parts.append(row)
+        elif e["kind"] == "signed":
+            v.signed = row
+        elif e["kind"] == "note_left":
+            v.note_left = row
+    for p in session.execute(
+        text(
+            "SELECT id, stage, taken_at FROM service.issue_photo WHERE issue_id = :i "
+            "ORDER BY taken_at, id"
+        ),
+        {"i": issue_id},
+    ).mappings():
+        (v.before if p["stage"] == "before" else v.after).append(dict(p))
+    return v
+
+
+def arrive(session: Session, issue_id: uuid.UUID, *, by_party: uuid.UUID) -> bool:
+    """Record arrival. Returns True when this also recorded the first response."""
+    status = session.execute(
+        text("SELECT status::text FROM service.service_issue WHERE id = :i"), {"i": issue_id}
+    ).scalar_one()
+    if visit(session, issue_id).arrived_at is not None:
+        return False
+    _event(session, issue_id, "arrived", None, by_party, None)
+    if status == "open":
+        respond(session, issue_id, note="Arrived on site.", by_party=by_party)
+        return True
+    return False
+
+
+def note(session: Session, issue_id: uuid.UUID, kind: str, words: str, *, by_party) -> None:
+    if kind not in ("found", "parts", "signed", "note_left"):
+        raise ValueError(kind)
+    words = words.strip()
+    if not words:
+        raise ValueError("A note needs words.")
+    _event(session, issue_id, kind, words, by_party, None)
+
+
+def add_photo(
+    session: Session,
+    issue_id: uuid.UUID,
+    *,
+    stage: str,
+    content: bytes,
+    media_type: str,
+    by_party: uuid.UUID,
+) -> uuid.UUID:
+    if media_type not in PHOTO_TYPES:
+        raise ValueError("Photos are JPEG, PNG, WebP or HEIC.")
+    if not content or len(content) > MAX_PHOTO:
+        raise ValueError("A photo is up to 15 MB.")
+    return session.execute(
+        text(
+            "INSERT INTO service.issue_photo (issue_id, stage, media_type, content, by_party) "
+            "VALUES (:i, :s, :m, :c, :b) RETURNING id"
+        ),
+        {"i": issue_id, "s": stage, "m": media_type, "c": content, "b": by_party},
+    ).scalar_one()
+
+
+def resolve_on_site(
+    session: Session, issue_id: uuid.UUID, *, words: str, by_party: uuid.UUID
+) -> bool:
+    """Resolve once every field step is done. Returns True when the resolution clock was
+    met; raises FieldStepMissing naming what is still to do."""
+    missing = visit(session, issue_id).missing
+    if missing:
+        raise FieldStepMissing(missing)
+    return resolve(session, issue_id, note=words.strip() or "Resolved on site.", by_party=by_party)

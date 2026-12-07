@@ -1,0 +1,60 @@
+/* Field mode (decision 0021): one hand, gloves and bright sun. 48 px targets, 15 px type. */
+body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
+.field .fhead { background: var(--plum); color: #FFFFFF; padding: 14px 16px 12px; padding-top: max(14px, env(safe-area-inset-top)); }
+.field .fhead .r { display: flex; justify-content: space-between; align-items: center; }
+.field .fhead .mark { color: #FFFFFF; text-decoration: none; font-family: var(--serif, "Playfair Display", Georgia, serif); font-size: 14px; letter-spacing: .02em; text-transform: uppercase; }
+.field .fhead .mark b { font-weight: 400; }
+.field .fhead .who { font-size: 12.5px; color: #D7D0E1; }
+.field .fhead h1 { font-family: var(--ui); font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; margin: 10px 0 2px; color: #FFFFFF; }
+.field .fhead .s { font-size: 13px; color: #D7D0E1; margin: 0; }
+.field .fbody { padding: 12px 16px; max-width: 640px; margin: 0 auto; }
+.field .lbl { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: #7A6850; font-weight: 600; margin: 18px 0 6px; }
+.field .line { margin: 0; font-size: 14px; }
+.field .quiet { color: var(--slate); }
+.field .t2 { display: block; font-size: 13px; color: var(--slate); margin-top: 1px; }
+.field .strip { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--limestone); border-radius: 8px; overflow: hidden; }
+.field .strip div { padding: 10px; border-right: 1px solid var(--limestone); }
+.field .strip div:last-child { border-right: 0; }
+.field .strip b { display: block; font-size: 22px; font-weight: 600; letter-spacing: -.02em; color: var(--noir); }
+.field .strip span { font-size: 11.5px; color: var(--slate); }
+.field .task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--rule-2); min-height: 48px; color: var(--noir); text-decoration: none; }
+.field .task .site { flex: none; min-width: 46px; height: 46px; border-radius: 8px; background: #F1EDF6; color: var(--plum); display: grid; place-items: center; font-weight: 600; font-size: 14px; padding: 0 4px; }
+.field .task .site.late { background: var(--plum); color: #FFFFFF; }
+.field .task .tx { flex: 1; min-width: 0; }
+.field .task .tx b { font-weight: 600; font-size: 15px; display: block; }
+.field .task .go { color: var(--plum); font-size: 22px; align-self: center; }
+.field .pl { display: inline-block; margin-top: 6px; border-radius: 4px; padding: 2px 8px; font-size: 12px; font-weight: 600; line-height: 18px; }
+.field .pl.urg { background: var(--plum); color: #FFFFFF; }
+.field .pl.att { background: #E9E2F2; color: var(--plum); }
+.field .pl.ok { background: #E2EFE7; color: #24553D; }
+.field .quote { margin: 4px 0 10px; border-left: 3px solid #C4AA6C; padding: 8px 12px; background: #FAF9F6; font-size: 14px; }
+.field .quote span { display: block; font-size: 12px; color: var(--slate); margin-top: 4px; }
+.field .clock { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--limestone); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; }
+.field .clock b { display: block; font-size: 18px; font-weight: 600; }
+.field .clock .pl { margin-top: 0; }
+.field .steps { list-style: none; margin: 0; padding: 0; }
+.field .steps li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule-2); }
+.field .steps .n { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.6px solid #B8B3AB; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--slate); }
+.field .steps li.done .n { background: var(--plum); border-color: var(--plum); color: #FFFFFF; }
+.field .steps li.now .n { border-color: var(--plum); color: var(--plum); }
+.field .steps .x { flex: 1; min-width: 0; }
+.field .steps .x > b { font-weight: 600; font-size: 15px; }
+.field .steps form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.field .steps textarea, .field .steps input[type="text"] { flex: 1 1 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--limestone); border-radius: 8px; font: inherit; font-size: 15px; }
+.field .steps .btn { min-height: 44px; padding: 0 16px; }
+.field .thumbs { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.field .thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--rule-2); }
+.field .big { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; border-radius: 10px; font: inherit; font-weight: 600; font-size: 16px; border: 0; cursor: pointer; }
+.field .big.p { background: var(--plum); color: #FFFFFF; }
+.field .big.s { background: #FFFFFF; color: var(--noir); border: 1px solid var(--limestone); flex: 1; }
+.field .big.off { background: #ECEAE5; color: #6A666F; }
+.field .snap label input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.field .snap label { position: relative; }
+.field .dock { position: fixed; left: 0; right: 0; bottom: 64px; padding: 10px 16px; background: linear-gradient(rgba(255,255,255,0), #FFFFFF 28%); max-width: 640px; margin: 0 auto; }
+.field .dock .t2 { text-align: center; margin-bottom: 6px; }
+.field .ftabs { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; padding-bottom: env(safe-area-inset-bottom); display: flex; justify-content: space-around; align-items: flex-start; padding-top: 9px; border-top: 1px solid var(--limestone); background: #FFFFFF; }
+.field .ftabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; color: var(--slate); text-decoration: none; min-width: 64px; }
+.field .ftabs a i { width: 22px; height: 22px; border-radius: 6px; border: 1.6px solid #B8B3AB; }
+.field .ftabs a[aria-current="page"] { color: var(--plum); font-weight: 600; }
+.field .ftabs a[aria-current="page"] i { border-color: var(--plum); background: #E9E2F2; }
+.field .flash { margin: 0 0 10px; }
