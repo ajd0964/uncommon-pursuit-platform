@@ -567,6 +567,8 @@ SERVICE_SHOW = {
 
 def _duration(seconds: float) -> str:
     minutes = int(seconds // 60)
+    if minutes < 1:
+        return "under a minute"
     if minutes < 60:
         return f"{minutes} m"
     hours, minutes = divmod(minutes, 60)

@@ -1,0 +1,35 @@
+{% extends "field/base.html" %}
+{% block title %}Today · field{% endblock %}
+{% block heading %}{{ greeting(tz) }}, {{ me.given_name }}{% endblock %}
+{% block sub %}{{ prop.name if prop else '' }} · {{ local.strftime('%A, %B') }} {{ local.day }}{% endblock %}
+{% macro task(r) %}
+<a class="task" href="/field/requests/{{ r.id }}">
+  <span class="site{% if r.late %} late{% endif %}">{{ r.site or r.space or '·' }}</span>
+  <span class="tx"><b>{{ r.summary }}</b><span class="t2">{{ r.category_name }}{% if r.who %} · {{ r.who }}{% endif %}</span>
+  <span class="pl {{ 'urg' if r.tone == 'urgent' else 'att' }}">{{ r.clock }}{% if not r.late and r.due %} {{ r.due|clock(tz) }}{% endif %}</span></span>
+  <span class="go" aria-hidden="true">›</span>
+</a>
+{% endmacro %}
+{% block main %}
+<div class="strip" aria-label="Today's figures">
+  <div><b>{{ late }}</b><span>Past the clock</span></div>
+  <div><b>{{ due_today }}</b><span>Due today</span></div>
+  <div><b>{{ punch|length }}</b><span>Punch lists open</span></div>
+</div>
+
+<p class="lbl">Lineup</p>
+{% if lineup %}<p class="line">Held {{ lineup.held_at|clock(tz) }} · standard of the day <b>S{{ lineup.standard_of_the_day }}</b>{% if lineup.senior %} · senior on shift {{ lineup.senior }}{% endif %}</p>
+{% else %}<p class="line">Not yet held today · standard of the day <b>S{{ standard }}</b></p>{% endif %}
+
+<p class="lbl">Yours · past the clock first</p>
+{% for r in mine %}{{ task(r) }}{% else %}<p class="line quiet">Nothing assigned to you right now.</p>{% endfor %}
+
+{% if open %}<p class="lbl">Not yet assigned · {{ open|length }}</p>
+{% for r in open %}{{ task(r) }}{% endfor %}{% endif %}
+{% if others %}<p class="line quiet">{{ others }} more assigned to others on the team.</p>{% endif %}
+
+{% if punch %}<p class="lbl">Move-in punch lists</p>
+{% for p in punch %}
+<div class="task static"><span class="site">{{ p.site }}</span><span class="tx"><b>{{ p.items_complete }} of {{ p.items_total }} done</b><span class="t2">Due {{ p.due_by|clock(tz) }} · keys at 100%</span></span></div>
+{% endfor %}{% endif %}
+{% endblock %}

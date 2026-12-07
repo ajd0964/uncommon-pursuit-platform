@@ -35,7 +35,7 @@ from upp.identity.service import create_account, create_person, grant_role, sign
 from upp.ledger import ledger_engine
 from upp.ledger.books import use_books
 from upp.ledger.engine import unit_of_work
-from upp.service.service import report_issue
+from upp.service.service import assign, plan_punch_list, report_issue
 from upp.web.core import transaction
 
 AS_OF = date(2026, 11, 30)
@@ -528,19 +528,31 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         ),
     ]
     with Session(plain) as s:
+        reported = []
         for h, category, words, ago in asks:
-            report_issue(
-                s,
-                property_id=prop,
-                category=category,
-                channel="phone" if category != "routine_maintenance" else "portal",
-                summary=words.split(".")[0][:80],
-                their_words=words,
-                party_id=h.party_id,
-                agreement_id=h.id,
-                reported_at=now - ago,
-                actor="demo",
+            reported.append(
+                report_issue(
+                    s,
+                    property_id=prop,
+                    category=category,
+                    channel="phone" if category != "routine_maintenance" else "portal",
+                    summary=words.split(".")[0][:80],
+                    their_words=words,
+                    party_id=h.party_id,
+                    agreement_id=h.id,
+                    reported_at=now - ago,
+                    actor="demo",
+                )
             )
+        # The two maintenance requests are Jordan's, so field mode opens to a day's work
+        # (decision 0021); the others wait to be assigned.
+        for issue, (_, category, _, _) in zip(reported, asks, strict=True):
+            if category == "routine_maintenance":
+                assign(s, issue.id, jordan)
+        # A household moving in next week, with its punch list planned (D02 §06).
+        plan_punch_list(
+            s, logins[1][1].id, move_in_on=(now + timedelta(days=4)).date(), items_total=22
+        )
         s.commit()
     return {"property": prop, "logins": logins}
 
