@@ -78,7 +78,29 @@ def _today(tz: str) -> date:
 
 def _base(d: Door, nav: str) -> dict:
     props = properties(d)
-    return {"props": props, "prop": props[0] if props else None, "nav": nav}
+    return {"props": props, "prop": props[0] if props else None, "nav": nav, "nc": nav_counts(d)}
+
+
+# Counts beside the rail's entries (decision 0015): the same figures the screens open to.
+NAV_COUNTS_SQL = """
+SELECT
+  (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = ANY(:p)
+      AND a.type = 'lot_lease' AND a.status NOT IN ('ended', 'cancelled')
+      AND EXISTS (SELECT 1 FROM agreement.agreement_space x WHERE x.agreement_id = a.id))
+      AS residents,
+  (SELECT count(*) FROM inventory.space s WHERE s.property_id = ANY(:p)
+      AND s.space_type = 'lot' AND s.retired_at IS NULL) AS sites,
+  (SELECT count(*) FROM service.service_issue i WHERE i.property_id = ANY(:p)
+      AND i.status IN ('open', 'responded')) AS requests,
+  (SELECT count(*) FROM (SELECT agreement_id FROM ledger.journal_line
+      WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:p) AND agreement_id IS NOT NULL
+      GROUP BY agreement_id HAVING sum(signed_amount) > 0) x) AS owing
+"""
+
+
+def nav_counts(d: Door) -> dict:
+    row = d.row(NAV_COUNTS_SQL, p=d.team_properties)
+    return dict(row) if row else {}
 
 
 RESIDENTS_SQL = """

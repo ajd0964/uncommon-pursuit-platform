@@ -1,0 +1,50 @@
+// The team console's two small behaviours (decision 0015). Served from 'self' under the
+// strict CSP; every screen works without it.
+//
+// 1. A column heading marked data-sort sorts its table: click once ascending, again
+//    descending. Cells sort by data-v when present (numbers, dates), else by their text.
+// 2. A select in a filter bar submits its form on change, so a filter is one gesture.
+
+(function () {
+  "use strict";
+
+  function key(cell, numeric) {
+    var raw = cell.getAttribute("data-v");
+    if (raw === null) raw = cell.textContent.trim();
+    if (!numeric) return raw.toLowerCase();
+    var n = parseFloat(String(raw).replace(/[^0-9.\-]/g, ""));
+    return isNaN(n) ? -Infinity : n;
+  }
+
+  document.querySelectorAll("table.sortable").forEach(function (table) {
+    var heads = table.querySelectorAll("th[data-sort]");
+    heads.forEach(function (th) {
+      th.setAttribute("tabindex", "0");
+      function sort() {
+        var index = Array.prototype.indexOf.call(th.parentNode.children, th);
+        var numeric = th.getAttribute("data-sort") === "num";
+        var dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+        heads.forEach(function (h) { h.removeAttribute("aria-sort"); });
+        th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+        var body = table.tBodies[0];
+        var rows = Array.prototype.slice.call(body.rows);
+        rows.sort(function (a, b) {
+          var x = key(a.cells[index], numeric), y = key(b.cells[index], numeric);
+          if (x < y) return -dir;
+          if (x > y) return dir;
+          return 0;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+      }
+      th.addEventListener("click", sort);
+      th.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sort(); }
+      });
+    });
+  });
+
+  document.querySelectorAll("form.filterbar select").forEach(function (select) {
+    select.addEventListener("change", function () { select.form.submit(); });
+  });
+  document.querySelectorAll("form.filterbar .apply").forEach(function (b) { b.hidden = true; });
+})();

@@ -205,3 +205,22 @@ def test_the_community_edit_refuses_an_impossible_year(world):
     )
     assert r.status_code in (302, 303) and "problem=number" in r.headers["location"]
     assert q(world, "SELECT opened_year FROM inventory.property_profile LIMIT 1") != 1492
+
+
+def test_the_rail_counts_match_the_screens_they_open(world):
+    team = client(world, TEAM)
+    page = text_of(team.get("/team").text)
+    sites = q(world, "SELECT count(*) FROM inventory.space WHERE space_type = 'lot'")
+    assert f"Home sites {sites}" in page
+    listed = team.get("/team/residents").text
+    current = len(re.findall(r'<tr><td><a class="title u-fw-500" href="/team/residents/', listed))
+    assert f"Residents {current}" in page
+
+
+def test_lists_have_a_filter_bar_and_sortable_columns(world):
+    team = client(world, TEAM)
+    for url in ("/team/residents", "/team/sites"):
+        html = team.get(url).text
+        assert 'class="filterbar"' in html and 'class="table sortable' in html
+        assert 'data-sort="num"' in html and 'href="' + url + '">Reset' in html
+    assert team.get("/static/console.js").status_code == 200
