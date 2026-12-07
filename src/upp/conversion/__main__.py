@@ -2,8 +2,9 @@
 
     python -m upp.conversion --pull ~/.upp/rm-pull/2026-12-06 --as-of 2026-11-30
 
-Run it against a database made for the demonstration: it creates the property. The report
-it prints and writes carries Rent Manager ids and amounts, never names."""
+Run it against a database made for the demonstration: it creates the property. If the pull
+holds property1_detail.json, the property's own particulars are carried onto its profile.
+The report it prints and writes carries Rent Manager ids and amounts, never names."""
 
 from __future__ import annotations
 
@@ -13,7 +14,9 @@ from datetime import date
 from pathlib import Path
 
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
+from upp.conversion.property_detail import DETAIL_FILE, apply, profile_from_detail, read_detail
 from upp.conversion.rentmanager import convert, load_pull, tie_out
 from upp.db import database_url
 from upp.ledger import ledger_engine
@@ -30,6 +33,13 @@ def main() -> int:
     plain, ledger = create_engine(url), ledger_engine(url)
     conv = convert(plain, ledger, pull)
     result = tie_out(ledger, pull, conv)
+    detail_fields: list[str] = []
+    detail = args.pull.expanduser() / DETAIL_FILE
+    if detail.exists():
+        values = profile_from_detail(*read_detail(detail))
+        with Session(plain) as s, s.begin():
+            apply(s, conv.property_id, values)
+        detail_fields = sorted(values)
     summary = {
         "as_of": str(args.as_of),
         "spaces": conv.spaces,
@@ -39,6 +49,7 @@ def main() -> int:
         "recurring_charges": conv.charges,
         "concessions_not_scheduled": len(pull.skipped_charges),
         "opening_postings": conv.postings,
+        "property_detail_fields": detail_fields,
         "known_differences": [
             {"item": k["item"], "amount": str(k["amount"])} for k in conv.known_differences
         ],
