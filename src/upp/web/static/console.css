@@ -230,3 +230,4 @@
 .inst .t.num { font-size: 12.5px; }
 .inst .t.num th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
 @media (max-width: 1023px) { .inst .cols.c-lib .lib { order: 1; } }
+.inst img.thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--rule-2, #E1DED7); display: block; }

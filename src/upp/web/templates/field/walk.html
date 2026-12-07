@@ -1,0 +1,50 @@
+{% extends "field/base.html" %}
+{% block title %}{{ w.route }} · walk{% endblock %}
+{% block heading %}{{ w.route }}{% endblock %}
+{% block sub %}{% if w.completed_at %}Walked {{ w.started_at|clock(tz) }} to {{ w.completed_at|clock(tz) }}{% else %}{{ walked }} of {{ sites|length }} walked · started {{ w.started_at|clock(tz) }}{% endif %}{% if w.started_by_name %} · {{ w.started_by_name }}{% endif %}{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
+{% block main %}
+<progress class="walkbar" max="{{ sites|length }}" value="{{ walked }}" aria-label="{{ walked }} of {{ sites|length }} home sites walked">{{ walked }} of {{ sites|length }}</progress>
+<nav class="sitechips" aria-label="Home sites on this walk">
+{% for s in sites %}<a href="#site-{{ s.code }}" class="{{ 'note' if s.notes else ('ok' if s.done else ('part' if s.marked else '')) }}{% if now_site and s.id == now_site.id %} now{% endif %}" title="{% if s.notes %}{{ s.notes }} {{ 'note' if s.notes == 1 else 'notes' }}{% elif s.done %}OK{% elif s.marked %}{{ s.marked }} of {{ checks|length }}{% else %}Not yet walked{% endif %}">{{ s.code }}</a>{% endfor %}
+</nav>
+<p class="t2 legend">{% if notes %}{{ notes }} {{ 'note' if notes == 1 else 'notes' }} on this walk · {% endif %}Filled: walked · ringed: part way · dot: a note</p>
+
+<div class="walk{% if w.completed_at %} done{% endif %}">
+{% for s in sites %}
+<section class="wsite{% if now_site and s.id == now_site.id %} now{% endif %}" id="site-{{ s.code }}" aria-label="Home site {{ s.code }}">
+  <p class="lbl">Home site {{ s.code }}{% if now_site and s.id == now_site.id and not w.completed_at %} · now{% endif %} · {{ s.marked }} of {{ checks|length }}</p>
+  <ol class="steps checks">
+  {% for c in checks %}{% set m = s.marks[loop.index0] %}
+    <li class="{{ 'done' if m and m.outcome == 'ok' else ('noted' if m else '') }}">
+      <span class="n">{{ '✓' if m and m.outcome == 'ok' else ('!' if m else loop.index) }}</span>
+      <div class="x"><b>{{ c.label }}</b>
+        {% if m and m.outcome == 'ok' %}<span class="t2">OK · {{ m.marked_at|clock(tz) }}</span>
+        {% elif m %}<span class="t2">{{ m.words }} · {% if m.issue_id %}<a href="/field/requests/{{ m.issue_id }}">request open</a>{% else %}note to the office{% endif %} · {{ m.marked_at|clock(tz) }}</span>
+          {% if m.has_photo %}<span class="thumbs"><img src="/field/walks/photos/{{ m.id }}" alt="{{ c.label }} at home site {{ s.code }}" width="56" height="56"></span>{% endif %}{% endif %}
+        {% if not w.completed_at %}
+        <div class="seg">
+          {% if not m or m.outcome != 'ok' %}<form method="post" action="/field/walks/{{ w.id }}/ok">{{ csrf() }}<input type="hidden" name="site" value="{{ s.code }}"><input type="hidden" name="check" value="{{ c.id }}"><button class="btn small" type="submit">OK</button></form>{% endif %}
+          <details><summary class="btn quiet small">Note</summary>
+            <form method="post" action="/field/walks/{{ w.id }}/note" enctype="multipart/form-data">{{ csrf() }}
+              <input type="hidden" name="site" value="{{ s.code }}"><input type="hidden" name="check" value="{{ c.id }}">
+              <textarea name="words" rows="2" required placeholder="What you saw"></textarea>
+              <label class="big s shotbtn"><span>Take a photo</span><input type="file" name="photo" accept="image/*" capture="environment" required></label>
+              <span class="pair"><button class="big s" type="submit" name="follow_up" value="request">Make a request</button><button class="big s" type="submit" name="follow_up" value="office">Note to office</button></span>
+            </form>
+          </details>
+        </div>
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ol>
+  {% if not w.completed_at %}
+  {% if not s.done %}<form method="post" action="/field/walks/{{ w.id }}/ok" class="allok">{{ csrf() }}<input type="hidden" name="site" value="{{ s.code }}"><button class="big s" type="submit">The rest OK at {{ s.code }}</button></form>{% endif %}
+  {% if s.next %}<a class="big p nextsite" href="#site-{{ s.next.code }}">Next · home site {{ s.next.code }}</a>{% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+</div>
+{% if w.completed_at %}<p class="line quiet">This walk is complete. The next walk of {{ w.route }} starts fresh from <a href="/field/walks">Walks</a>.</p>{% endif %}
+{% endblock %}

@@ -344,6 +344,54 @@ def _account(s: Session, party, login: str, role: str, entity) -> None:
     )
 
 
+# Invented street names, so home site walks go street by street (decision 0023).
+STREETS = (
+    "Aspen Way",
+    "Birch Lane",
+    "Cedar Court",
+    "Dogwood Drive",
+    "Elm Street",
+    "Fir Circle",
+    "Hawthorn Lane",
+    "Juniper Way",
+    "Laurel Court",
+    "Maple Drive",
+    "Oak Street",
+    "Willow Lane",
+)
+
+
+def _streets(s: Session, prop) -> None:
+    """Place the home sites on streets, in site-number order, about twenty to a street."""
+    lots = (
+        s.execute(
+            text(
+                "SELECT id FROM inventory.space WHERE property_id = :p AND space_type = 'lot' "
+                "ORDER BY code"
+            ),
+            {"p": prop},
+        )
+        .scalars()
+        .all()
+    )
+    per = -(-len(lots) // len(STREETS))
+    for n, name in enumerate(STREETS):
+        run = lots[n * per : (n + 1) * per]
+        if not run:
+            break
+        street = s.execute(
+            text(
+                "INSERT INTO inventory.space (property_id, space_type, code, name) "
+                "VALUES (:p, 'section', :c, :n) RETURNING id"
+            ),
+            {"p": prop, "c": f"ST{n + 1:02d}", "n": name},
+        ).scalar_one()
+        s.execute(
+            text("UPDATE inventory.space SET parent_id = :st WHERE id = ANY(:ids)"),
+            {"st": street, "ids": run},
+        )
+
+
 def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
     rng = random.Random(seed)
     with tempfile.TemporaryDirectory() as tmp:
@@ -437,6 +485,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
                 ),
                 {"h": home, "l": site.id, "d": site.since or date(2020, 1, 1)},
             )
+        _streets(s, prop)
         # The team member who runs the console.
         jordan = create_person(s, "Jordan", "Reyes", registered_at=prop)
         grant_role(s, jordan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))

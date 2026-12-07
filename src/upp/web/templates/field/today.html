@@ -32,4 +32,11 @@
 {% for p in punch %}
 <div class="task static"><span class="site">{{ p.site }}</span><span class="tx"><b>{{ p.items_complete }} of {{ p.items_total }} done</b><span class="t2">Due {{ p.due_by|clock(tz) }} · keys at 100%</span></span></div>
 {% endfor %}{% endif %}
+
+{% if walk_next %}<p class="lbl">Home site walk</p>
+<a class="task" href="{{ '/field/walks/' ~ walk_next.open_id if walk_next.open_id else '/field/walks' }}">
+  <span class="site">{{ walk_next.badge }}</span>
+  <span class="tx"><b>{{ walk_next.name }}</b><span class="t2">{% if walk_next.open_id %}Under way · pick up where it stopped{% elif walk_next.last_walked %}{{ walk_next.sites }} home sites · last walked {{ walk_next.last_walked|clock(tz) }}{% else %}{{ walk_next.sites }} home sites · not yet walked{% endif %}</span></span>
+  <span class="go" aria-hidden="true">›</span>
+</a>{% endif %}
 {% endblock %}

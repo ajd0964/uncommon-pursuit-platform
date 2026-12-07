@@ -255,6 +255,14 @@ FLASHES: dict[str, tuple[str, str]] = {
         "Choose what it is and say what you saw. The home site must be one of this community's.",
     ),
     "steps_missing": ("guidance", "A few steps are still open. They are marked below."),
+    "walk_marked": ("ok", "Saved to the walk."),
+    "walk_requested": ("ok", "Saved to the walk, and a request is open with its clock."),
+    "walk_done": ("ok", "Walk complete. Every home site on it has every check."),
+    "walk_refused": (
+        "guidance",
+        "A note needs its words and a photo (JPEG, PNG, WebP or HEIC, up to 15 MB), and "
+        "goes to the office or becomes a request.",
+    ),
     "billed": ("ok", "Rent is billed for the month."),
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),
