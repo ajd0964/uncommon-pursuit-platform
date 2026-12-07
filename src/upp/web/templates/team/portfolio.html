@@ -1,0 +1,98 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import spark_svg, pct, whole, bar %}
+{% block title %}Portfolio overview{% endblock %}
+{% block main %}
+{% set t = totals %}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Portfolio · consolidated</p>
+    <h1 class="serif">Portfolio overview</h1>
+    <p class="facts-line"><span><b>{{ t.assets }}</b> {{ 'asset' if t.assets == 1 else 'assets' }}</span><span><b>{{ '{:,}'.format(t.units) }}</b> units across {{ t.classes }} {{ 'class' if t.classes == 1 else 'classes' }}</span>{% if as_of %}<span>As of <b>{{ as_of|day }}</b></span>{% endif %}<span>Accrual basis · figures from the ledger under your access</span></p>
+  </div>
+  <div class="actions"><a class="btn" href="/team/portfolio.csv">Export CSV</a></div>
+</header>
+
+<section class="kpis k8" aria-label="Portfolio figures">
+  <div class="kpi"><p class="eyebrow">Occupancy</p><p class="v">{{ pct(t.occupancy) }}</p><p class="d">{{ '{:,}'.format(t.occupied) }} of {{ '{:,}'.format(t.units) }} occupied</p></div>
+  <div class="kpi"><p class="eyebrow">Charges / month</p><p class="v">{{ whole(t.monthly_charges) }}</p><p class="d">Scheduled on current leases</p></div>
+  <div class="kpi"><p class="eyebrow">Income · {{ t.year }}</p><p class="v">{{ whole(t.income) }}</p><p class="d">{% if t.expense %}NOI {{ whole(t.income - t.expense) }}{% else %}NOI not yet meaningful: no expenses posted{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Open balance</p><div class="row-v"><p class="v">{{ whole(t.owed) }}</p>{{ spark_svg(receivable_spark) }}</div><p class="d">{{ t.owing }} households · {% if t.owed_share is not none %}{{ pct(t.owed_share) }} of charges · {% endif %}net receivables {{ whole(t.receivable) }}</p></div>
+  <div class="kpi"><p class="eyebrow">Deposits held</p><p class="v">{{ whole(t.deposits) }}</p><p class="d">In trust, per the ledger</p></div>
+  <div class="kpi"><p class="eyebrow">Operating cash</p><p class="v">{{ whole(t.cash) }}</p><p class="d">Bank accounts in the ledger</p></div>
+  <div class="kpi"><p class="eyebrow">Service open</p><p class="v">{{ t.open }}</p><p class="d">{% if t.late %}<span class="pill urgent">{{ t.late }} past clock</span>{% else %}None past the clock{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">On time · 30 days</p>{% if t.on_time.meaningful %}<p class="v">{{ pct(t.on_time.pct) }}</p><p class="d">{{ t.on_time.part }} of {{ t.on_time.whole }} clocked</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ t.on_time.whole }} clocked; shown from 10</p>{% endif %}</div>
+</section>
+
+<div class="cols c3">
+  <section class="pcard">
+    <header><h2>Receivables by month end</h2><span class="mini">Net of credits, all assets</span></header>
+    <div class="pbody">
+      {% if trend_ready %}
+      <p class="mini">Trend over {{ trend|length }} month ends.</p>
+      {% else %}
+      <p class="nym-note">The trend line begins with the third month end on the platform. Until then, each month end is listed as it closes.</p>
+      {% endif %}
+      <table class="t compact"><thead><tr><th>Month end</th><th class="r">Receivables</th></tr></thead><tbody>
+      {% for r in trend|reverse %}<tr><td>{{ r.m.strftime('%B %Y') }}</td><td class="r">{{ r.receivable|money }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </section>
+  <section class="pcard">
+    <header><h2>Occupancy by class</h2><span class="mini">Today</span></header>
+    <div class="pbody">
+      {% for g in groups %}
+      {% set u = g.assets|sum(attribute='units') %}{% set o = g.assets|sum(attribute='occupied') %}
+      <div class="classrow"><span><i class="swatch {{ g.code }}"></i>{{ g.words }}</span>{{ bar(o, u, 'cls-' ~ g.code) }}<b class="r">{{ pct((100 * o / u) if u else none) }}</b><span class="mini r">{{ o }} / {{ u }}</span></div>
+      {% for a in g.assets|sort(attribute='occupancy', reverse=True) %}<div class="classrow sub"><span>{{ a.name }}</span>{{ bar(a.occupied, a.units, 'cls-' ~ g.code) }}<span class="r">{{ pct(a.occupancy) }}</span><span class="mini r">{{ a.occupied }} / {{ a.units }}</span></div>{% endfor %}
+      {% endfor %}
+      {% if groups|length < 4 %}<p class="mini">{% set missing = 4 - groups|length %}{{ missing }} of the four asset classes {{ 'has' if missing == 1 else 'have' }} no assets in this portfolio yet.</p>{% endif %}
+    </div>
+  </section>
+  <section class="pcard">
+    <header><h2>Watch list</h2><span class="mini">Rules applied to today's figures</span></header>
+    {% if watch %}
+    <ul class="signals">
+      {% for w in watch[:6] %}
+      <li><span class="pill {{ 'urgent' if w.kind == 'risk' else 'attn' }}">{{ w.tag }}</span><a href="/team/scope/{{ w.asset.id }}?next={{ w.href|urlencode }}"><b>{{ w.what }}</b><span class="mini">{{ w.why }}</span></a><span class="code">{{ w.asset.shortcode }}</span></li>
+      {% endfor %}
+    </ul>
+    {% if watch|length > 6 %}<p class="pbody mini">{{ watch|length - 6 }} more below the line.</p>{% endif %}
+    {% else %}
+    <p class="pbody">Nothing on the watch list. Every rule is clear today.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="pcard flat">
+  <header><h2>Assets</h2><span class="mini">Grouped by class · totals are the sum of the rows</span><span class="sp"></span><a class="btn small" href="/team/portfolio.csv">Export CSV</a></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Asset</th><th>Code</th><th class="r">Units</th><th class="r">Occupied</th><th class="r">Occ.</th><th class="r">Monthly charges</th><th class="r">Per occupied</th><th class="r">Open balance</th><th class="r">Of charges</th><th class="r">Owing</th><th class="r">Deposits</th><th class="r">Service open</th><th class="r">Leases signed</th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr class="grp"><td colspan="13"><i class="swatch {{ g.code }}"></i>{{ g.words }} · {{ g.assets|length }} {{ 'asset' if g.assets|length == 1 else 'assets' }}</td></tr>
+      {% for a in g.assets %}
+      <tr>
+        <td><a class="n" href="/team/scope/{{ a.id }}?next=/team/community">{{ a.name }}</a></td>
+        <td><span class="code">{{ a.shortcode }}</span> <span class="mini">{{ a.region }}</span></td>
+        <td class="r">{{ a.units }} <span class="mini">{{ a.unit_words }}</span></td>
+        <td class="r">{{ a.occupied }}</td>
+        <td class="r">{{ pct(a.occupancy) }}</td>
+        <td class="r">{{ whole(a.monthly_charges) }}</td>
+        <td class="r">{{ whole(a.avg_charge) if a.avg_charge is not none else '—' }}</td>
+        <td class="r"><a href="/team/scope/{{ a.id }}?next=/team/balances">{{ a.owed|money }}</a></td>
+        <td class="r">{{ pct(a.owed_share) }}</td>
+        <td class="r">{{ a.owing }}</td>
+        <td class="r">{{ whole(a.deposits) }}</td>
+        <td class="r">{{ a.open }}{% if a.late %} <span class="pill urgent">{{ a.late }} late</span>{% endif %}</td>
+        <td class="r">{{ a.signed }} <span class="mini">of {{ a.signed + a.unsigned }}</span></td>
+      </tr>
+      {% endfor %}
+    {% endfor %}
+      <tr class="tot"><td colspan="2">Portfolio · {{ t.assets }} {{ 'asset' if t.assets == 1 else 'assets' }}</td><td class="r">{{ '{:,}'.format(t.units) }}</td><td class="r">{{ '{:,}'.format(t.occupied) }}</td><td class="r">{{ pct(t.occupancy) }}</td><td class="r">{{ whole(t.monthly_charges) }}</td><td class="r">{{ whole(t.monthly_charges / t.occupied) if t.occupied else '—' }}</td><td class="r">{{ t.owed|money }}</td><td class="r">{{ pct(t.owed_share) }}</td><td class="r">{{ t.owing }}</td><td class="r">{{ whole(t.deposits) }}</td><td class="r">{{ t.open }}</td><td class="r">{{ t.signed }} <span class="mini">of {{ t.signed + t.unsigned }}</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <footer class="tf">Budget and prior-year comparisons appear once budgets are loaded and a year has closed on the platform; they are not estimated.</footer>
+</section>
+{% endblock %}

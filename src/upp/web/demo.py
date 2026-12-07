@@ -224,10 +224,18 @@ def _write(folder: Path, name: str, data) -> None:
     (folder / name).write_text(json.dumps(data))
 
 
-def synthetic_pull(folder: Path, rng: random.Random, sites: int = 233, occupied: int = 214):
+def synthetic_pull(
+    folder: Path,
+    rng: random.Random,
+    sites: int = 233,
+    occupied: int = 214,
+    name: str = "Kingsbrook Estates",
+    base_rent: float = 612.0,
+):
     """A month-end pull in Rent Manager's shapes, wholly invented."""
     t = AS_OF.isoformat()
-    _write(folder, "properties.json", [{"Name": "Kingsbrook Estates"}])
+    scale = sites / 233
+    _write(folder, "properties.json", [{"Name": name}])
     _write(
         folder,
         "unittypes.json",
@@ -251,7 +259,7 @@ def synthetic_pull(folder: Path, rng: random.Random, sites: int = 233, occupied:
         leases.append(
             {"TenantID": tenant, "Leases": [{"UnitID": unit, "MoveInDate": f"{move_in}T00:00:00"}]}
         )
-        rent = 612.0 if unit % 3 else 689.0
+        rent = base_rent if unit % 3 else round(base_rent * 1.125, 2)
         roll.append({"CustomerID": tenant, "CustomerDisplayID": display, "ct2": rent, "ct73": 11.0})
         if rng.random() < 0.16:
             owed = rng.choice([rent + 11, rent + 11, 2 * (rent + 11), 75.0, 150.0, 311.5])
@@ -297,7 +305,11 @@ def synthetic_pull(folder: Path, rng: random.Random, sites: int = 233, occupied:
     _write(folder, f"report83_securitydeposit_{t}.json", {"Grid1": deposits})
     ar = round(sum(a["TotalLeft"] for a in aged), 2)
     dep = round(sum(d["Held"] for d in deposits), 2)
-    bank, income, trash = 184_250.00, 1_496_310.00, 25_740.00
+    bank, income, trash = (
+        round(184_250.00 * scale, 2),
+        round(1_496_310.00 * scale, 2),
+        round(25_740.00 * scale, 2),
+    )
     equity = round(bank + ar - dep - income - trash, 2)
 
     def tb(name, kind, amount):
@@ -533,6 +545,53 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
     return {"property": prop, "logins": logins}
 
 
+# Two more invented communities, so the portfolio level can be shown (decision 0016). Each
+# is stood up through the same conversion path as Kingsbrook.
+COMPANIONS = [
+    # shortcode, name, sites, occupied, base rent, region
+    ("CHX", "Cedar Hollow", 186, 179, 598.0, "MI"),
+    ("WBX", "Willow Bend", 148, 123, 512.0, "IN"),
+]
+ASSET_MANAGER = "avery@portfolio.example"
+
+
+def build_companions(plain: Engine, ledger: Engine, seed: int = 11) -> list:
+    """The other assets of the demonstration portfolio, and an asset manager who sees all
+    three. Residents keep the conversion's pseudonyms; nobody signs in as one."""
+    rng = random.Random(seed)
+    made = []
+    for code, name, sites, occupied, rent, region in COMPANIONS:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            synthetic_pull(folder, rng, sites=sites, occupied=occupied, name=name, base_rent=rent)
+            pull = load_pull(folder, AS_OF)
+        conv = convert(plain, ledger, pull, shortcode=code)
+        with Session(plain) as s:
+            s.execute(
+                text("UPDATE entity.entity SET display_name = :n WHERE id = :p"),
+                {"n": name, "p": conv.property_id},
+            )
+            s.execute(
+                text("UPDATE inventory.property_profile SET region = :r WHERE entity_id = :p"),
+                {"r": region, "p": conv.property_id},
+            )
+            s.commit()
+        made.append(conv.property_id)
+    with Session(plain) as s:
+        everyone = s.execute(
+            text(
+                "SELECT entity_id FROM inventory.property_profile pp JOIN entity.entity e "
+                "ON e.id = pp.entity_id WHERE e.shortcode IN ('KBX', 'CHX', 'WBX')"
+            )
+        ).scalars()
+        avery = create_person(s, "Avery", "Morgan", registered_at=made[0])
+        for prop in everyone:
+            grant_role(s, avery, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+        _account(s, avery, ASSET_MANAGER, "team_member", made[0])
+        s.commit()
+    return made
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.parse_args(argv)
@@ -548,9 +607,12 @@ def main(argv: list[str] | None = None) -> int:
     if exists:
         print("The demonstration community already exists. Use a fresh database.")
         return 1
-    result = build(plain, ledger_engine())
+    ledger = ledger_engine()
+    result = build(plain, ledger)
+    build_companions(plain, ledger)
     print("Synthetic Kingsbrook is ready. Password for every sign-in:", PASSWORD)
     print("  Team console:    jordan@kingsbrook.example")
+    print(f"  Asset manager:   {ASSET_MANAGER} (all three communities)")
     for login, h in result["logins"][:5]:
         print(f"  Resident, {h.code}: {login}")
     return 0

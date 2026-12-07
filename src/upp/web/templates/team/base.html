@@ -1,24 +1,38 @@
 {% extends "base.html" %}
-{% block door %}console{% endblock %}
+{% block door %}console inst{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/console.css">{% endblock %}
 {% block body %}
 {% set nc = nc or {} %}
+{% set assets = assets or [] %}
+{% set here = (assets | selectattr('id', 'equalto', scope) | first) if scope else None %}
 <header class="topbar">
-  <a class="mark" href="/team/community"><b>{{ prop.name if prop else 'The Uncommon Pursuit' }}</b><span>The Uncommon Pursuit · Team</span></a>
-  <div class="meta"><b>{{ me.name }}</b><br>{{ nc.get('sites', '') }} home sites · {{ nc.get('residents', '') }} households</div>
-  <form method="get" action="/team/residents" role="search"><label class="sr-only" for="topsearch">Search residents and home sites</label>
-    <input id="topsearch" type="search" name="q" placeholder="Search residents, home sites" autocomplete="off"></form>
+  <a class="mark" href="/team/portfolio"><b>The Uncommon Pursuit</b><span>Asset management &amp; operations</span></a>
+  <details class="scope">
+    <summary><span class="k">Scope</span> {% if here %}{{ here.name }} <span class="code">{{ here.shortcode }}</span>{% else %}Portfolio · {{ assets|length }} {{ 'asset' if assets|length == 1 else 'assets' }}{% endif %}</summary>
+    <div class="menu" role="menu">
+      <a role="menuitem" href="/team/scope/portfolio" {% if not here %}aria-current="true"{% endif %}><b>Portfolio</b><span>{{ assets|length }} {{ 'asset' if assets|length == 1 else 'assets' }}</span></a>
+      {% for a in assets %}
+      <a role="menuitem" href="/team/scope/{{ a.id }}" {% if here and here.id == a.id %}aria-current="true"{% endif %}>{{ a.name }}<span class="code">{{ a.shortcode }}</span></a>
+      {% endfor %}
+    </div>
+  </details>
+  <form class="gsearch" method="get" action="/team/search" role="search"><label class="sr-only" for="topsearch">Search the portfolio</label>
+    <input id="topsearch" type="search" name="q" value="{{ q or '' }}" placeholder="Search assets, households, home sites, requests" autocomplete="off"></form>
+  <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
 <nav class="tabbar" aria-label="Console">
+  <span class="section">Portfolio</span>
+  <a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview<span class="count">{{ assets|length }}</span></a>
   <span class="section">Operate</span>
   <a href="/team" {% if nav == 'today' %}aria-current="page"{% endif %}>Today</a>
   <a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Requests{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>
   <a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
-  <span class="section">Community</span>
+  <span class="section">{{ prop.name if prop else 'Asset' }}</span>
   <a href="/team/community" {% if nav == 'community' %}aria-current="page"{% endif %}>Community</a>
   <a href="/team/residents" {% if nav == 'residents' %}aria-current="page"{% endif %}>Residents{% if nc.get('residents') is not none %}<span class="count">{{ nc.residents }}</span>{% endif %}</a>
   <a href="/team/sites" {% if nav == 'sites' %}aria-current="page"{% endif %}>Home sites{% if nc.get('sites') is not none %}<span class="count">{{ nc.sites }}</span>{% endif %}</a>
   <a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>
-  <span class="section">Books</span>
+  <span class="section">Accounting</span>
   <a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial balance</a>
   <div class="foot">
     <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>

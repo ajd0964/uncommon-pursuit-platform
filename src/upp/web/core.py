@@ -13,7 +13,7 @@ import hmac
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -31,6 +31,7 @@ from upp.agreement.signing import charge_label
 from upp.config import SecretMissing, get_secret, is_production
 
 COOKIE = "upp_session"
+SCOPE_COOKIE = "upp_scope"
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
 
@@ -142,6 +143,10 @@ class Door:
     name: str
     given_name: str
     team_properties: list[uuid.UUID]
+    # Every property the caller's team role reaches, before the scope narrows
+    # team_properties to one asset (decision 0016). None means the portfolio.
+    all_properties: list[uuid.UUID] = field(default_factory=list)
+    scope: uuid.UUID | None = None
 
     @property
     def is_team(self) -> bool:
@@ -207,6 +212,7 @@ def door(request: Request) -> Iterator[Door]:
             name=" ".join(x for x in (me["given_name"], me["family_name"]) if x),
             given_name=given,
             team_properties=list(me["team"] or []),
+            all_properties=list(me["team"] or []),
         )
 
 

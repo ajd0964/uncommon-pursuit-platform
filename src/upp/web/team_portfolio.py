@@ -1,0 +1,469 @@
+"""The portfolio level of the console (decision 0016): every asset the caller can see, side
+by side, with the figures an asset manager reads first, and the scope selector and search
+that make the hierarchy (portfolio, asset, record) visible on every screen.
+
+Every figure is computed from the record of truth under the caller's row-level security:
+occupancy from the occupancy claims, charges from the charge schedules, balances, deposits
+and cash from the journal, service from the clocks fixed at reporting. A figure that cannot
+be computed honestly yet (a trend with fewer than three month ends, an on-time rate on fewer
+than ten clocked requests, a comparison with no budget) is shown as not yet meaningful, with
+the reason, never as a number that misleads."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+
+from upp.config import is_production
+from upp.web.core import SCOPE_COOKIE, Door, page
+from upp.web.team import _base, team_door
+
+router = APIRouter(prefix="/team")
+
+ZERO = Decimal(0)
+# What counts as a unit, in each asset class's own words: a home site, an apartment, a
+# suite, a room. A home placed on a lot is an asset on the unit, not a unit.
+UNIT_TYPES = [
+    "lot",
+    "apartment",
+    "retail_suite",
+    "office_suite",
+    "rv_site",
+    "hotel_room",
+    "cottage",
+]
+# Below these, a rate or a trend is "not yet meaningful" (design system rule 7).
+MIN_CLOCKED = 10
+MIN_MONTH_ENDS = 3
+
+CLASS_ORDER = ["manufactured_housing", "multifamily", "mixed_use", "hospitality"]
+CLASS_WORDS = {
+    "manufactured_housing": "Manufactured housing",
+    "multifamily": "Multifamily",
+    "mixed_use": "Mixed use",
+    "hospitality": "Hospitality",
+}
+UNIT_WORDS = {
+    "manufactured_housing": "sites",
+    "multifamily": "apts",
+    "mixed_use": "units",
+    "hospitality": "rooms",
+}
+
+
+ASSETS_SQL = """
+SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name,
+       pp.primary_asset_class AS asset_class, pp.locality, pp.region, pp.time_zone,
+       (SELECT count(*) FROM inventory.space s WHERE s.property_id = e.id
+           AND s.space_type::text = ANY(:units) AND s.retired_at IS NULL)
+           AS units,
+       (SELECT count(*) FROM inventory.space s WHERE s.property_id = e.id
+           AND s.space_type::text = ANY(:units) AND s.retired_at IS NULL
+           AND EXISTS (SELECT 1 FROM inventory.occupancy_claim oc WHERE oc.space_id = s.id
+               AND oc.released_at IS NULL AND oc.during @> now())) AS occupied,
+       (SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs
+           JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = e.id
+           AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly'
+           AND cs.effective @> current_date) AS monthly_charges,
+       (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = e.id
+           AND a.status IN ('draft', 'pending_signature')) AS unsigned,
+       (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = e.id
+           AND a.status = 'active') AS signed
+  FROM entity.entity e JOIN inventory.property_profile pp ON pp.entity_id = e.id
+ WHERE e.id = ANY(:p)
+"""
+
+BOOKS_SQL = """
+SELECT j.entity_id AS id,
+       coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type = 'RECEIVABLE'), 0)
+           AS receivable,
+       coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type = 'BANK'), 0) AS cash,
+       -coalesce(sum(j.signed_amount) FILTER (WHERE lower(acc.name) = 'security deposits held'),
+           0) AS deposits,
+       -coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type::text IN
+           ('OPERATING_REVENUE', 'NON_OPERATING_REVENUE') AND j.transaction_date >= :y), 0)
+           AS income,
+       coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type::text IN
+           ('OPERATING_EXPENSE', 'DIRECT_EXPENSE', 'OVERHEAD_EXPENSE', 'OTHER_EXPENSE')
+           AND j.transaction_date >= :y), 0) AS expense
+  FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id
+ WHERE j.entity_id = ANY(:p)
+ GROUP BY j.entity_id
+"""
+
+OWING_SQL = """
+SELECT property_id AS id, count(*) AS households, sum(balance) AS owed
+  FROM (SELECT property_id, agreement_id, sum(signed_amount) AS balance FROM ledger.journal_line
+         WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:p)
+           AND agreement_id IS NOT NULL
+         GROUP BY property_id, agreement_id HAVING sum(signed_amount) > 0) x
+ GROUP BY property_id
+"""
+
+SERVICE_SQL = """
+SELECT i.property_id AS id,
+       count(*) FILTER (WHERE i.status IN ('open', 'responded')) AS open,
+       count(*) FILTER (WHERE i.status IN ('open', 'responded')
+           AND (c.response_late OR c.resolution_late)) AS late,
+       count(*) FILTER (WHERE i.reported_at >= now() - interval '30 days'
+           AND i.response_due IS NOT NULL AND (i.responded_at IS NOT NULL OR c.response_late))
+           AS clocked,
+       count(*) FILTER (WHERE i.reported_at >= now() - interval '30 days'
+           AND i.response_due IS NOT NULL AND i.responded_at IS NOT NULL
+           AND NOT c.response_late) AS met
+  FROM service.service_issue i JOIN service.issue_clock c ON c.id = i.id
+ WHERE i.property_id = ANY(:p)
+ GROUP BY i.property_id
+"""
+
+# Month-end receivable balances, one row per month from the first posting: the trend behind
+# the open balance figure.
+TREND_SQL = """
+WITH months AS (
+  SELECT generate_series(date_trunc('month', min(transaction_date)),
+                         date_trunc('month', current_date), interval '1 month')::date AS m
+    FROM ledger.journal_line WHERE entity_id = ANY(:p)
+)
+SELECT m,
+       (SELECT coalesce(sum(j.signed_amount), 0) FROM ledger.journal_line j
+         WHERE j.entity_id = ANY(:p) AND j.account_type = 'RECEIVABLE'
+           AND j.transaction_date < (m + interval '1 month')) AS receivable
+  FROM months ORDER BY m
+"""
+
+
+@dataclass
+class Rate:
+    """A share that is shown only once its base is large enough to mean something."""
+
+    part: int
+    whole: int
+    minimum: int
+
+    @property
+    def meaningful(self) -> bool:
+        return self.whole >= self.minimum
+
+    @property
+    def pct(self) -> Decimal | None:
+        if not self.whole:
+            return None
+        return Decimal(self.part) / Decimal(self.whole) * 100
+
+
+def _pct(part, whole) -> Decimal | None:
+    return (Decimal(part) / Decimal(whole) * 100) if whole else None
+
+
+def portfolio(d: Door) -> dict:
+    ids = d.all_properties
+    year = date.today().year
+    assets = [dict(r) for r in d.rows(ASSETS_SQL, p=ids, units=UNIT_TYPES)]
+    books = {r["id"]: r for r in d.rows(BOOKS_SQL, p=ids, y=date(year, 1, 1))}
+    owing = {r["id"]: r for r in d.rows(OWING_SQL, p=ids)}
+    service = {r["id"]: r for r in d.rows(SERVICE_SQL, p=ids)}
+    for a in assets:
+        b = books.get(a["id"]) or {}
+        sv = service.get(a["id"]) or {}
+        a["receivable"] = b.get("receivable", ZERO)
+        a["cash"] = b.get("cash", ZERO)
+        a["deposits"] = b.get("deposits", ZERO)
+        a["income"] = b.get("income", ZERO)
+        a["expense"] = b.get("expense", ZERO)
+        # Open balance is what households owe, the figure the open balance screen opens to;
+        # receivables is the ledger's net, credits included. Both are shown, never confused.
+        a["owing"] = (owing.get(a["id"]) or {}).get("households", 0)
+        a["owed"] = (owing.get(a["id"]) or {}).get("owed") or ZERO
+        a["open"] = sv.get("open", 0)
+        a["late"] = sv.get("late", 0)
+        a["on_time"] = Rate(sv.get("met", 0), sv.get("clocked", 0), MIN_CLOCKED)
+        a["occupancy"] = _pct(a["occupied"], a["units"])
+        a["owed_share"] = _pct(a["owed"], a["monthly_charges"])
+        a["class_words"] = CLASS_WORDS.get(a["asset_class"], a["asset_class"])
+        a["unit_words"] = UNIT_WORDS.get(a["asset_class"], "units")
+        a["avg_charge"] = (a["monthly_charges"] / a["occupied"]) if a["occupied"] else None
+    groups = []
+    for cls in CLASS_ORDER:
+        members = sorted((a for a in assets if a["asset_class"] == cls), key=lambda a: a["name"])
+        if members:
+            groups.append({"code": cls, "words": CLASS_WORDS[cls], "assets": members})
+
+    def total(key):
+        return sum((a[key] for a in assets), ZERO)
+
+    units = sum(a["units"] for a in assets)
+    occupied = sum(a["occupied"] for a in assets)
+    met = sum(a["on_time"].part for a in assets)
+    clocked = sum(a["on_time"].whole for a in assets)
+    trend = [dict(r) for r in d.rows(TREND_SQL, p=ids)] if ids else []
+    totals = {
+        "assets": len(assets),
+        "units": units,
+        "occupied": occupied,
+        "occupancy": _pct(occupied, units),
+        "monthly_charges": total("monthly_charges"),
+        "receivable": total("receivable"),
+        "owed": total("owed"),
+        "cash": total("cash"),
+        "deposits": total("deposits"),
+        "income": total("income"),
+        "expense": total("expense"),
+        "owing": sum(a["owing"] for a in assets),
+        "open": sum(a["open"] for a in assets),
+        "late": sum(a["late"] for a in assets),
+        "unsigned": sum(a["unsigned"] for a in assets),
+        "signed": sum(a["signed"] for a in assets),
+        "on_time": Rate(met, clocked, MIN_CLOCKED),
+        "classes": len(groups),
+        "year": year,
+    }
+    totals["owed_share"] = _pct(totals["owed"], totals["monthly_charges"])
+    return {
+        "groups": groups,
+        "totals": totals,
+        "trend": trend,
+        "trend_ready": len(trend) >= MIN_MONTH_ENDS,
+        "watch": watch_list(assets),
+        "as_of": datetime.now(ZoneInfo(assets[0]["time_zone"])) if assets else None,
+    }
+
+
+def watch_list(assets: list[dict]) -> list[dict]:
+    """What needs an asset manager's eye, in order of weight. Each line names its rule, so a
+    reader can see why it is there; nothing is inferred beyond the figures shown."""
+    out = []
+    for a in assets:
+        if a["late"]:
+            out.append(
+                {
+                    "tag": "Risk",
+                    "kind": "risk",
+                    "asset": a,
+                    "what": f"{a['late']} service "
+                    f"{'request is' if a['late'] == 1 else 'requests are'} past the D02 §06 clock",
+                    "why": "Open requests whose response or resolution clock has run out.",
+                    "href": "/team/requests",
+                }
+            )
+    for a in assets:
+        if a["owed_share"] is not None and a["owed_share"] >= 10:
+            out.append(
+                {
+                    "tag": "Watch",
+                    "kind": "watch",
+                    "asset": a,
+                    "what": f"Open balance is {a['owed_share']:.1f}% of monthly charges",
+                    "why": f"{a['owing']} households owe; rule: 10% or more of monthly charges.",
+                    "href": "/team/balances",
+                }
+            )
+    for a in assets:
+        if a["occupancy"] is not None and a["occupancy"] < 90:
+            out.append(
+                {
+                    "tag": "Watch",
+                    "kind": "watch",
+                    "asset": a,
+                    "what": f"Occupancy is {a['occupancy']:.1f}%",
+                    "why": f"{a['units'] - a['occupied']} {a['unit_words']} open; rule: below 90%.",
+                    "href": "/team/sites",
+                }
+            )
+    for a in assets:
+        if a["unsigned"]:
+            out.append(
+                {
+                    "tag": "Watch",
+                    "kind": "watch",
+                    "asset": a,
+                    "what": f"{a['unsigned']} leases not yet signed on the platform",
+                    "why": "Converted leases bill only once signed.",
+                    "href": "/team/residents?show=waiting",
+                }
+            )
+    return out
+
+
+def spark(values: list, width: int = 56, height: int = 18) -> dict | None:
+    """Points for an inline trend line, or None when there are too few to mean anything."""
+    if len(values) < MIN_MONTH_ENDS:
+        return None
+    nums = [float(v) for v in values]
+    lo, hi = min(nums), max(nums)
+    span = (hi - lo) or 1.0
+    step = (width - 2) / (len(nums) - 1)
+    pts = [(1 + i * step, height - 2 - (v - lo) / span * (height - 5)) for i, v in enumerate(nums)]
+    return {
+        "w": width,
+        "h": height,
+        "points": " ".join(f"{x:.1f},{y:.1f}" for x, y in pts),
+        "last": pts[-1],
+    }
+
+
+@router.get("/portfolio")
+def portfolio_page(request: Request):
+    with team_door(request) as d:
+        ctx = _base(d, "portfolio")
+        data = portfolio(d)
+        series = [r["receivable"] for r in data["trend"]]
+        return page(
+            request,
+            "team/portfolio.html",
+            d,
+            **{**ctx, "scope": None},
+            **data,
+            receivable_spark=spark(series),
+        )
+
+
+CSV_COLUMNS = [
+    ("Asset", "name"),
+    ("Code", "shortcode"),
+    ("Class", "class_words"),
+    ("Market", "region"),
+    ("Units", "units"),
+    ("Occupied", "occupied"),
+    ("Occupancy %", "occupancy"),
+    ("Monthly charges", "monthly_charges"),
+    ("Open balance", "owed"),
+    ("Receivables net", "receivable"),
+    ("Open balance % of charges", "owed_share"),
+    ("Households owing", "owing"),
+    ("Deposits held", "deposits"),
+    ("Operating cash", "cash"),
+    ("Income YTD", "income"),
+    ("Service open", "open"),
+    ("Service past clock", "late"),
+    ("Leases signed", "signed"),
+    ("Leases unsigned", "unsigned"),
+]
+
+
+def _cell(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, Decimal):
+        return f"{v:.2f}"
+    return str(v)
+
+
+@router.get("/portfolio.csv")
+def portfolio_csv(request: Request):
+    """Exactly what the assets table shows, one row per asset and a total, filed under the
+    portfolio's own name (decision 0016)."""
+    import csv
+    import io
+
+    with team_door(request) as d:
+        data = portfolio(d)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow([h for h, _ in CSV_COLUMNS])
+    for g in data["groups"]:
+        for a in g["assets"]:
+            w.writerow([_cell(a[k]) for _, k in CSV_COLUMNS])
+    t = data["totals"]
+    w.writerow(["Portfolio total", "", "", ""] + [_cell(t.get(k)) for _, k in CSV_COLUMNS[4:]])
+    name = f"PortfolioAssets_{date.today().isoformat()}_v01.csv"
+    return Response(
+        out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.get("/scope/{target}")
+def choose_scope(request: Request, target: str, next: str | None = None):
+    """Set the scope the asset screens open to, then go where the caller was headed."""
+    with team_door(request) as d:
+        if target != "portfolio":
+            try:
+                chosen = uuid.UUID(target)
+            except ValueError as exc:
+                raise HTTPException(404, "No such asset.") from exc
+            if chosen not in d.all_properties:
+                raise HTTPException(404, "No such asset on your account.")
+    default = "/team/portfolio" if target == "portfolio" else "/team/community"
+    where = next if next and next.startswith("/team") and "//" not in next else default
+    response = RedirectResponse(where, status_code=303)
+    response.set_cookie(
+        SCOPE_COOKIE, target, httponly=True, secure=is_production(), samesite="lax", path="/team"
+    )
+    return response
+
+
+SEARCH_SQL = """
+(SELECT 'household' AS kind, a.id::text AS id,
+        coalesce(string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '), a.reference)
+            AS title,
+        concat_ws(' · ', 'Lease ' || a.reference, e.shortcode) AS meta,
+        '/team/residents/' || a.id AS href
+   FROM agreement.agreement a
+   JOIN entity.entity e ON e.id = a.property_id
+   LEFT JOIN agreement.agreement_party ap ON ap.agreement_id = a.id AND ap.role = 'lessee'
+   LEFT JOIN identity.party p ON p.id = ap.party_id
+  WHERE a.property_id = ANY(:p)
+  GROUP BY a.id, a.reference, e.shortcode
+ HAVING bool_or(concat_ws(' ', p.given_name, p.family_name) ILIKE :q) OR a.reference ILIKE :q
+  LIMIT 25)
+UNION ALL
+(SELECT 'site', s.id::text, 'Home site ' || s.code, e.shortcode,
+        '/team/sites/' || s.id
+   FROM inventory.space s JOIN entity.entity e ON e.id = s.property_id
+  WHERE s.property_id = ANY(:p) AND s.space_type = 'lot' AND s.retired_at IS NULL
+    AND (s.code ILIKE :q OR ('home site ' || s.code) ILIKE :q)
+  ORDER BY s.code LIMIT 25)
+UNION ALL
+(SELECT 'request', i.id::text, i.summary,
+        concat_ws(' · ', e.shortcode, initcap(replace(i.status::text, '_', ' '))),
+        '/team/requests/' || i.id
+   FROM service.service_issue i JOIN entity.entity e ON e.id = i.property_id
+  WHERE i.property_id = ANY(:p) AND (i.summary ILIKE :q OR i.their_words ILIKE :q)
+  ORDER BY i.reported_at DESC LIMIT 25)
+UNION ALL
+(SELECT 'asset', e.id::text, coalesce(e.display_name, e.legal_name), e.shortcode,
+        '/team/scope/' || e.id
+   FROM entity.entity e
+  WHERE e.id = ANY(:p) AND (coalesce(e.display_name, e.legal_name) ILIKE :q
+        OR e.shortcode ILIKE :q))
+"""
+
+KIND_WORDS = {
+    "asset": "Assets",
+    "household": "Households",
+    "site": "Home sites",
+    "request": "Service requests",
+}
+
+
+@router.get("/search")
+def search(request: Request, q: str = ""):
+    """One search across the caller's whole portfolio: assets, households, home sites and
+    service requests. Row-level security decides what can be found."""
+    q = q.strip()[:80]
+    with team_door(request) as d:
+        ctx = _base(d, "search")
+        hits = []
+        if q:
+            like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            hits = [dict(r) for r in d.rows(SEARCH_SQL, p=d.all_properties, q=like)]
+        grouped = [
+            {"kind": k, "words": w, "hits": [h for h in hits if h["kind"] == k]}
+            for k, w in KIND_WORDS.items()
+        ]
+        return page(
+            request,
+            "team/search.html",
+            d,
+            **ctx,
+            q=q,
+            grouped=[g for g in grouped if g["hits"]],
+            found=len(hits),
+        )

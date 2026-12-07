@@ -1,0 +1,18 @@
+{% extends "team/base.html" %}
+{% block title %}Search{% endblock %}
+{% block main %}
+<header class="ph"><div><p class="eyebrow">Search · whole portfolio</p><h1 class="serif">{% if q %}Results for “{{ q }}”{% else %}Search{% endif %}</h1>
+<p class="facts-line">{% if q %}<span><b>{{ found }}</b> found across assets, households, home sites and service requests</span>{% else %}<span>Search by name, lease number, home site or the words of a request.</span>{% endif %}</p></div></header>
+<form class="searchbar" method="get" action="/team/search" role="search"><label class="sr-only" for="q">Search</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Name, lease, home site, request" autofocus><button class="btn primary" type="submit">Search</button></form>
+{% if q and not grouped %}
+<p class="nym-note">Nothing matches “{{ q }}” in the assets you can see. Try a family name, a lease number such as KB-512, or a home site number.</p>
+{% endif %}
+{% for g in grouped %}
+<section class="pcard flat">
+  <header><h2>{{ g.words }}</h2><span class="mini">{{ g.hits|length }}{{ ' (first 25)' if g.hits|length >= 25 else '' }}</span></header>
+  <table class="t"><tbody>
+  {% for h in g.hits %}<tr><td><a class="n" href="{{ h.href }}">{{ h.title }}</a></td><td class="mini">{{ h.meta }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endfor %}
+{% endblock %}

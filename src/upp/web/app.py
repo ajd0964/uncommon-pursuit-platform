@@ -17,7 +17,7 @@ from upp.config import is_production
 from upp.db import make_engine
 from upp.identity.service import SignIn, sign_in, sign_out
 from upp.ledger import ledger_engine
-from upp.web import resident, team, team_detail
+from upp.web import resident, team, team_detail, team_portfolio
 from upp.web.core import (
     COOKIE,
     HERE,
@@ -118,6 +118,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     def healthz():
         return {"ok": True}
 
+    app.include_router(team_portfolio.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)
     app.include_router(resident.router)
