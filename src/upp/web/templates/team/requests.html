@@ -9,7 +9,7 @@
   {% for r in open %}
   <li><a class="item" href="/team/requests/{{ r.id }}">
     <span class="what"><span class="title"><span class="dot {{ '' if (r.response_late or r.resolution_late or r.category == 'emergency_maintenance') else 'soft' }}"></span>{{ r.summary }}</span>
-      <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Lot {{ r.site }}{% endif %} · {{ r.category_name }}</span></span>
+      <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Home site {{ r.site }}{% endif %} · {{ r.category_name }}</span></span>
     <span class="end small">{% if r.status == 'open' %}{% if r.response_late %}Response overdue{% else %}Respond by {{ r.response_due|clock(tz) }}{% endif %}{% elif r.resolution_due %}{% if r.resolution_late %}Resolution overdue{% else %}Resolve by {{ r.resolution_due|clock(tz) }}{% endif %}{% else %}In progress{% endif %}<span class="chev"></span></span>
   </a></li>
   {% endfor %}

@@ -89,6 +89,8 @@ SELECT a.id, a.reference, a.status, a.property_id, a.activated_at,
                   WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names,
        (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
            ON sp.id = s.space_id WHERE s.agreement_id = a.id ORDER BY sp.code LIMIT 1) AS site,
+       (SELECT sp.id FROM agreement.agreement_space s JOIN inventory.space sp
+           ON sp.id = s.space_id WHERE s.agreement_id = a.id ORDER BY sp.code LIMIT 1) AS site_id,
        coalesce(b.balance, 0) AS balance,
        (SELECT count(*) FROM service.service_issue i WHERE i.agreement_id = a.id
            AND i.status IN ('open', 'responded')) AS open_requests
@@ -265,15 +267,9 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             "ORDER BY amount DESC",
             a=agreement_id,
         )
-        activity = d.rows(
-            "SELECT * FROM ("
-            " SELECT 'charge' AS kind, code, description AS what, amount, due_on AS on_date, "
-            "        created_at FROM ledger.charge WHERE agreement_id = :a "
-            " UNION ALL SELECT 'payment', NULL, 'Payment, ' || replace(method, '_', ' '), amount, "
-            "        received_on, created_at FROM ledger.payment WHERE agreement_id = :a"
-            ") x ORDER BY on_date DESC, created_at DESC LIMIT 12",
-            a=agreement_id,
-        )
+        from upp.web.team_detail import documents_for, household, lease_summary, statement_lines
+
+        lines = statement_lines(d, agreement_id)
         deposit = d.value(
             "SELECT -coalesce(sum(j.signed_amount), 0) FROM ledger.journal_line j "
             "JOIN ledger.account acc ON acc.id = j.account_id WHERE j.agreement_id = :a "
@@ -306,7 +302,11 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             signers=signers,
             charges=charges,
             monthly=sum((c["amount"] for c in charges), Decimal(0)),
-            activity=activity,
+            recent=list(reversed(lines))[:6],
+            more_lines=max(len(lines) - 6, 0),
+            people=household(d, agreement_id),
+            lease=lease_summary(d, agreement_id),
+            documents=documents_for(d, agreement_id),
             deposit=deposit,
             requests=requests,
             moments=moments,

@@ -21,14 +21,14 @@
         {% for r in requests %}
         <li><a class="item" href="/team/requests/{{ r.id }}">
           <span class="what"><span class="title"><span class="dot {{ '' if (r.response_late or r.resolution_late or r.category == 'emergency_maintenance') else 'soft' }}"></span>{{ r.summary }}</span>
-            <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Lot {{ r.site }}{% endif %}</span></span>
+            <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Home site {{ r.site }}{% endif %}</span></span>
           <span class="end small">{% if r.status == 'open' and r.response_late %}Response overdue{% elif r.status == 'open' %}Respond by {{ r.response_due|clock(tz) }}{% elif r.resolution_late %}Resolution overdue{% else %}Resolve by {{ r.resolution_due|clock(tz) }}{% endif %}<span class="chev"></span></span>
         </a></li>
         {% endfor %}
         {% for w in welcome %}
         <li><div class="item stackable">
           <a class="what" href="/team/residents/{{ w.id }}"><span class="title"><span class="dot noir"></span>Welcome {{ w.names }}</span>
-            <span class="meta">Lease signed {{ w.activated_at|clock(tz) }}{% if w.site %} · Lot {{ w.site }}{% endif %}. A call and an email today.</span></a>
+            <span class="meta">Lease signed {{ w.activated_at|clock(tz) }}{% if w.site %} · Home site {{ w.site }}{% endif %}. A call and an email today.</span></a>
           <span class="end actions">
             {% for m, label, done in [('lease_execution_call', 'Called', w.called), ('lease_execution_email', 'Emailed', w.emailed)] %}
             {% if not done %}<form method="post" action="/team/residents/{{ w.id }}/welcome">{% include "team/_csrf.html" %}<input type="hidden" name="moment" value="{{ m }}"><input type="hidden" name="back" value="/team"><button class="btn quiet small" type="submit">{{ label }}</button></form>{% endif %}
@@ -51,7 +51,7 @@
       <h2 class="u-mb-6px">Coming up</h2>
       <ul class="list flush">
         <li><a class="item" href="/team/residents?show=waiting"><span class="what"><span class="title">Waiting for residents to sign</span><span class="meta">Sent and not yet signed by everyone on the lease</span></span><span class="end num">{{ pending|length }}<span class="chev"></span></span></a></li>
-        <li><a class="item" href="/team/residents?show=owing"><span class="what"><span class="title">Open balances to reach personally</span><span class="meta">The first conversation is a call, not a notice</span></span><span class="end num">{{ owing|length }}<span class="chev"></span></span></a></li>
+        <li><a class="item" href="/team/balances"><span class="what"><span class="title">Open balances to reach personally</span><span class="meta">The first conversation is a call, not a notice</span></span><span class="end num">{{ owing|length }}<span class="chev"></span></span></a></li>
         <li><a class="item" href="/team/billing"><span class="what"><span class="title">Rent for the month</span><span class="meta">Bill active leases in one step</span></span><span class="end"><span class="chev"></span></span></a></li>
       </ul>
     </div>
@@ -66,11 +66,12 @@
     </div>
     {% endif %}
     <div class="kpis u-cols-two">
-      <div class="kpi"><p class="eyebrow">Homes</p><p class="figure-sm num">{{ occupied }}<span class="muted u-fs-15px"> / {{ lots }}</span></p></div>
-      <div class="kpi"><p class="eyebrow">Leases active</p><p class="figure-sm num">{{ active }}</p></div>
-      <div class="kpi"><p class="eyebrow">Open requests</p><p class="figure-sm num">{{ open_requests }}</p></div>
-      <div class="kpi"><p class="eyebrow">Owed</p><p class="figure-sm num">{{ owed|money }}</p></div>
+      <a class="kpi tile" href="/team/sites"><span class="open"><span class="eyebrow">Homes</span><span class="chev"></span></span><p class="figure-sm num">{{ occupied }}<span class="muted u-fs-15px"> / {{ lots }}</span></p></a>
+      <a class="kpi tile" href="/team/residents"><span class="open"><span class="eyebrow">Leases active</span><span class="chev"></span></span><p class="figure-sm num">{{ active }}</p></a>
+      <a class="kpi tile" href="/team/requests"><span class="open"><span class="eyebrow">Open requests</span><span class="chev"></span></span><p class="figure-sm num">{{ open_requests }}</p></a>
+      <a class="kpi tile" href="/team/balances"><span class="open"><span class="eyebrow">Open balance</span><span class="chev"></span></span><p class="figure-sm num">{{ owed|money }}</p></a>
     </div>
+    <a class="card item u-p-18px-20px" href="/team/community"><span class="what"><span class="title">{{ prop.name if prop else 'Community' }}</span><span class="meta">Occupancy, open balance, the books</span></span><span class="end"><span class="chev"></span></span></a>
   </aside>
 </div>
 {% endblock %}

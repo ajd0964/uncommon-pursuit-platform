@@ -1,0 +1,85 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import bar %}
+{% block title %}{{ c.profile.display_name or c.profile.legal_name }}{% endblock %}
+{% block main %}
+<header class="record-head u-mt-0">
+  <p class="eyebrow">{{ c.class_words }} · {{ c.profile.shortcode }}</p>
+  <h1>{{ c.profile.display_name or c.profile.legal_name }}</h1>
+  <p class="sub">{% if c.profile.address_line1 != 'On file' %}<span>{{ c.profile.address_line1 }}, {{ c.profile.locality }}, {{ c.profile.region }} {{ c.profile.postal_code }}</span>{% else %}<span>{{ c.profile.region }}</span>{% endif %}<span>{{ c.total }} home sites</span></p>
+</header>
+
+<section class="card band" aria-label="Occupancy">
+  <div class="row u-ai-flex-end">
+    <div>
+      <p class="eyebrow">Occupied today</p>
+      <p class="figure num u-mt-8px">{{ '%.1f'|format(c.occupancy) }}%</p>
+    </div>
+    <p class="muted small u-ta-r">{{ c.occupied }} of {{ c.total }} home sites<br>{{ c.vacant }} open</p>
+  </div>
+  <div class="u-mt-16px">{{ bar(c.occupied, c.total, 'brass') }}</div>
+</section>
+
+<div class="tiles u-mt-16px">
+  <a class="tile" href="/team/balances"><span class="open"><span class="eyebrow">Open balance</span><span class="chev"></span></span><p class="figure-sm num">{{ owed|money }}</p><span class="meta">{{ owing_count }} household{{ '' if owing_count == 1 else 's' }}</span></a>
+  <a class="tile" href="/team/billing"><span class="open"><span class="eyebrow">Monthly charges</span><span class="chev"></span></span><p class="figure-sm num">{{ c.rent_roll|money }}</p><span class="meta">Scheduled on current leases</span></a>
+  <a class="tile" href="/team/community/books"><span class="open"><span class="eyebrow">Deposits held</span><span class="chev"></span></span><p class="figure-sm num">{{ c.deposits|money }}</p><span class="meta">In trust, per the ledger</span></a>
+  <a class="tile" href="/team/requests"><span class="open"><span class="eyebrow">Open requests</span><span class="chev"></span></span><p class="figure-sm num">{{ c.open_requests }}</p><span class="meta">Answered on the canon clock</span></a>
+</div>
+
+<div class="grid main-side u-mt-28px">
+  <section class="stack-lg">
+    <div>
+      <div class="row u-mb-6px"><h2>Home sites</h2><a class="link small" href="/team/sites">All {{ c.total }}</a></div>
+      <ul class="list flush">
+        {% for s in c.sites %}
+        <li><a class="item" href="/team/sites?kind={{ s.code|urlencode }}">
+          <span class="what u-w-full"><span class="title">{{ s.name }}</span>
+            <span class="meta">{{ s.occupied }} occupied · {{ s.total - s.occupied }} open</span>
+            <span class="u-d-block u-mt-8px">{{ bar(s.occupied, s.total) }}</span></span>
+          <span class="end num">{{ s.total }}<span class="chev"></span></span></a></li>
+        {% endfor %}
+        <li><a class="item" href="/team/sites?show=vacant"><span class="what"><span class="title">Open home sites</span><span class="meta">Ready for a new household</span></span><span class="end num">{{ c.vacant }}<span class="chev"></span></span></a></li>
+      </ul>
+    </div>
+
+    <div>
+      <div class="row u-mb-6px"><h2>Largest open balances</h2><a class="link small" href="/team/balances">All {{ owing_count }}</a></div>
+      {% if top_owing %}
+      <ul class="list flush">
+        {% for r in top_owing %}
+        <li><a class="item" href="/team/residents/{{ r.id }}"><span class="what"><span class="title">{{ r.names or r.reference }}</span><span class="meta">{% if r.site %}Home site {{ r.site }}{% else %}Former resident{% endif %}</span></span><span class="end num">{{ r.balance|money }}<span class="chev"></span></span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">Every household is paid in full.</p>{% endif %}
+    </div>
+  </section>
+
+  <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">Leases</p>
+      <ul class="list flush u-mt-6px">
+        {% for key, label, link in [('active', 'Active', '/team/residents'), ('pending_signature', 'Waiting for signature', '/team/residents?show=waiting'), ('draft', 'Not yet sent', '/team/residents?show=waiting'), ('notice_given', 'Notice given', '/team/residents'), ('ended', 'Moved out', '/team/residents?show=past')] %}
+        {% if c.leases.get(key) %}<li><a class="item u-minh-44px u-p-10px-0" href="{{ link }}"><span class="what">{{ label }}</span><span class="end num">{{ c.leases[key] }}<span class="chev"></span></span></a></li>{% endif %}
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <p class="eyebrow">The books</p>
+      <ul class="list flush u-mt-6px">
+        <li class="item u-minh-44px u-p-10px-0"><span class="what">Cash in bank</span><span class="end num">{{ c.cash|money }}</span></li>
+        <li><a class="item u-minh-44px u-p-10px-0" href="/team/balances"><span class="what">Resident receivables</span><span class="end num">{{ c.receivable|money }}<span class="chev"></span></span></a></li>
+        <li class="item u-minh-44px u-p-10px-0"><span class="what">Security deposits held</span><span class="end num">{{ c.deposits|money }}</span></li>
+      </ul>
+      <p class="u-mt-14px"><a class="link small" href="/team/community/books">Trial balance</a></p>
+    </div>
+    <div class="card quiet">
+      <dl class="facts two-wide">
+        <div><dt>Shortcode</dt><dd>{{ c.profile.shortcode }}</dd></div>
+        <div><dt>Jurisdiction</dt><dd>{{ c.profile.jurisdiction }}</dd></div>
+        <div><dt>Time zone</dt><dd>{{ c.profile.time_zone.split('/')[-1]|replace('_', ' ') }}</dd></div>
+        <div><dt>Site types</dt><dd>{{ c.sites|length }}</dd></div>
+      </dl>
+    </div>
+  </aside>
+</div>
+{% endblock %}

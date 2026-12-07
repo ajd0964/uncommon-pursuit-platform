@@ -1,0 +1,158 @@
+# ruff: noqa: F811  (the shared `world` fixture is imported, then requested by name)
+"""The detail screens (decision 0012): every list row and figure in the team console opens a
+record, every figure on a record agrees with the ledger, and row-level security still
+decides who may open it. Synthetic Kingsbrook only."""
+
+from __future__ import annotations
+
+import re
+from decimal import Decimal
+
+from tests.test_web import TEAM, client, q, resident, world  # noqa: F401  (world is a fixture)
+
+
+def text_of(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def money(value) -> str:
+    v = Decimal(value)
+    return f"{'-' if v < 0 else ''}${abs(v):,.2f}"
+
+
+def test_the_community_screen_shows_occupancy_and_the_books(world):
+    team = client(world, TEAM)
+    page = team.get("/team/community")
+    assert page.status_code == 200
+    body = text_of(page.text)
+    lots = q(world, "SELECT count(*) FROM inventory.space WHERE space_type = 'lot'")
+    assert f"{lots} home sites" in body
+    deposits = q(
+        world,
+        "SELECT -sum(j.signed_amount) FROM ledger.journal_line j JOIN ledger.account a "
+        "ON a.id = j.account_id WHERE lower(a.name) = 'security deposits held'",
+    )
+    assert money(deposits) in body
+    for link in ("/team/balances", "/team/sites", "/team/community/books", "/team/requests"):
+        assert f'href="{link}' in page.text
+
+
+def test_the_trial_balance_is_in_balance(world):
+    body = text_of(client(world, TEAM).get("/team/community/books").text)
+    assert "In balance" in body
+    assert "resident receivables" in body.lower()
+
+
+def test_the_open_balance_adds_up_to_the_ledger(world):
+    team = client(world, TEAM)
+    body = text_of(team.get("/team/balances").text)
+    receivable = q(
+        world,
+        "SELECT sum(signed_amount) FROM ledger.journal_line WHERE account_type = 'RECEIVABLE'",
+    )
+    owed = q(
+        world,
+        "SELECT sum(b) FROM (SELECT sum(signed_amount) AS b FROM ledger.journal_line "
+        "WHERE account_type = 'RECEIVABLE' AND agreement_id IS NOT NULL "
+        "GROUP BY agreement_id) x WHERE b > 0",
+    )
+    assert money(receivable) in body  # the ledger's total
+    assert money(owed) in body  # the households' total, drilled into
+    # Today's figure opens this screen.
+    assert 'href="/team/balances"' in team.get("/team").text
+
+
+def test_every_household_row_opens_its_statement_with_the_carried_balance(world):
+    team = client(world, TEAM)
+    page = team.get("/team/balances")
+    first = re.search(r'href="(/team/residents/[0-9a-f-]+/statement)"', page.text).group(1)
+    statement = text_of(team.get(first).text)
+    assert "Balance carried over" in statement
+    assert "From Rent Manager at conversion" in statement
+
+
+def test_home_sites_list_and_detail_with_the_home_and_neighbours(world):
+    team = client(world, TEAM)
+    listing = team.get("/team/sites")
+    assert listing.status_code == 200
+    occupied = q(
+        world,
+        "SELECT hp.lot_id FROM inventory.home_placement hp JOIN inventory.occupancy_claim oc "
+        "ON oc.space_id = hp.lot_id AND oc.released_at IS NULL LIMIT 1",
+    )
+    assert f"/team/sites/{occupied}" in listing.text
+    detail = team.get(f"/team/sites/{occupied}")
+    body = text_of(detail.text)
+    assert "The home" in body and "Serial number" in body and "DEMO" in body
+    assert 'class="pager"' in detail.text
+    assert re.search(r'href="/team/residents/[0-9a-f-]+"', detail.text)
+    vacant = q(
+        world,
+        "SELECT s.id FROM inventory.space s WHERE s.space_type = 'lot' AND NOT EXISTS "
+        "(SELECT 1 FROM inventory.occupancy_claim c WHERE c.space_id = s.id) LIMIT 1",
+    )
+    assert "This home site is open." in text_of(team.get(f"/team/sites/{vacant}").text)
+    assert "Open" in text_of(team.get("/team/sites?show=vacant").text)
+
+
+def test_the_lease_screen_shows_terms_signers_charges_and_the_filed_document(world):
+    team = client(world, TEAM)
+    agreement = q(world, "SELECT id FROM agreement.agreement WHERE status = 'active' LIMIT 1")
+    page = team.get(f"/team/residents/{agreement}/lease")
+    body = text_of(page.text)
+    for words in ("Terms", "On the lease", "Charges", "Versions", "Documents", "Signed"):
+        assert words in body
+    doc = re.search(r'href="(/team/documents/[0-9a-f-]+)\?', page.text).group(1)
+    filed = team.get(doc)
+    assert filed.status_code == 200
+    assert "SHA-256" in filed.text
+
+
+def test_the_household_overview_links_to_its_site_statement_and_lease(world):
+    team = client(world, TEAM)
+    agreement = q(world, "SELECT id FROM agreement.agreement WHERE status = 'active' LIMIT 1")
+    page = team.get(f"/team/residents/{agreement}").text
+    for part in ("/statement", "/lease"):
+        assert f'href="/team/residents/{agreement}{part}"' in page
+    assert re.search(r'href="/team/sites/[0-9a-f-]+"', page)
+    assert "Household" in text_of(page)
+
+
+def test_residents_cannot_open_the_team_detail_screens(world):
+    login, home = resident(world, 0)
+    me = client(world, login)
+    for path in (
+        "/team/community",
+        "/team/balances",
+        "/team/sites",
+        f"/team/residents/{home.id}/statement",
+        f"/team/residents/{home.id}/lease",
+    ):
+        assert me.get(path).url.path == "/", path
+
+
+def test_a_record_outside_the_team_scope_is_not_found(world):
+    team = client(world, TEAM)
+    nobody = "00000000-0000-7000-8000-000000000000"
+    for path in (
+        f"/team/sites/{nobody}",
+        f"/team/residents/{nobody}/statement",
+        f"/team/residents/{nobody}/lease",
+        f"/team/documents/{nobody}",
+    ):
+        assert team.get(path).status_code == 404, path
+
+
+def test_the_resident_account_shows_the_balance_carried_over(world):
+    login, _ = resident(world, 0)
+    body = text_of(client(world, login).get("/account").text)
+    balance = q(
+        world,
+        "SELECT coalesce(sum(j.signed_amount), 0) FROM ledger.journal_line j "
+        "JOIN agreement.agreement_party ap ON ap.agreement_id = j.agreement_id "
+        "JOIN identity.user_account u ON u.party_id = ap.party_id "
+        "WHERE j.account_type = 'RECEIVABLE' AND u.login = :l",
+        l=login,
+    )
+    if balance:
+        assert "carried over" in body

@@ -1,0 +1,54 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import bar %}
+{% block title %}Open balance{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/team/community">{{ prop.name }}</a></nav>
+<header class="record-head">
+  <p class="eyebrow">Open balance</p>
+  <h1 class="num">{{ owed|money }}</h1>
+  <p class="sub"><span>Owed by {{ count }} household{{ '' if count == 1 else 's' }}, largest first. The first conversation is a call, not a notice.</span></p>
+</header>
+
+<div class="grid main-side">
+  <section>
+    <form method="get" action="/team/balances" role="search" class="u-mb-14px">
+      <label class="search"><span class="sr-only">Search open balances</span>
+        <input class="input" type="search" name="q" value="{{ q }}" placeholder="Name or home site" autocomplete="off"></label>
+    </form>
+    {% if not owing %}
+    <div class="card quiet empty-state"><p class="display">{% if q %}No one matches &ldquo;{{ q }}&rdquo;.{% else %}Every household is paid in full.{% endif %}</p>{% if q %}<p class="u-mt-8px"><a class="link" href="/team/balances">Clear the search</a></p>{% endif %}</div>
+    {% else %}
+    <ul class="list flush">
+      {% for r in owing %}
+      <li><a class="item" href="/team/residents/{{ r.id }}/statement">
+        <span class="what u-w-full"><span class="title">{{ r.names or r.reference }}</span>
+          <span class="meta">{% if r.site %}Home site {{ r.site }} · {{ status_words[r.status] }}{% else %}Former resident{% endif %}</span>
+          <span class="u-d-block u-mt-8px">{{ bar(r.balance, largest, thin=True) }}</span></span>
+        <span class="end num">{{ r.balance|money }}<span class="chev"></span></span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">How it adds up</p>
+      <div class="equation u-mt-8px">
+        <div class="item"><span class="what">Owed by {{ count }} household{{ '' if count == 1 else 's' }}</span><span class="end num">{{ owed|money }}</span></div>
+        <div class="item"><span class="what">Credits on {{ credit_count }} household{{ '' if credit_count == 1 else 's' }}</span><span class="end num">{{ credits|money }}</span></div>
+        {% if unassigned %}<div class="item"><span class="what">On the ledger, not on any household<span class="meta">Carried from conversion and named there</span></span><span class="end num">{{ unassigned|money }}</span></div>{% endif %}
+        <div class="item total"><span class="what">Resident receivables, per the ledger</span><span class="end num">{{ receivable|money }}</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="eyebrow">By size</p>
+      <ul class="list flush u-mt-6px">
+        {% for b in bands %}
+        <li class="item u-minh-44px u-p-10px-0"><span class="what u-w-full"><span class="title u-fw-500">{{ b.label }}</span><span class="meta">{{ b.count }} household{{ '' if b.count == 1 else 's' }}</span><span class="u-d-block u-mt-8px">{{ bar(b.total, owed) }}</span></span><span class="end num">{{ b.total|money }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}

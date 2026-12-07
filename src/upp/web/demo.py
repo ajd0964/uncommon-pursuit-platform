@@ -367,6 +367,45 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
                 text("UPDATE identity.party SET given_name = :g, family_name = :f WHERE id = :p"),
                 {"g": given, "f": family, "p": party},
             )
+        # Synthetic homes on most home sites, so the home site screen can be shown whole.
+        # Invented makers, serials and labels; none is a real home.
+        makers = ["Northfield Homes", "Lakeshore Built", "Cedar Ridge", "Harbor Point"]
+        sites = s.execute(
+            text(
+                "SELECT s.id, lower(oc.during)::date AS since, ap.party_id FROM inventory.space s "
+                "LEFT JOIN inventory.occupancy_claim oc ON oc.space_id = s.id "
+                "LEFT JOIN agreement.agreement_party ap ON ap.agreement_id = oc.agreement_id "
+                "AND ap.role = 'lessee' WHERE s.property_id = :p ORDER BY s.code"
+            ),
+            {"p": prop},
+        ).all()
+        for n, site in enumerate(sites):
+            if n % 9 == 8:
+                continue
+            home = s.execute(
+                text(
+                    "INSERT INTO inventory.home (serial_number, hud_labels, manufacturer, "
+                    "model_year, title_state, title_number, owner_party_id, "
+                    "registered_entity_id) VALUES (:sn, :hud, :m, :y, 'MI', :t, :o, :p) "
+                    "RETURNING id"
+                ),
+                {
+                    "sn": f"DEMO{n:05d}AB",
+                    "hud": [f"DEM{n:06d}"],
+                    "m": makers[n % len(makers)],
+                    "y": 1988 + (n * 7) % 36,
+                    "t": f"T-DEMO-{n:05d}",
+                    "o": site.party_id,
+                    "p": prop,
+                },
+            ).scalar_one()
+            s.execute(
+                text(
+                    "INSERT INTO inventory.home_placement (home_id, lot_id, valid) "
+                    "VALUES (:h, :l, daterange(:d, NULL))"
+                ),
+                {"h": home, "l": site.id, "d": site.since or date(2020, 1, 1)},
+            )
         # The team member who runs the console.
         jordan = create_person(s, "Jordan", "Reyes", registered_at=prop)
         grant_role(s, jordan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))

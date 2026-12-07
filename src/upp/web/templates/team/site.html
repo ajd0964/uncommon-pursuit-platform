@@ -1,0 +1,96 @@
+{% extends "team/base.html" %}
+{% block title %}Home site {{ s.code }}{% endblock %}
+{% block main %}
+<div class="row">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/team/sites">Home sites</a></nav>
+  <nav class="pager" aria-label="Neighboring home sites">
+    {% if prev %}<a class="prev" href="/team/sites/{{ prev.id }}" aria-label="Home site {{ prev.code }}"></a>{% else %}<span class="prev" aria-hidden="true"></span>{% endif %}
+    {% if next %}<a class="next" href="/team/sites/{{ next.id }}" aria-label="Home site {{ next.code }}"></a>{% else %}<span class="next" aria-hidden="true"></span>{% endif %}
+  </nav>
+</div>
+<header class="record-head">
+  <p class="eyebrow">Home site · {{ s.kind }}</p>
+  <h1>{{ s.code }}</h1>
+  <p class="sub">{% if s.agreement_id %}<span class="pill dark">Occupied</span><span>{{ s.names or s.reference }}</span>{% else %}<span class="pill line">Open</span><span>Ready for a new household</span>{% endif %}</p>
+</header>
+
+<div class="grid main-side">
+  <section class="stack-lg">
+    {% if s.agreement_id %}
+    <a class="card item u-p-20px" href="/team/residents/{{ s.agreement_id }}">
+      <span class="what u-w-full">
+        <span class="eyebrow">Household</span>
+        <span class="title u-fs-19px u-mt-6px">{{ s.names or s.reference }}</span>
+        <span class="meta">{{ status_words[s.status] }} · Lease {{ s.reference }}{% if s.lower_at %} · since {{ s.lower_at|day }}{% endif %}</span>
+      </span>
+      <span class="end"><span class="chev"></span></span>
+    </a>
+    {% else %}
+    <div class="card quiet empty-state"><p class="display">This home site is open.</p><p class="muted u-mt-8px">No lease holds it today. When a household signs, it appears here with its lease and account.</p></div>
+    {% endif %}
+
+    <div>
+      <h2 class="u-mb-10px">The home</h2>
+      {% if home %}
+      <div class="card">
+        <dl class="facts three">
+          <div><dt>Manufacturer</dt><dd>{{ home.manufacturer or 'Not recorded' }}</dd></div>
+          <div><dt>Model year</dt><dd>{{ home.model_year or 'Not recorded' }}</dd></div>
+          <div><dt>Serial number</dt><dd>{{ home.serial_number }}</dd></div>
+          <div><dt>Owner</dt><dd>{{ home.owner or 'Not recorded' }}</dd></div>
+          <div><dt>HUD labels</dt><dd>{{ home.hud_labels|join(', ') if home.hud_labels else 'Not recorded' }}</dd></div>
+          <div><dt>Title</dt><dd>{% if home.title_number %}{{ home.title_state }} {{ home.title_number }}{% else %}Not recorded{% endif %}</dd></div>
+          <div><dt>On this site since</dt><dd>{{ home.valid.lower|day }}</dd></div>
+        </dl>
+      </div>
+      {% else %}
+      <p class="muted">No home is on record for this site yet. Homes are assets of their own, with a serial number, HUD labels, title and owner, and are placed on a site when they arrive.</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <h2 class="u-mb-10px">History</h2>
+      {% if history %}
+      <ol class="timeline">
+        {% for h in history %}
+        <li class="{{ 'now' if not h.released_at and (h.to_at is none) else '' }}">
+          {% if h.agreement_id %}<a class="title" href="/team/residents/{{ h.agreement_id }}">{{ h.names or h.reference }}</a>{% else %}<span class="title">{{ h.reason|replace('_', ' ')|capitalize }}</span>{% endif %}
+          <span class="meta">{{ h.from_at|day }}{% if h.released_at %} to {{ h.released_at|day }}{% elif h.to_at %} to {{ h.to_at|day }}{% else %} to today{% endif %}{% if h.reference %} · Lease {{ h.reference }}{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="muted">No household has held this site on the platform.</p>{% endif %}
+    </div>
+
+    <div>
+      <h2 class="u-mb-6px">Requests</h2>
+      {% if requests %}
+      <ul class="list flush">{% for r in requests %}<li><a class="item" href="/team/requests/{{ r.id }}"><span class="what"><span class="title">{{ r.summary }}</span><span class="meta">{{ r.reported_at|clock(tz) }}</span></span><span class="end small">{{ r.status|replace('_', ' ')|capitalize }}<span class="chev"></span></span></a></li>{% endfor %}</ul>
+      {% else %}<p class="muted">None so far.</p>{% endif %}
+    </div>
+  </section>
+
+  <aside class="stack">
+    {% if s.agreement_id %}
+    <a class="card tile" href="/team/residents/{{ s.agreement_id }}/statement">
+      <span class="open"><span class="eyebrow">Balance</span><span class="chev"></span></span>
+      <p class="figure num u-mt-8px">{{ s.balance|money }}</p>
+      <span class="meta">{% if s.balance > 0 %}Owed today{% elif s.balance < 0 %}In credit{% else %}Paid in full{% endif %}</span>
+    </a>
+    {% if charges %}
+    <div class="card">
+      <p class="eyebrow">Each month</p>
+      <ul class="list flush u-mt-6px">{% for c in charges %}<li class="item u-minh-44px u-p-10px-0"><span class="what">{{ charge_label(c.code, c.description) }}</span><span class="end num">{{ c.amount|money }}</span></li>{% endfor %}
+        <li class="item u-minh-44px u-p-10px-0"><span class="what title">Total</span><span class="end num title">{{ s.monthly|money }}</span></li></ul>
+    </div>
+    {% endif %}
+    {% endif %}
+    <div class="card quiet">
+      <dl class="facts two-wide">
+        <div><dt>Site type</dt><dd>{{ s.kind }}</dd></div>
+        <div><dt>Status</dt><dd>{{ 'Occupied' if s.agreement_id else 'Open' }}</dd></div>
+      </dl>
+    </div>
+  </aside>
+</div>
+{% endblock %}
