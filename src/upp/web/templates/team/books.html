@@ -1,0 +1,31 @@
+{% extends "team/base.html" %}
+{% block title %}Trial balance · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/team/community">{{ prop.name if prop else 'Community' }}</a></nav>
+<header class="record-head">
+  <p class="eyebrow">The books</p>
+  <h1>Trial balance</h1>
+  <p class="sub"><span>{{ accounts }} accounts with a balance, from the journal as it stands</span></p>
+</header>
+
+<div class="tiles three u-mb-24px">
+  <div class="tile"><p class="eyebrow">Debits</p><p class="figure-sm num">{{ debits|money }}</p></div>
+  <div class="tile"><p class="eyebrow">Credits</p><p class="figure-sm num">{{ credits|money }}</p></div>
+  <div class="tile"><p class="eyebrow">Difference</p><p class="figure-sm num">{{ (debits - credits)|money }}</p><span class="meta">{{ 'In balance' if debits == credits else 'Out of balance' }}</span></div>
+</div>
+
+<table class="ledger">
+  <thead><tr><th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead>
+  <tbody>
+    {% for group, rows in groups %}
+    <tr class="group"><td colspan="3">{{ group }}</td></tr>
+    {% for r in rows %}
+    <tr><td>{% if r.type == 'RECEIVABLE' %}<a class="link" href="/team/balances">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+      <td class="r num">{{ r.balance|money if r.balance > 0 else '' }}</td>
+      <td class="r num">{{ (-r.balance)|money if r.balance < 0 else '' }}</td></tr>
+    {% endfor %}
+    {% endfor %}
+  </tbody>
+  <tfoot><tr><td>Total</td><td class="r num">{{ debits|money }}</td><td class="r num">{{ credits|money }}</td></tr></tfoot>
+</table>
+{% endblock %}

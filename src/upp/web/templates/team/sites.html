@@ -1,0 +1,45 @@
+{% extends "team/base.html" %}
+{% block title %}Home sites{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Home sites</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div></header>
+
+<form method="get" action="/team/sites" class="stack" role="search">
+  <label class="search"><span class="sr-only">Search home sites</span>
+    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Home site or name" autocomplete="off"></label>
+  <input type="hidden" name="show" value="{{ show }}"><input type="hidden" name="kind" value="{{ kind }}">
+  <div class="actions" role="group" aria-label="Show">
+    {% for key, label in [('all', 'All'), ('occupied', 'Occupied'), ('vacant', 'Open')] %}
+    <a class="pill {{ 'dark' if show == key and not kind else '' }}" href="/team/sites?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" {% if show == key and not kind %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    {% for code, name in kinds %}
+    <a class="pill {{ 'dark' if kind == code else 'line' }}" href="/team/sites?kind={{ code|urlencode }}&show={{ show }}{% if q %}&q={{ q|urlencode }}{% endif %}" {% if kind == code %}aria-current="true"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </div>
+</form>
+
+{% if not rows %}
+<div class="card quiet empty-state u-mt-24px"><p class="display">No home site matches.</p><p class="u-mt-8px"><a class="link" href="/team/sites">Show every home site</a></p></div>
+{% else %}
+<table class="table u-mt-20px only-wide">
+  <thead><tr><th>Home site</th><th>Household</th><th>Type</th><th class="r">Each month</th><th class="r">Balance</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr class="go"><td><a class="title u-fw-500" href="/team/sites/{{ r.id }}">{{ r.code }}</a></td>
+      <td>{% if r.agreement_id %}<a href="/team/residents/{{ r.agreement_id }}">{{ r.names or r.reference }}</a><span class="muted small"> · {{ status_words[r.status] }}</span>{% else %}<span class="muted">Open</span>{% endif %}</td>
+      <td class="muted">{{ r.kind }}</td>
+      <td class="r num">{{ r.monthly|money if r.monthly else '' }}</td>
+      <td class="r num">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="muted">{{ (-r.balance)|money }} credit</span>{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<ul class="list flush u-mt-20px only-narrow-list">
+  {% for r in rows %}
+  <li><a class="item" href="/team/sites/{{ r.id }}">
+    <span class="what"><span class="title">Home site {{ r.code }}</span>
+      <span class="meta">{% if r.agreement_id %}{{ r.names or r.reference }}{% else %}Open{% endif %} · {{ r.kind }}</span></span>
+    <span class="end num">{% if r.balance > 0 %}{{ r.balance|money }}{% endif %}<span class="chev"></span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

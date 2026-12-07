@@ -1,0 +1,34 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import household_head, household_tabs %}
+{% block title %}Statement · {{ a.names or a.reference }}{% endblock %}
+{% block main %}
+{{ household_head(a, status_words) }}
+{{ household_tabs(a, 'statement') }}
+
+<div class="tiles three u-mb-24px">
+  <div class="tile"><p class="eyebrow">Balance</p><p class="figure-sm num">{{ a.balance|money }}</p><span class="meta">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</span></div>
+  <div class="tile"><p class="eyebrow">Charged</p><p class="figure-sm num">{{ charged|money }}</p><span class="meta">Including the balance carried over</span></div>
+  <div class="tile"><p class="eyebrow">Paid and credited</p><p class="figure-sm num">{{ paid|money }}</p><span class="meta">Applied oldest first</span></div>
+</div>
+
+{% if lines %}
+<table class="ledger">
+  <thead><tr><th>Date</th><th>Description</th><th class="r wide-only">Charge</th><th class="r wide-only">Payment</th><th class="r">Balance</th></tr></thead>
+  <tbody>
+    {% for x in lines %}
+    {% set carried = x.narration.startswith('Opening balance') %}
+    <tr class="{{ 'carried' if carried else '' }}">
+      <td class="when num">{{ x.at|day('short') }}<span class="what-sub">{{ x.at.year }}</span></td>
+      <td>{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|replace('_', ' ') }}{% else %}{{ x.narration }}{% endif %}
+        <span class="what-sub">{% if carried %}From Rent Manager at conversion, {{ x.at|day }}{% elif x.ref %}Reference {{ x.ref }}{% endif %}</span><span class="only-narrow-inline num">{{ 'Charge' if x.amount > 0 else 'Payment' }} {{ x.amount|abs|money }}</span></td>
+      <td class="r num wide-only">{{ x.amount|money if x.amount > 0 else '' }}</td>
+      <td class="r num wide-only">{{ (-x.amount)|money if x.amount < 0 else '' }}</td>
+      <td class="r num">{{ x.running|money }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card quiet empty-state"><p class="display">Nothing on the account yet.</p><p class="muted u-mt-8px">Charges appear once the lease is signed and billed; payments as they are recorded.</p></div>
+{% endif %}
+{% endblock %}

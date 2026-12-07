@@ -15,8 +15,9 @@
   {% endif %}
   <div>
     <h2 class="u-mb-6px">History</h2>
-    {% if activity %}
-    <ul class="list flush">{% for x in activity %}<li class="item"><span class="what"><span class="title">{{ charge_label(x.code, x.what) if x.code else x.what }}</span><span class="meta">{{ x.on_date|day('short') }}</span></span><span class="end num">{{ '' if x.kind == 'charge' else '−' }}{{ x.amount|money }}</span></li>{% endfor %}</ul>
+    {% if activity or carried %}
+    <ul class="list flush">{% for x in activity %}<li class="item"><span class="what"><span class="title">{{ charge_label(x.code, x.what) if x.code else x.what }}</span><span class="meta">{{ x.on_date|day('short') }}</span></span><span class="end num">{{ '' if x.kind == 'charge' else '−' }}{{ x.amount|money }}</span></li>{% endfor %}
+      {% if carried %}<li class="item"><span class="what"><span class="title">{{ 'Balance carried over' if carried > 0 else 'Credit carried over' }}</span><span class="meta">From your account before this portal</span></span><span class="end num">{{ '' if carried > 0 else '−' }}{{ carried|abs|money }}</span></li>{% endif %}</ul>
     {% else %}<p class="muted">Your charges and payments will appear here.</p>{% endif %}
   </div>
   <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="btn quiet block" type="submit">Sign out</button></form>

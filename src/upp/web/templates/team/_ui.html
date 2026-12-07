@@ -1,0 +1,22 @@
+{# Shared pieces for the detail screens (decision 0012). No inline style: the CSP forbids it. #}
+{% macro bar(part, whole, cls='', thin=False) -%}
+{%- set pct = (100 * part / whole) if whole and whole > 0 else 0 -%}
+<svg class="bar{{ ' thin' if thin else '' }}" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="{{ cls }}" x="0" y="0" height="6" width="{{ '%.2f'|format(pct if pct <= 100 else 100) }}"/></svg>
+{%- endmacro %}
+
+{% macro household_tabs(a, here) -%}
+<nav class="segments" aria-label="{{ a.names or a.reference }}">
+  <a href="/team/residents/{{ a.id }}" {% if here == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+  <a href="/team/residents/{{ a.id }}/statement" {% if here == 'statement' %}aria-current="page"{% endif %}>Statement</a>
+  <a href="/team/residents/{{ a.id }}/lease" {% if here == 'lease' %}aria-current="page"{% endif %}>Lease</a>
+</nav>
+{%- endmacro %}
+
+{% macro household_head(a, status_words, eyebrow='Household') -%}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/team/residents">Residents</a>{% if a.site %}<span class="sep"></span><a href="/team/sites/{{ a.site_id }}">Home site {{ a.site }}</a>{% endif %}</nav>
+<header class="record-head">
+  <p class="eyebrow">{{ eyebrow }}</p>
+  <h1>{{ a.names or a.reference }}</h1>
+  <p class="sub"><span class="pill {{ 'dark' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span><span>Lease {{ a.reference }}</span></p>
+</header>
+{%- endmacro %}

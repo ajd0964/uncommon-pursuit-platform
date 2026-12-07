@@ -1,0 +1,44 @@
+{% extends "team/base.html" %}
+{% block title %}Edit · {{ c.profile.display_name or c.profile.legal_name }}{% endblock %}
+{% block main %}
+{% set p = c.profile %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/team/community">{{ p.display_name or p.legal_name }}</a></nav>
+<header class="record-head"><p class="eyebrow">Community details</p><h1>Edit details</h1><p class="sub"><span>Leave anything you don't know blank. It shows as not on file, never guessed.</span></p></header>
+{% if problem == 'number' %}<p class="note guidance u-mb-20px" role="alert">Please check the year opened and the acreage. Use numbers only, such as 1972 and 38.5.</p>{% endif %}
+<form method="post" action="/team/community/edit" class="grid main-side">
+  {% include "team/_csrf.html" %}
+  <section class="stack-lg">
+    <div class="card">
+      <p class="eyebrow">About</p>
+      <label class="field u-mt-14px"><span class="label">Description</span><textarea class="textarea" name="description" maxlength="2000">{{ p.description or '' }}</textarea><span class="hint">A few lines on the community, its setting and its character.</span></label>
+      <div class="grid two u-mt-14px">
+        <label class="field u-mt-0"><span class="label">Year opened</span><input class="input num" name="opened_year" inputmode="numeric" value="{{ p.opened_year or '' }}"></label>
+        <label class="field u-mt-0"><span class="label">Acreage</span><input class="input num" name="acreage" inputmode="decimal" value="{{ p.acreage or '' }}"></label>
+      </div>
+      <label class="field"><span class="label">Residents</span><select class="select" name="age_qualified"><option value="">Not on file</option><option value="no" {% if p.age_qualified == false %}selected{% endif %}>All ages</option><option value="yes" {% if p.age_qualified %}selected{% endif %}>Age 55 and over</option></select></label>
+      <label class="field"><span class="label">Amenities</span><textarea class="textarea" name="amenities">{{ p.amenities|join('\n') }}</textarea><span class="hint">One per line, such as Clubhouse or Pool.</span></label>
+    </div>
+    <div class="card">
+      <p class="eyebrow">Utilities</p>
+      <div class="grid two u-mt-14px">
+      {% for key, label, v in c.utilities %}
+      <label class="field u-mt-0"><span class="label">{{ label }}</span><select class="select" name="{{ key }}"><option value="">Not on file</option>{% for code, words in utility_choices %}<option value="{{ code }}" {% if v == code %}selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+      {% endfor %}
+      </div>
+    </div>
+  </section>
+  <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">Location and contact</p>
+      <label class="field u-mt-14px"><span class="label">Street address</span><input class="input" name="address_line1" value="{{ p.address_line1 if p.address_on_file else '' }}" autocomplete="off"></label>
+      <label class="field"><span class="label">Address line 2</span><input class="input" name="address_line2" value="{{ p.address_line2 or '' }}" autocomplete="off"></label>
+      <label class="field"><span class="label">City</span><input class="input" name="locality" value="{{ p.locality if p.locality != 'On file' else '' }}" autocomplete="off"></label>
+      <label class="field"><span class="label">ZIP code</span><input class="input" name="postal_code" value="{{ p.postal_code if p.postal_code != 'On file' else '' }}" autocomplete="off"></label>
+      <label class="field"><span class="label">Office phone</span><input class="input" name="office_phone" value="{{ p.office_phone or '' }}" inputmode="tel" autocomplete="off"></label>
+      <label class="field"><span class="label">Website</span><input class="input" name="website" value="{{ p.website or '' }}" inputmode="url" autocomplete="off"></label>
+    </div>
+    <button class="btn block" type="submit">Save details</button>
+    <p class="u-ta-r"><a class="link small" href="/team/community">Cancel</a></p>
+  </aside>
+</form>
+{% endblock %}

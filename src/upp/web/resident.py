@@ -274,7 +274,19 @@ def account(request: Request):
                 ") x ORDER BY on_date DESC, created_at DESC LIMIT 24",
                 a=ctx["home"]["agreement_id"],
             )
-        return page(request, "resident/account.html", d, **ctx, activity=activity)
+        carried = None
+        if ctx["home"]:
+            # What was owed (or in credit) when the account came to the platform: the balance
+            # less everything charged and paid since. The resident sees it as one line.
+            totals = d.row(
+                "SELECT (SELECT coalesce(sum(amount), 0) FROM ledger.charge "
+                "        WHERE agreement_id = :a) AS charged, "
+                "       (SELECT coalesce(sum(amount), 0) FROM ledger.payment "
+                "        WHERE agreement_id = :a) AS paid",
+                a=ctx["home"]["agreement_id"],
+            )
+            carried = ctx["home"]["balance"] - totals["charged"] + totals["paid"]
+        return page(request, "resident/account.html", d, **ctx, activity=activity, carried=carried)
 
 
 # The lease ------------------------------------------------------------------------------------

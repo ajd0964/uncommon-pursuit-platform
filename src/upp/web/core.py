@@ -233,6 +233,7 @@ FLASHES: dict[str, tuple[str, str]] = {
     "responded": ("ok", "Response recorded."),
     "resolved": ("ok", "Marked resolved. Thank you for closing the loop."),
     "billed": ("ok", "Rent is billed for the month."),
+    "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),
     "thanks_paid": ("ok", "Thank you. Your payment is recorded."),
     "nothing_due": ("guidance", "There is nothing to pay right now."),

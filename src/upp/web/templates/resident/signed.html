@@ -4,7 +4,7 @@
 <div class="stack-lg u-pt-24px">
   <div>
     <p class="eyebrow">{{ home.community if home else '' }}</p>
-    <h1 class="u-mt-10px">{% if activated %}Welcome home, {{ me.given_name }}.{% else %}Thank you, {{ me.given_name }}.{% endif %}</h1>
+    <h1 class="serif u-mt-10px">{% if activated %}Welcome home, {{ me.given_name }}.{% else %}Thank you, {{ me.given_name }}.{% endif %}</h1>
     <p class="u-mt-12px u-fs-18px u-lh-1-55">{% if activated %}Your lease is signed and in effect. Someone from the office will call you today to say hello and answer anything you'd like to ask.{% else %}Your signature is recorded. The lease takes effect as soon as everyone on it has signed.{% endif %}</p>
   </div>
   <div class="actions"><a class="btn" href="/">Done</a><a class="link" href="/lease/document">Keep a copy</a></div>

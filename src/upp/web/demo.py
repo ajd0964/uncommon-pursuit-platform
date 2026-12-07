@@ -29,6 +29,8 @@ from upp.agreement.signing import send_lease, sign_lease, signing_packet
 from upp.config import environment
 from upp.conversion import convert, load_pull
 from upp.db import make_engine
+from upp.entity.models import EntityKind
+from upp.entity.service import create_entity, record_ownership
 from upp.identity.service import create_account, create_person, grant_role, sign_in
 from upp.ledger import ledger_engine
 from upp.ledger.books import use_books
@@ -350,9 +352,26 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         s.execute(
             text(
                 "UPDATE inventory.property_profile SET address_line1 = '1 Kingsbrook Drive', "
-                "locality = 'Demonstration', postal_code = '00000' WHERE entity_id = :p"
+                "locality = 'Demonstration', postal_code = '00000', opened_year = 1972, "
+                "acreage = 41.5, age_qualified = false, office_phone = '(555) 010-0100', "
+                "description = 'A synthetic community for demonstration: tree-lined streets "
+                "around a central green, a clubhouse and pool, and residents who have stayed "
+                "for decades.', amenities = ARRAY['Clubhouse', 'Pool', 'Playground', "
+                "'Storm shelter', 'Walking trail'], water = 'submetered', sewer = "
+                "'community_billed', electric = 'resident_direct', gas = 'resident_direct', "
+                "trash = 'community_billed' WHERE entity_id = :p"
             ),
             {"p": prop},
+        )
+        # An invented owning entity, so ownership can be shown.
+        owner = create_entity(
+            s,
+            shortcode="KBH",
+            legal_name="Kingsbrook Demonstration Holdings LLC",
+            kind=EntityKind.SPE,
+        ).id
+        record_ownership(
+            s, parent_id=owner, child_id=prop, percentage="100", start=date(2020, 1, 1)
         )
         parties = s.execute(
             text(
@@ -366,6 +385,45 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
             s.execute(
                 text("UPDATE identity.party SET given_name = :g, family_name = :f WHERE id = :p"),
                 {"g": given, "f": family, "p": party},
+            )
+        # Synthetic homes on most home sites, so the home site screen can be shown whole.
+        # Invented makers, serials and labels; none is a real home.
+        makers = ["Northfield Homes", "Lakeshore Built", "Cedar Ridge", "Harbor Point"]
+        sites = s.execute(
+            text(
+                "SELECT s.id, lower(oc.during)::date AS since, ap.party_id FROM inventory.space s "
+                "LEFT JOIN inventory.occupancy_claim oc ON oc.space_id = s.id "
+                "LEFT JOIN agreement.agreement_party ap ON ap.agreement_id = oc.agreement_id "
+                "AND ap.role = 'lessee' WHERE s.property_id = :p ORDER BY s.code"
+            ),
+            {"p": prop},
+        ).all()
+        for n, site in enumerate(sites):
+            if n % 9 == 8:
+                continue
+            home = s.execute(
+                text(
+                    "INSERT INTO inventory.home (serial_number, hud_labels, manufacturer, "
+                    "model_year, title_state, title_number, owner_party_id, "
+                    "registered_entity_id) VALUES (:sn, :hud, :m, :y, 'MI', :t, :o, :p) "
+                    "RETURNING id"
+                ),
+                {
+                    "sn": f"DEMO{n:05d}AB",
+                    "hud": [f"DEM{n:06d}"],
+                    "m": makers[n % len(makers)],
+                    "y": 1988 + (n * 7) % 36,
+                    "t": f"T-DEMO-{n:05d}",
+                    "o": site.party_id,
+                    "p": prop,
+                },
+            ).scalar_one()
+            s.execute(
+                text(
+                    "INSERT INTO inventory.home_placement (home_id, lot_id, valid) "
+                    "VALUES (:h, :l, daterange(:d, NULL))"
+                ),
+                {"h": home, "l": site.id, "d": site.since or date(2020, 1, 1)},
             )
         # The team member who runs the console.
         jordan = create_person(s, "Jordan", "Reyes", registered_at=prop)

@@ -1,17 +1,44 @@
 {% extends "team/base.html" %}
+{% from "team/_ui.html" import household_head, household_tabs %}
 {% block title %}{{ a.names or a.reference }}{% endblock %}
 {% block main %}
-<p class="small"><a class="link" href="/team/residents">Residents</a></p>
-<header class="head u-mt-14px">
-  <div><h1>{{ a.names or a.reference }}</h1>
-    <p class="sub">{% if a.site %}Lot {{ a.site }} · {% endif %}{{ status_words[a.status] }} · Lease {{ a.reference }}</p></div>
-</header>
+{% macro balance_card(cls) %}
+    <div class="card {{ cls }}">
+      <a class="open" href="/team/residents/{{ a.id }}/statement"><span class="eyebrow">Balance</span><span class="chev"></span></a>
+      <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
+      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</p>
+      {% if can_take_payment and a.status != 'ended' %}
+      <details class="u-mt-16px">
+        <summary class="linkbtn u-d-inline-block">Record a payment</summary>
+        <form class="u-mt-14px" method="post" action="/team/residents/{{ a.id }}/payment">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
+          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
+          <div class="field"><button class="btn block" type="submit">Record payment</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+{% endmacro %}
+
+{{ household_head(a, status_words) }}
+{{ household_tabs(a, 'overview') }}
 
 {% if problem == 'amount' %}<p class="note guidance u-mb-20px" role="alert">Please enter the amount received and how it was paid.</p>{% endif %}
 {% if problem == 'request' %}<p class="note guidance u-mb-20px" role="alert">Please choose what it is about, how it reached you, and write it in their words.</p>{% endif %}
 
 <div class="grid main-side">
   <section class="stack-lg">
+    {{ balance_card("only-narrow-block") }}
+    <div class="card">
+      <dl class="facts">
+        <div><dt>Home site</dt><dd>{% if home_site %}<a class="link" href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a> <span class="muted small">{{ home_site.kind }}</span>{% else %}<span class="muted">None held</span>{% endif %}</dd></div>
+        <div><dt>Moved in</dt><dd>{% if home_site and home_site.since %}{{ home_site.since|day }}<span class="u-d-block muted small">{{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} years</span>{% else %}<span class="muted">Not on file</span>{% endif %}</dd></div>
+        <div><dt>Each month</dt><dd class="num">{{ monthly|money }}</dd></div>
+        <div><dt>Deposit held</dt><dd class="num">{{ deposit|money if deposit else '$0.00' }}</dd></div>
+      </dl>
+    </div>
 
     {% if a.status == 'draft' and a.site %}
     <div class="card band stack">
@@ -40,12 +67,28 @@
     {% endif %}
 
     <div>
-      <h2 class="u-mb-6px">Account</h2>
-      {% if activity %}
+      <div class="row u-mb-6px"><h2>Account</h2><a class="link small" href="/team/residents/{{ a.id }}/statement">Full statement</a></div>
+      {% if recent %}
       <ul class="list flush">
-        {% for x in activity %}<li class="item"><span class="what"><span class="title">{{ charge_label(x.code, x.what) if x.code else x.what }}</span><span class="meta">{{ x.on_date|day('short') }}</span></span><span class="end num">{{ '' if x.kind == 'charge' else '−' }}{{ x.amount|money }}</span></li>{% endfor %}
+        {% for x in recent %}{% set carried = x.narration.startswith('Opening balance') %}
+        <li class="item"><span class="what"><span class="title">{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|replace('_', ' ') }}{% else %}{{ x.narration }}{% endif %}</span><span class="meta">{{ x.at|day }}{% if carried %} · from Rent Manager at conversion{% endif %}</span></span><span class="end num">{{ '' if x.amount > 0 else '−' }}{{ x.amount|abs|money }}</span></li>
+        {% endfor %}
       </ul>
-      {% else %}<p class="muted">Nothing billed or paid on the platform yet. The opening balance carried over from conversion is included in the balance.</p>{% endif %}
+      {% if more_lines %}<p class="u-mt-10px"><a class="link small" href="/team/residents/{{ a.id }}/statement">{{ more_lines }} earlier line{{ '' if more_lines == 1 else 's' }}</a></p>{% endif %}
+      {% else %}<p class="muted">Nothing on the account yet.</p>{% endif %}
+    </div>
+
+    <div>
+      <h2 class="u-mb-6px">Household</h2>
+      {% if people %}
+      <ul class="list flush">
+        {% for p in people %}
+        <li class="item stackable"><span class="what"><span class="title">{{ p.name }}{% if p.preferred_name %} <span class="muted">({{ p.preferred_name }})</span>{% endif %}</span>
+          <span class="meta">{{ p.role|capitalize if p.role != 'lessee' else 'Resident on the lease' }} since {{ p.since|day }}</span></span>
+          <span class="end small">{% for c in p.contacts %}<span class="u-d-block">{{ c.value }}</span>{% else %}<span class="muted">No phone or email on file</span>{% endfor %}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">No one is named on this lease.</p>{% endif %}
     </div>
 
     <div>
@@ -67,22 +110,13 @@
   </section>
 
   <aside class="stack">
+    {{ balance_card("only-wide-rail") }}
     <div class="card">
-      <p class="eyebrow">Balance</p>
-      <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
-      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}{% if deposit %} · Deposit held {{ deposit|money }}{% endif %}</p>
-      {% if can_take_payment and a.status != 'ended' %}
-      <details class="u-mt-16px">
-        <summary class="linkbtn u-d-inline-block">Record a payment</summary>
-        <form class="u-mt-14px" method="post" action="/team/residents/{{ a.id }}/payment">
-          {% include "team/_csrf.html" %}
-          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
-          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
-          <div class="field"><button class="btn block" type="submit">Record payment</button></div>
-        </form>
-      </details>
-      {% endif %}
+      <ul class="list flush">
+        {% if a.site %}<li><a class="item u-minh-44px u-p-10px-0" href="/team/sites/{{ a.site_id }}"><span class="what"><span class="eyebrow">Home site</span><span class="title u-mt-2px">{{ a.site }}</span></span><span class="end"><span class="chev"></span></span></a></li>{% endif %}
+        <li><a class="item u-minh-44px u-p-10px-0" href="/team/residents/{{ a.id }}/lease"><span class="what"><span class="eyebrow">Lease</span><span class="title u-mt-2px">{% if lease and lease.starts %}From {{ lease.starts|day }}{% if lease.ends %} to {{ lease.ends|day }}{% endif %}{% else %}{{ status_words[a.status] }}{% endif %}</span></span><span class="end"><span class="chev"></span></span></a></li>
+        <li><a class="item u-minh-44px u-p-10px-0" href="/team/residents/{{ a.id }}/lease"><span class="what"><span class="eyebrow">Documents</span><span class="title u-mt-2px">{{ documents|length }} filed</span></span><span class="end"><span class="chev"></span></span></a></li>
+      </ul>
     </div>
     {% if charges %}
     <div class="card">

@@ -1,0 +1,83 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import household_head, household_tabs %}
+{% block title %}Lease {{ a.reference }}{% endblock %}
+{% block main %}
+{{ household_head(a, status_words) }}
+{{ household_tabs(a, 'lease') }}
+
+<div class="grid main-side">
+  <section class="stack-lg">
+    <div class="card">
+      <p class="eyebrow">Terms</p>
+      <dl class="facts u-mt-14px">
+        <div><dt>Status</dt><dd>{{ status_words[a.status] }}</dd></div>
+        <div><dt>Home site</dt><dd>{% if site %}<a class="link" href="/team/sites/{{ site.id }}">{{ site.code }}</a>{% else %}None held{% endif %}</dd></div>
+        <div><dt>Starts</dt><dd>{{ current.starts|day if current else (site.since|day if site else 'Not set') }}</dd></div>
+        <div><dt>Ends</dt><dd>{% if current and current.ends %}{{ current.ends|day }}{% elif current and current.month_to_month %}Month to month{% elif current %}No end date{% else %}Not set{% endif %}</dd></div>
+        <div><dt>Each month</dt><dd class="num">{{ monthly|money }}</dd></div>
+        <div><dt>Notice</dt><dd>{{ (current.notice_days ~ ' days') if current and current.notice_days else 'Per the lease' }}</dd></div>
+        <div><dt>Jurisdiction</dt><dd>{{ record.jurisdiction }}</dd></div>
+        <div><dt>Signed</dt><dd>{{ record.activated_at|clock(tz) if record.activated_at else 'Not yet' }}</dd></div>
+      </dl>
+    </div>
+
+    <div>
+      <h2 class="u-mb-6px">On the lease</h2>
+      {% if signers %}
+      <ul class="list flush">
+        {% for s in signers %}<li class="item"><span class="what"><span class="title">{{ s.name }}</span><span class="meta">Resident since {{ s.since|day }}</span></span><span class="end small {{ '' if s.signed_at else 'muted' }}">{% if s.signed_at %}Signed {{ s.signed_at|clock(tz) }}{% elif a.status in ('draft', 'pending_signature') %}Not yet signed{% else %}Carried over at conversion{% endif %}</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">No one is named on this lease.</p>{% endif %}
+    </div>
+
+    <div>
+      <h2 class="u-mb-6px">Charges</h2>
+      {% if schedule %}
+      <table class="ledger">
+        <thead><tr><th>Charge</th><th class="wide-only">Account</th><th>In force</th><th class="r">Amount</th></tr></thead>
+        <tbody>
+          {% for c in schedule %}
+          <tr><td>{{ charge_label(c.code, c.description) }}<span class="what-sub">{{ c.frequency|replace('_', ' ')|capitalize }}{% if c.due_day %}, due on the {{ c.due_day }}{{ 'st' if c.due_day in (1, 21) else 'nd' if c.due_day in (2, 22) else 'rd' if c.due_day in (3, 23) else 'th' }}{% endif %}</span></td>
+            <td class="muted wide-only">{{ c.ledger_account }}</td>
+            <td class="{{ '' if c.in_force else 'muted' }}">{{ c.starts|day('short') }} {{ c.starts.year }}{% if c.ends %} to {{ c.ends|day('short') }} {{ c.ends.year }}{% else %} onward{% endif %}</td>
+            <td class="r num">{{ c.amount|money }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="muted">No charges are scheduled on this lease.</p>{% endif %}
+    </div>
+
+    {% if moves or renewals %}
+    <div>
+      <h2 class="u-mb-10px">Moves and renewals</h2>
+      <ol class="timeline">
+        {% for m in moves %}<li><span class="title">{{ move_words[m.kind] }}</span><span class="meta">{{ m.occurs_on|day }}{% if m.departure_type %} · {{ m.departure_type|replace('_', ' ')|capitalize }}{% endif %}{% if m.note %} · {{ m.note }}{% endif %}</span></li>{% endfor %}
+        {% for r in renewals %}<li><span class="title">Renewal for the term ending {{ r.expires_on|day }}</span><span class="meta">{% if r.decision %}{{ r.decision|replace('_', ' ')|capitalize }}{% elif r.offered_on %}Offered {{ r.offered_on|day }}, decision by {{ r.decision_due|day }}{% else %}Outreach by {{ r.outreach_due|day }}{% endif %}</span></li>{% endfor %}
+      </ol>
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">Versions</p>
+      {% if versions %}
+      <ul class="list flush u-mt-6px">
+        {% for v in versions %}
+        <li class="item u-minh-44px u-p-10px-0"><span class="what"><span class="title u-fw-500">{{ version_words[v.kind] }}{% if v.version > 1 %} {{ v.version }}{% endif %}</span><span class="meta">From {{ v.starts|day }}</span></span>
+          <span class="end small">{% if v.document_id %}<a class="link" href="/team/documents/{{ v.document_id }}?back=/team/residents/{{ a.id }}/lease">Read</a>{% else %}<span class="muted">Not filed</span>{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted u-mt-8px">No version is written yet. Sending the lease prepares it.</p>{% endif %}
+    </div>
+    <div class="card">
+      <p class="eyebrow">Documents</p>
+      {% if documents %}
+      <ul class="list flush u-mt-6px">
+        {% for doc in documents %}<li><a class="item u-minh-44px u-p-10px-0" href="/team/documents/{{ doc.id }}?back=/team/residents/{{ a.id }}/lease"><span class="what"><span class="title u-fw-500">{{ doc.title }}</span><span class="meta">Filed {{ doc.filed_at|clock(tz) }} under {{ doc.shortcode }}</span></span><span class="end"><span class="chev"></span></span></a></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted u-mt-8px">Nothing filed against this lease yet.</p>{% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
