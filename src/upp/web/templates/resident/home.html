@@ -3,7 +3,7 @@
 {% block main %}
 <header class="u-mb-28px">
   {% if home %}<p class="eyebrow">{{ home.community }}</p>{% endif %}
-  <h1 class="u-mt-8px">{{ greeting(tz) }}, {{ me.given_name }}.</h1>
+  <h1 class="serif u-mt-8px">{{ greeting(tz) }}, {{ me.given_name }}.</h1>
   {% if home and home.home_site %}<p class="muted u-mt-4px">Home site {{ home.home_site }}</p>{% endif %}
 </header>
 

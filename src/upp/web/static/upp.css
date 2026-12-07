@@ -6,8 +6,10 @@
    red error state). Small text is Cool Slate, because Aged Bronze is 4.19:1 on Soft Cream,
    under WCAG 2.1 AA for small text (decision 0011).
 
-   Type: Playfair Display for headlines (D16 §05 web type stack); Inter for the interface,
-   held for the owner's ruling (decision 0011). Mobile first: the base is a phone. */
+   Type: Inter on every screen, headlines included (owner's ruling 2026-12-07, decision
+   0013, a further departure from D14's serif-only rule). Playfair Display is kept only for
+   the brand mark and the resident's welcome moments (.serif). Mobile first: the base is a
+   phone. */
 
 @font-face { font-family: "Playfair Display"; font-weight: 400; font-style: normal; font-display: swap;
   src: url("fonts/playfair-display-latin-400-normal.woff2") format("woff2"); }
@@ -31,11 +33,12 @@
   --brass: #C5A355;      /* Burnished Brass: the one primary action */
   --bronze: #8B7355;     /* Aged Bronze: rules, underlines, focus, guidance */
 
-  --display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* The headline face is one set of tokens, so the owner's type ruling is a change here. */
-  --display-weight: 400;
-  --display-tracking: -0.01em;
+  --display-weight: 600;
+  --display-tracking: -0.025em;
 
   --radius: 18px;
   --radius-sm: 12px;
@@ -185,7 +188,8 @@ a.item:hover { background: color-mix(in srgb, var(--limestone) 35%, transparent)
 .topbar { display: none; }
 .tabbar .brandmark, .tabbar .foot, .tabbar .rail-only { display: none; }
 @media (max-width: 400px) { .tabbar a { font-size: 12px; } }
-.brandmark { font-family: var(--display); font-size: 19px; letter-spacing: 0; }
+.brandmark { font-family: var(--serif); font-size: 19px; letter-spacing: 0; font-weight: 400; }
+.serif, h1.serif, .display.serif { font-family: var(--serif); font-weight: 400; letter-spacing: -0.01em; }
 
 /* Lease document ------------------------------------------------------------------------ */
 
@@ -220,6 +224,8 @@ a.item:hover { background: color-mix(in srgb, var(--limestone) 35%, transparent)
 .kpi .figure-sm { margin-top: 6px; }
 
 .only-wide { display: none; }
+.only-wide-rail { display: none; }
+@media (min-width: 1024px) { .only-wide-rail { display: block; } .only-narrow-block { display: none; } .stack-lg > .only-narrow-block + * { margin-top: 0; } }
 @media (min-width: 768px) { .only-narrow-list { display: none; } }
 
 /* Sign in ------------------------------------------------------------------------------ */
@@ -321,7 +327,7 @@ a.tile:hover { border-color: var(--bronze); background: color-mix(in srgb, var(-
 .ledger td.when { white-space: nowrap; color: var(--slate); width: 1%; }
 .ledger .what-sub { display: block; color: var(--slate); font-size: 13px; margin-top: 2px; }
 .ledger tfoot td { font-weight: 600; border-bottom: 0; }
-.ledger tr.group td { padding-top: 26px; font-family: var(--display); font-size: 19px; border-bottom: 1px solid var(--noir); }
+.ledger tr.group td { padding-top: 26px; font-family: var(--display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 17px; border-bottom: 1px solid var(--noir); }
 .ledger tr.carried td { background: color-mix(in srgb, var(--limestone) 30%, transparent); }
 .only-narrow-inline { display: none; }
 @media (max-width: 767px) { .ledger .wide-only { display: none; } .only-narrow-inline { display: block; margin-top: 4px; color: var(--noir); font-size: 14px; }

@@ -2,6 +2,26 @@
 {% from "team/_ui.html" import household_head, household_tabs %}
 {% block title %}{{ a.names or a.reference }}{% endblock %}
 {% block main %}
+{% macro balance_card(cls) %}
+    <div class="card {{ cls }}">
+      <a class="open" href="/team/residents/{{ a.id }}/statement"><span class="eyebrow">Balance</span><span class="chev"></span></a>
+      <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
+      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}{% if deposit %} · Deposit held {{ deposit|money }}{% endif %}</p>
+      {% if can_take_payment and a.status != 'ended' %}
+      <details class="u-mt-16px">
+        <summary class="linkbtn u-d-inline-block">Record a payment</summary>
+        <form class="u-mt-14px" method="post" action="/team/residents/{{ a.id }}/payment">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
+          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
+          <div class="field"><button class="btn block" type="submit">Record payment</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+{% endmacro %}
+
 {{ household_head(a, status_words) }}
 {{ household_tabs(a, 'overview') }}
 
@@ -10,7 +30,7 @@
 
 <div class="grid main-side">
   <section class="stack-lg">
-    <a class="card item u-p-18px-20px only-narrow" href="/team/residents/{{ a.id }}/statement"><span class="what"><span class="eyebrow">Balance</span><span class="figure-sm num u-mt-2px">{{ a.balance|money }}</span></span><span class="end small muted">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}<span class="chev"></span></span></a>
+    {{ balance_card("only-narrow-block") }}
 
     {% if a.status == 'draft' and a.site %}
     <div class="card band stack">
@@ -82,23 +102,7 @@
   </section>
 
   <aside class="stack">
-    <div class="card">
-      <a class="open" href="/team/residents/{{ a.id }}/statement"><span class="eyebrow">Balance</span><span class="chev"></span></a>
-      <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
-      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}{% if deposit %} · Deposit held {{ deposit|money }}{% endif %}</p>
-      {% if can_take_payment and a.status != 'ended' %}
-      <details class="u-mt-16px">
-        <summary class="linkbtn u-d-inline-block">Record a payment</summary>
-        <form class="u-mt-14px" method="post" action="/team/residents/{{ a.id }}/payment">
-          {% include "team/_csrf.html" %}
-          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
-          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
-          <div class="field"><button class="btn block" type="submit">Record payment</button></div>
-        </form>
-      </details>
-      {% endif %}
-    </div>
+    {{ balance_card("only-wide-rail") }}
     <div class="card">
       <ul class="list flush">
         {% if a.site %}<li><a class="item u-minh-44px u-p-10px-0" href="/team/sites/{{ a.site_id }}"><span class="what"><span class="eyebrow">Home site</span><span class="title u-mt-2px">{{ a.site }}</span></span><span class="end"><span class="chev"></span></span></a></li>{% endif %}

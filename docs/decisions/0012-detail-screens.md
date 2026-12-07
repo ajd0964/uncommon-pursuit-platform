@@ -47,7 +47,8 @@ Every figure and row in the console now opens the record behind it.
 - No inline style or script (the CSP forbids both): bars are inline SVG sized by
   attribute; shared pieces are Jinja macros in `team/_ui.html`.
 - The headline face is three CSS tokens (`--display`, `--display-weight`,
-  `--display-tracking`), so the owner's type ruling is a one-place change.
+  `--display-tracking`); the owner's type ruling of the same day (decision 0013, Inter
+  on every screen) is applied through them.
 - The synthetic demonstration places invented homes on most sites so the home site screen
   can be shown whole. The Kingsbrook conversion imports no homes (Rent Manager's pull
   carries none), so on Kingsbrook data the screen says no home is on record yet.
