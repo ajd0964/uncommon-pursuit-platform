@@ -8,7 +8,7 @@ member was, so no task ends at a dead end."""
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -537,23 +537,159 @@ SELECT i.*, c.response_late, c.resolution_late, cat.name AS category_name,
 """
 
 
+SERVICE_SQL = """
+SELECT i.id, i.summary, i.status::text AS status, i.category, cat.name AS category_name,
+       i.reported_at, i.response_due, i.responded_at, i.resolution_due, i.resolved_at,
+       c.response_late, c.resolution_late, i.property_id, e.shortcode,
+       (SELECT concat_ws(' ', p.given_name, p.family_name) FROM identity.party p
+         WHERE p.id = i.party_id) AS who,
+       (SELECT concat_ws(' ', p.given_name, p.family_name) FROM identity.party p
+         WHERE p.id = i.assigned_to) AS assigned,
+       (SELECT sp.code FROM inventory.space sp WHERE sp.id = i.space_id) AS space,
+       (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
+           ON sp.id = s.space_id WHERE s.agreement_id = i.agreement_id LIMIT 1) AS site,
+       EXISTS (SELECT 1 FROM service.recovery_case rc WHERE rc.issue_id = i.id) AS recovery
+  FROM service.service_issue i JOIN service.issue_clock c ON c.id = i.id
+  JOIN service.issue_category cat ON cat.code = i.category
+  JOIN entity.entity e ON e.id = i.property_id
+ WHERE i.property_id = ANY(:p) AND i.status <> 'cancelled'
+"""
+
+SERVICE_SHOW = {
+    "open": lambda r: r["status"] in ("open", "responded"),
+    "late": lambda r: (
+        r["status"] in ("open", "responded") and (r["response_late"] or r["resolution_late"])
+    ),
+    "closed": lambda r: r["status"] in ("resolved", "closed"),
+    "all": lambda r: True,
+}
+
+
+def _duration(seconds: float) -> str:
+    minutes = int(seconds // 60)
+    if minutes < 60:
+        return f"{minutes} m"
+    hours, minutes = divmod(minutes, 60)
+    if hours < 48:
+        return f"{hours} h {minutes:02d} m" if minutes else f"{hours} h"
+    return f"{hours // 24} d"
+
+
+def clock_state(r: dict, now: datetime) -> tuple[str, str]:
+    """The clock in words and its tone: overdue (plum), due (attention), met (quiet)."""
+    if r["status"] == "open":
+        if r["response_due"] is None:
+            return ("No clock", "")
+        if r["response_late"]:
+            return (
+                f"Response overdue {_duration((now - r['response_due']).total_seconds())}",
+                "urgent",
+            )
+        return ("Respond by", "attn")
+    if r["status"] == "responded":
+        if r["resolution_late"]:
+            return ("Resolution overdue", "urgent")
+        return ("Resolve by" if r["resolution_due"] else "In progress", "attn")
+    if r["resolved_at"] is not None:
+        took = _duration((r["resolved_at"] - r["reported_at"]).total_seconds())
+        if r["response_late"] or r["resolution_late"]:
+            return (f"Resolved late · {took}", "urgent")
+        return (f"Resolved in {took}", "ok")
+    return ("Closed", "")
+
+
 @router.get("/requests")
-def request_list(request: Request):
+def request_list(request: Request, show: str = "open", category: str = ""):
+    """Service (decision 0019): every request with its D02 §06 clock in words, past-clock
+    first, with the figures a manager reads first and the breakdowns by category and asset."""
+    from statistics import median
+
     with team_door(request) as d:
         ctx = _base(d, "requests")
-        open_ = d.rows(
-            REQUEST_SQL + " AND i.status IN ('open', 'responded') ORDER BY "
-            "coalesce(CASE WHEN i.status = 'open' THEN i.response_due END, i.resolution_due) "
-            "NULLS LAST",
-            p=d.team_properties,
-        )
-        done = d.rows(
-            REQUEST_SQL + " AND i.status IN ('resolved', 'closed') "
-            "ORDER BY i.resolved_at DESC NULLS LAST LIMIT 10",
-            p=d.team_properties,
-        )
         tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
-        return page(request, "team/requests.html", d, **ctx, open=open_, done=done, tz=tz)
+        now = datetime.now(UTC)
+        rows = [dict(r) for r in d.rows(SERVICE_SQL, p=d.team_properties)]
+        for r in rows:
+            r["clock"], r["tone"] = clock_state(r, now)
+            r["due"] = r["response_due"] if r["status"] == "open" else r["resolution_due"]
+        show = show if show in SERVICE_SHOW else "open"
+        shown = [r for r in rows if SERVICE_SHOW[show](r)]
+        if category:
+            shown = [r for r in shown if r["category"] == category]
+        rank = {"urgent": 0, "attn": 1, "": 2, "ok": 3}
+        far = datetime.max.replace(tzinfo=UTC)
+        shown.sort(
+            key=lambda r: (rank.get(r["tone"], 2), r["due"] or far, -r["reported_at"].timestamp())
+        )
+        open_ = [r for r in rows if r["status"] in ("open", "responded")]
+        late = [r for r in open_ if r["response_late"] or r["resolution_late"]]
+        window = now - timedelta(days=30)
+        clocked = [
+            r
+            for r in rows
+            if r["reported_at"] >= window
+            and r["response_due"] is not None
+            and (r["responded_at"] is not None or r["response_late"])
+        ]
+        met = [r for r in clocked if not r["response_late"]]
+        times = [
+            (r["responded_at"] - r["reported_at"]).total_seconds()
+            for r in rows
+            if r["responded_at"] is not None and r["reported_at"] >= window
+        ]
+        resolved30 = [r for r in rows if r["resolved_at"] and r["resolved_at"] >= window]
+        cats: dict[str, dict] = {}
+        for r in rows:
+            c = cats.setdefault(
+                r["category"],
+                {
+                    "code": r["category"],
+                    "name": r["category_name"],
+                    "open": 0,
+                    "late": 0,
+                    "clocked": 0,
+                    "met": 0,
+                },
+            )
+            if r in open_:
+                c["open"] += 1
+            if r in late:
+                c["late"] += 1
+            if r in clocked:
+                c["clocked"] += 1
+                c["met"] += r in met
+        assets: dict = {}
+        for r in rows:
+            a = assets.setdefault(
+                r["shortcode"],
+                {"code": r["shortcode"], "open": 0, "late": 0, "clocked": 0, "met": 0},
+            )
+            a["open"] += r in open_
+            a["late"] += r in late
+            a["clocked"] += r in clocked
+            a["met"] += r in met
+        return page(
+            request,
+            "team/requests.html",
+            d,
+            **ctx,
+            rows=shown,
+            show=show,
+            category=category,
+            categories_seen=sorted(cats.values(), key=lambda c: (-c["open"], c["name"])),
+            by_asset=sorted(assets.values(), key=lambda a: a["code"]),
+            open=open_,
+            late=late,
+            clocked=len(clocked),
+            met=len(met),
+            median_response=_duration(median(times)) if len(times) >= 10 else None,
+            responses=len(times),
+            resolved30=len(resolved30),
+            recovery=sum(1 for r in rows if r["recovery"]),
+            done=[r for r in rows if r["status"] in ("resolved", "closed")],
+            tz=tz,
+            many_assets=len(d.team_properties) > 1,
+        )
 
 
 @router.get("/requests/{issue_id}")

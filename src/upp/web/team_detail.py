@@ -423,6 +423,9 @@ def aging(d: Door, owing: list[dict]) -> dict:
     carried_n = 0
     for r in owing:
         left = r["balance"]
+        per = {k: ZERO for k, *_ in AGE_BUCKETS}
+        per["carried"] = ZERO
+        r["aged"] = per
         for ch in charges.get(r["id"], []):
             if left <= 0:
                 break
@@ -435,10 +438,12 @@ def aging(d: Door, owing: list[dict]) -> dict:
                 or (lo is not None and late >= lo and (hi is None or late <= hi))
             )
             totals[key] += take
+            per[key] += take
             counts[key].add(r["id"])
             left -= take
         if left > 0:
             carried += left
+            per["carried"] = left
             carried_n += 1
     owed = sum((r["balance"] for r in owing), ZERO)
     rows = [
@@ -731,55 +736,191 @@ GROUP_ORDER = ["Assets", "Liabilities", "Equity", "Income", "Expenses", "Other"]
 # The open balance ---------------------------------------------------------------------------
 
 
+HOUSEHOLD_FACTS_SQL = """
+SELECT a.id,
+       (SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs
+         WHERE cs.agreement_id = a.id AND cs.frequency = 'monthly'
+           AND cs.effective @> current_date) AS monthly,
+       (SELECT py.amount FROM ledger.payment py WHERE py.agreement_id = a.id
+         ORDER BY py.received_on DESC, py.created_at DESC LIMIT 1) AS last_paid,
+       (SELECT py.received_on FROM ledger.payment py WHERE py.agreement_id = a.id
+         ORDER BY py.received_on DESC, py.created_at DESC LIMIT 1) AS last_paid_on,
+       e.shortcode
+  FROM agreement.agreement a JOIN entity.entity e ON e.id = a.property_id
+ WHERE a.id = ANY(:ids)
+"""
+
+
+def open_balance(d: Door) -> dict:
+    """Every household's balance with its age, last payment and monthly charges, the
+    totals, and the tie from what households owe to the ledger's receivable."""
+    everyone = [dict(r) for r in d.rows(RESIDENTS_SQL, props=d.team_properties)]
+    owing = sorted((r for r in everyone if r["balance"] > 0), key=lambda r: -r["balance"])
+    credit = [r for r in everyone if r["balance"] < 0]
+    aged = aging(d, owing)
+    facts = (
+        {r["id"]: dict(r) for r in d.rows(HOUSEHOLD_FACTS_SQL, ids=[r["id"] for r in owing])}
+        if owing
+        else {}
+    )
+    for r in owing:
+        f = facts.get(r["id"], {})
+        r["monthly"] = f.get("monthly") or ZERO
+        r["months"] = (r["balance"] / r["monthly"]) if r["monthly"] else None
+        r["last_paid"] = f.get("last_paid")
+        r["last_paid_on"] = f.get("last_paid_on")
+        r["shortcode"] = f.get("shortcode")
+        r["former"] = not r["site"] or r["status"] == "ended"
+    owed = aged["owed"]
+    former = [r for r in owing if r["former"]]
+    credits = sum((r["balance"] for r in credit), ZERO)
+    receivable = d.value(
+        "SELECT coalesce(sum(signed_amount), 0) FROM ledger.journal_line "
+        "WHERE property_id = ANY(:p) AND account_type = 'RECEIVABLE'",
+        p=d.team_properties,
+    )
+    charges = d.value(
+        "SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs "
+        "JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = ANY(:p) "
+        "AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
+        "AND cs.effective @> current_date",
+        p=d.team_properties,
+    )
+    households = sum(1 for r in everyone if r["site"] and r["status"] != "ended")
+    over30 = sum((r["aged"]["d60"] + r["aged"]["d90"] + r["aged"]["d90p"] for r in owing), ZERO)
+    two_months = [r for r in owing if r["months"] is not None and r["months"] >= 2]
+    steps = [
+        ("Two months or more of charges owed", len(two_months), "/team/balances?show=two_months"),
+        ("Former residents with a balance", len(former), "/team/balances?show=former"),
+        (
+            "Balances carried in at conversion",
+            sum(1 for r in owing if r["aged"]["carried"]),
+            "/team/balances?show=carried",
+        ),
+        ("Households in credit, to review for refund", len(credit), None),
+    ]
+    return {
+        "everyone": everyone,
+        "owing": owing,
+        "credit": credit,
+        "aged": aged,
+        "owed": owed,
+        "count": len(owing),
+        "households": households,
+        "former": former,
+        "former_owed": sum((r["balance"] for r in former), ZERO),
+        "credits": credits,
+        "receivable": receivable,
+        "unassigned": receivable - owed - credits,
+        "charges": charges,
+        "share": (100 * owed / charges) if charges else None,
+        "over30": over30,
+        "steps": steps,
+        "largest": owing[0]["balance"] if owing else ZERO,
+    }
+
+
+SHOW = {
+    "all": lambda r: True,
+    "current": lambda r: not r["former"],
+    "former": lambda r: r["former"],
+    "two_months": lambda r: r["months"] is not None and r["months"] >= 2,
+    "carried": lambda r: r["aged"]["carried"] > 0,
+}
+
+
+def _filtered(ob: dict, q: str, show: str) -> list[dict]:
+    rows = [r for r in ob["owing"] if SHOW.get(show, SHOW["all"])(r)]
+    if q.strip():
+        needle = q.strip().casefold()
+        rows = [
+            r
+            for r in rows
+            if needle in r["names"].casefold()
+            or needle in (r["site"] or "").casefold()
+            or needle in r["reference"].casefold()
+        ]
+    return rows
+
+
 @router.get("/balances")
-def balances(request: Request, q: str = ""):
-    """The open balance, from the ledger's receivable total down to each household, with
-    every cent between the two named."""
+def balances(request: Request, q: str = "", show: str = "all"):
+    """The open balance (decision 0019): every household that owes, by age, with the tie
+    from what households owe to the ledger's resident receivable."""
     with team_door(request) as d:
         _prop_or_404(d)
-        everyone = [dict(r) for r in d.rows(RESIDENTS_SQL, props=d.team_properties)]
-        owing = sorted((r for r in everyone if r["balance"] > 0), key=lambda r: -r["balance"])
-        credit = [r for r in everyone if r["balance"] < 0]
-        owed = sum((r["balance"] for r in owing), ZERO)
-        former = [r for r in owing if not r["site"] or r["status"] == "ended"]
-        former_owed = sum((r["balance"] for r in former), ZERO)
-        credits = sum((r["balance"] for r in credit), ZERO)
-        receivable = d.value(
-            "SELECT coalesce(sum(signed_amount), 0) FROM ledger.journal_line "
-            "WHERE property_id = ANY(:p) AND account_type = 'RECEIVABLE'",
-            p=d.team_properties,
-        )
-        unassigned = receivable - owed - credits
-        largest = owing[0]["balance"] if owing else ZERO
-        shown = owing
-        if q.strip():
-            needle = q.strip().casefold()
-            shown = [
-                r
-                for r in owing
-                if needle in r["names"].casefold()
-                or needle in (r["site"] or "").casefold()
-                or needle in r["reference"].casefold()
-            ]
-        bands = _bands(owing)
+        ob = open_balance(d)
+        shown = _filtered(ob, q, show)
         return page(
             request,
             "team/balances.html",
             d,
             **_base(d, "balances"),
+            ob=ob,
             owing=shown,
-            count=len(owing),
-            owed=owed,
-            credits=credits,
-            credit_count=len(credit),
-            former_count=len(former),
-            former_owed=former_owed,
-            receivable=receivable,
-            unassigned=unassigned,
-            largest=largest,
-            bands=bands,
+            count=ob["count"],
+            owed=ob["owed"],
             q=q,
+            show=show if show in SHOW else "all",
+            shown_total=sum((r["balance"] for r in shown), ZERO),
             status_words=STATUS_WORDS,
+            buckets=[(k, label) for k, label, *_ in AGE_BUCKETS],
+        )
+
+
+@router.get("/balances.csv")
+def balances_csv(request: Request, q: str = "", show: str = "all"):
+    import csv
+    import io
+
+    with team_door(request) as d:
+        _prop_or_404(d)
+        ob = open_balance(d)
+        rows = _filtered(ob, q, show)
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(
+            [
+                "Asset",
+                "Household",
+                "Lease",
+                "Home site",
+                "Status",
+                "Balance",
+                *[label for _, label, *_ in AGE_BUCKETS],
+                "Carried in at conversion",
+                "Monthly charges",
+                "Months owed",
+                "Last payment",
+                "Last payment on",
+            ]
+        )
+        for r in rows:
+            w.writerow(
+                [
+                    r["shortcode"],
+                    r["names"],
+                    r["reference"],
+                    r["site"] or "",
+                    "Former" if r["former"] else "Current",
+                    f"{r['balance']:.2f}",
+                    *[f"{r['aged'][k]:.2f}" for k, *_ in AGE_BUCKETS],
+                    f"{r['aged']['carried']:.2f}",
+                    f"{r['monthly']:.2f}",
+                    "" if r["months"] is None else f"{r['months']:.1f}",
+                    "" if r["last_paid"] is None else f"{r['last_paid']:.2f}",
+                    r["last_paid_on"] or "",
+                ]
+            )
+        # The asset screens always show one asset (decision 0016 scope).
+        prefix = d.value(
+            "SELECT shortcode FROM entity.entity WHERE id = :p", p=d.team_properties[0]
+        )
+        name = f"{prefix}_OpenBalance_{date.today()}_v01.csv"
+        return Response(
+            out.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
 
 

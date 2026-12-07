@@ -211,3 +211,4 @@
 .inst .fbar .btn { height: 30px; }
 .inst dl.kv dd a { color: var(--plum); text-decoration: underline; text-decoration-color: var(--plum-soft); text-underline-offset: 3px; }
 @media (max-width: 1023px) { .inst .rail-first { order: -1; } }
+.inst .fbar input[type="search"] { border: 0; background: transparent; font: inherit; font-size: 12.5px; width: 200px; outline: none; }
