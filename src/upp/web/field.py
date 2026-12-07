@@ -5,11 +5,12 @@ clocks first, and each service request worked through on site, one tap per step.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from sqlalchemy import text
 
 from upp.service import field as fs
 from upp.service.service import next_standard_of_the_day
@@ -17,6 +18,51 @@ from upp.web.core import form_of, go, page
 from upp.web.team import REQUEST_SQL, SERVICE_SQL, _base, clock_state, team_door
 
 router = APIRouter(prefix="/field")
+
+# A field action saved on the phone may arrive late. The phone's time is used when it is no
+# later than five minutes ahead of the server and no older than three days; otherwise the
+# server's time is used. Both are kept on service.field_submission (decision 0022).
+AHEAD = timedelta(minutes=5)
+OLDEST = timedelta(days=3)
+
+
+class Duplicate(Exception):
+    """This action was already recorded under the same phone id."""
+
+
+def _once(d, request: Request, floor: datetime | None = None) -> datetime | None:
+    """Record the phone's id for this action (if it sent one) and return the time to record
+    it at. Raises Duplicate when the same action was already recorded."""
+    cid = request.headers.get("x-field-client-id")
+    raw = request.headers.get("x-field-taken-at")
+    if not cid:
+        return None
+    try:
+        client_id = uuid.UUID(cid)
+    except ValueError as exc:
+        raise HTTPException(400, "Bad field id.") from exc
+    if d.value("SELECT 1 FROM service.field_submission WHERE client_id = :c", c=client_id):
+        raise Duplicate
+    now = datetime.now(UTC)
+    phone = None
+    if raw:
+        try:
+            phone = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if phone.tzinfo is None:
+                phone = None
+        except ValueError:
+            phone = None
+    used = phone if phone and now - OLDEST <= phone <= now + AHEAD else now
+    if floor and used < floor:
+        used = floor
+    d.session.execute(
+        text(
+            "INSERT INTO service.field_submission (client_id, party_id, path, phone_at, "
+            "used_at) VALUES (:c, :p, :path, :ph, :u)"
+        ),
+        {"c": client_id, "p": d.party_id, "path": request.url.path, "ph": phone, "u": used},
+    )
+    return used
 
 
 def _sort_key(r: dict, now: datetime):
@@ -152,7 +198,11 @@ async def arrive(request: Request, issue_id: uuid.UUID):
         i = _issue_or_404(d, issue_id)
         if i["status"] not in ("open", "responded"):
             return go(f"/field/requests/{issue_id}")
-        fs.arrive(d.session, issue_id, by_party=d.party_id)
+        try:
+            at = _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go(f"/field/requests/{issue_id}")
+        fs.arrive(d.session, issue_id, by_party=d.party_id, at=at)
     return go(f"/field/requests/{issue_id}", "arrived")
 
 
@@ -167,7 +217,11 @@ async def add_note(request: Request, issue_id: uuid.UUID):
             return go(f"/field/requests/{issue_id}")
         if i["status"] not in ("open", "responded"):
             return go(f"/field/requests/{issue_id}")
-        fs.note(d.session, issue_id, kind, words, by_party=d.party_id)
+        try:
+            at = _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go(f"/field/requests/{issue_id}")
+        fs.note(d.session, issue_id, kind, words, by_party=d.party_id, at=at)
     return go(f"/field/requests/{issue_id}", "noted")
 
 
@@ -184,6 +238,10 @@ async def add_photo(request: Request, issue_id: uuid.UUID):
         if i["status"] not in ("open", "responded") or not content:
             return go(f"/field/requests/{issue_id}")
         try:
+            at = _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go(f"/field/requests/{issue_id}")
+        try:
             fs.add_photo(
                 d.session,
                 issue_id,
@@ -191,6 +249,7 @@ async def add_photo(request: Request, issue_id: uuid.UUID):
                 content=content,
                 media_type=(upload.content_type or "").lower(),
                 by_party=d.party_id,
+                at=at,
             )
         except ValueError:
             return go(f"/field/requests/{issue_id}", "photo_refused")
@@ -205,8 +264,12 @@ async def resolve(request: Request, issue_id: uuid.UUID):
         if i["status"] not in ("open", "responded"):
             return go(f"/field/requests/{issue_id}")
         try:
+            at = _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go("/field")
+        try:
             fs.resolve_on_site(
-                d.session, issue_id, words=form.get("words") or "", by_party=d.party_id
+                d.session, issue_id, words=form.get("words") or "", by_party=d.party_id, at=at
             )
         except fs.FieldStepMissing:
             return go(f"/field/requests/{issue_id}", "steps_missing")
@@ -230,3 +293,116 @@ def photo(request: Request, photo_id: uuid.UUID):
             media_type=p["media_type"],
             headers={"Cache-Control": "private, max-age=86400"},
         )
+
+
+# Report something --------------------------------------------------------------------------
+
+REPORT_CATEGORIES = ("routine_maintenance", "emergency_maintenance", "noise_neighbor", "other")
+
+SITES_SQL = """
+SELECT sp.id, sp.code,
+       (SELECT a.id FROM agreement.agreement_space s JOIN agreement.agreement a
+           ON a.id = s.agreement_id WHERE s.space_id = sp.id
+          AND a.status NOT IN ('ended', 'cancelled') ORDER BY a.id DESC LIMIT 1) AS agreement_id
+  FROM inventory.space sp
+ WHERE sp.property_id = ANY(:p) AND sp.space_type = 'lot' AND sp.retired_at IS NULL
+ ORDER BY sp.code
+"""
+
+
+@router.get("/report")
+def report_form(request: Request):
+    with team_door(request) as d:
+        ctx = _base(d, "field")
+        cats = d.rows(
+            "SELECT code, name FROM service.issue_category WHERE code = ANY(:c)",
+            c=list(REPORT_CATEGORIES),
+        )
+        order = {c: i for i, c in enumerate(REPORT_CATEGORIES)}
+        return page(
+            request,
+            "field/report.html",
+            d,
+            **ctx,
+            tab="report",
+            sites=d.rows(SITES_SQL, p=d.team_properties),
+            categories=sorted(cats, key=lambda c: order[c["code"]]),
+        )
+
+
+@router.post("/report")
+async def report_save(request: Request):
+    """A need the team member saw on site: recorded with its clock from the category's
+    standard, at the time the phone recorded it, with the photo as its before photo."""
+    from upp.service.service import report_issue
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        prop = _base(d, "field")["prop"]
+        category = form.get("category", "")
+        summary = (form.get("summary") or "").strip()
+        code = (form.get("site") or "").strip()
+        if category not in REPORT_CATEGORIES or not summary or prop is None:
+            return go("/field/report", "report_incomplete")
+        site = None
+        if code:
+            site = next(
+                (s for s in d.rows(SITES_SQL, p=d.team_properties) if s["code"] == code), None
+            )
+            if site is None:
+                return go("/field/report", "report_incomplete")
+        try:
+            at = _once(d, request)
+        except Duplicate:
+            return go("/field")
+        issue = report_issue(
+            d.session,
+            property_id=prop["id"],
+            category=category,
+            channel="staff_observed",
+            summary=summary[:120],
+            their_words=None,
+            space_id=site["id"] if site else None,
+            agreement_id=site["agreement_id"] if site else None,
+            reported_at=at,
+        )
+        done = "reported"
+        upload = form.get("photo")
+        if upload is not None and not isinstance(upload, str):
+            content = await upload.read()
+            if content:
+                try:
+                    fs.add_photo(
+                        d.session,
+                        issue.id,
+                        stage="before",
+                        content=content,
+                        media_type=(upload.content_type or "").lower(),
+                        by_party=d.party_id,
+                        at=at,
+                    )
+                except ValueError:
+                    done = "reported_photo_refused"
+    return go(f"/field/requests/{issue.id}", done)
+
+
+# Working without signal ---------------------------------------------------------------------
+
+
+@router.get("/sw.js")
+def service_worker():
+    """Served from /field so its scope is field mode alone."""
+    from pathlib import Path
+
+    js = (Path(__file__).parent / "static" / "field-sw.js").read_text()
+    return Response(
+        js,
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/field"},
+    )
+
+
+@router.get("/offline")
+def offline(request: Request):
+    """The page a phone shows when it has no signal and has not saved the page asked for."""
+    return page(request, "field/offline.html", None, tab="")
