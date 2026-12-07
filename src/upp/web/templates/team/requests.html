@@ -1,24 +1,67 @@
 {% extends "team/base.html" %}
-{% block title %}Requests{% endblock %}
+{% from "team/_ui.html" import pct, bar %}
+{% block title %}Service{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Requests</h1><p class="sub">{{ open|length }} open, soonest clock first</p></div></header>
-{% if not open %}
-<div class="card quiet"><p class="figure-sm">Nothing open.</p><p class="muted u-mt-4px">Every request is answered and resolved.</p></div>
-{% else %}
-<ul class="list flush">
-  {% for r in open %}
-  <li><a class="item" href="/team/requests/{{ r.id }}">
-    <span class="what"><span class="title"><span class="dot {{ '' if (r.response_late or r.resolution_late or r.category == 'emergency_maintenance') else 'soft' }}"></span>{{ r.summary }}</span>
-      <span class="meta">{{ r.who or 'Resident' }}{% if r.site %} · Home site {{ r.site }}{% endif %} · {{ r.category_name }}</span></span>
-    <span class="end small">{% if r.status == 'open' %}{% if r.response_late %}Response overdue{% else %}Respond by {{ r.response_due|clock(tz) }}{% endif %}{% elif r.resolution_due %}{% if r.resolution_late %}Resolution overdue{% else %}Resolve by {{ r.resolution_due|clock(tz) }}{% endif %}{% else %}In progress{% endif %}<span class="chev"></span></span>
-  </a></li>
-  {% endfor %}
-</ul>
-{% endif %}
-{% if done %}
-<h2 class="u-m-36px-0-6px">Recently resolved</h2>
-<ul class="list flush">
-  {% for r in done %}<li><a class="item" href="/team/requests/{{ r.id }}"><span class="what"><span class="title">{{ r.summary }}</span><span class="meta">{{ r.who or 'Resident' }} · resolved {{ r.resolved_at|clock(tz) }}</span></span><span class="end small muted">{{ 'Late' if r.resolution_late else 'On time' }}<span class="chev"></span></span></a></li>{% endfor %}
-</ul>
-{% endif %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Service</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate</p>
+    <h1 class="serif">Service</h1>
+    <p class="facts-line"><span>Clocks per D02 §06, fixed at reporting</span><span>Recovery Sequence on every late or unhappy case</span><span>{{ open|length }} open, past clock first</span></p>
+  </div>
+</header>
+
+<form class="fbar" method="get" action="/team/requests">
+  <label><span class="k">Status</span><select name="show">{% for k, l in [('open', 'Open'), ('late', 'Past the clock'), ('closed', 'Resolved and closed'), ('all', 'All')] %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label><span class="k">Category</span><select name="category"><option value="">All</option>{% for c in categories_seen %}<option value="{{ c.code }}" {% if category == c.code %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if show != 'open' or category %}<a class="link small" href="/team/requests">Reset</a>{% endif %}
+</form>
+
+<section class="kpis k6" aria-label="Service figures">
+  <div class="kpi"><p class="eyebrow">Open requests</p><p class="v">{{ open|length }}</p><p class="d">Open or responded</p></div>
+  <div class="kpi"><p class="eyebrow">Past the clock</p><p class="v">{{ late|length }}</p><p class="d">{% if late %}<span class="pill urgent">Response or resolution overdue</span>{% else %}None past the clock{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">On time · 30 days</p>{% if clocked >= 10 %}<p class="v">{{ pct(100 * met / clocked) }}</p><p class="d">{{ met }} of {{ clocked }} clocked</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ clocked }} clocked; shown from 10</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Median response</p>{% if median_response %}<p class="v">{{ median_response }}</p><p class="d">{{ responses }} responses</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ responses }} responses; shown from 10</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Resolved · 30 days</p><p class="v">{{ resolved30 }}</p><p class="d">{{ done|length }} resolved or closed in all</p></div>
+  <div class="kpi"><p class="eyebrow">Recovery cases</p><p class="v">{{ recovery }}</p><p class="d">Recovery Sequence, D02</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Requests</h2><span class="mini">{{ rows|length }} shown · clock words carry the state, not colour alone</span></header>
+  {% if rows %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Subject</th><th class="hp">Category</th><th>{{ 'Asset · site' if many_assets else 'Site' }}</th><th class="hp">Opened</th><th>Clock</th><th class="hp">Assigned</th><th class="hp">Status</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a> <span class="mini">{{ r.who or 'Resident' }}</span></td>
+        <td class="hp">{{ r.category_name }}</td>
+        <td>{% if many_assets %}<span class="code">{{ r.shortcode }}</span> {% endif %}{{ r.site or r.space or 'Common' }}</td>
+        <td class="hp">{{ r.reported_at|clock(tz) }}</td>
+        <td><span class="pill {{ r.tone }}">{{ r.clock }}{% if r.clock in ('Respond by', 'Resolve by') and r.due %} {{ r.due|clock(tz) }}{% endif %}</span></td>
+        <td class="hp">{{ r.assigned or 'Unassigned' }}</td>
+        <td class="hp">{{ r.status|capitalize }}{% if r.recovery %} · recovery{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">{% if show == 'open' and not category %}Nothing open. Every request is answered and resolved.{% else %}Nothing matches. <a href="/team/requests">Reset</a>{% endif %}</p>{% endif %}
+</section>
+
+<div class="cols c2">
+  <section class="pcard">
+    <header><h2>By category</h2><span class="mini">Open now · on time over 30 days</span></header>
+    <table class="t compact"><thead><tr><th>Category</th><th class="r">Open</th><th class="r">Late</th><th class="r">On time</th><th class="hp"></th></tr></thead><tbody>
+      {% for c in categories_seen %}<tr><td><a href="/team/requests?show=all&category={{ c.code }}">{{ c.name }}</a></td><td class="r">{{ c.open }}</td><td class="r">{{ c.late }}</td><td class="r">{% if c.clocked >= 10 %}{{ pct(100 * c.met / c.clocked) }}{% else %}<span class="mini">{{ c.met }} of {{ c.clocked }}</span>{% endif %}</td><td class="hp">{{ bar(c.met, c.clocked, 'cls-manufactured_housing') if c.clocked else '' }}</td></tr>{% else %}<tr><td colspan="5" class="mini">No requests yet.</td></tr>{% endfor %}
+    </tbody></table>
+    <footer class="tf">A rate appears once a category has ten clocked requests; until then the count is shown.</footer>
+  </section>
+  <section class="pcard">
+    <header><h2>By asset</h2></header>
+    <table class="t compact"><thead><tr><th>Asset</th><th class="r">Open</th><th class="r">Late</th><th class="r">On time · 30 days</th></tr></thead><tbody>
+      {% for a in by_asset %}<tr><td><span class="code">{{ a.code }}</span></td><td class="r">{{ a.open }}</td><td class="r">{{ a.late }}</td><td class="r">{% if a.clocked >= 10 %}{{ pct(100 * a.met / a.clocked) }}{% else %}<span class="mini">{{ a.met }} of {{ a.clocked }}</span>{% endif %}</td></tr>{% else %}<tr><td colspan="4" class="mini">No requests yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
 {% endblock %}

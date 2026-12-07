@@ -1,59 +1,92 @@
 {% extends "team/base.html" %}
-{% from "team/_ui.html" import bar %}
+{% from "team/_ui.html" import pct, whole %}
 {% block title %}Open balance{% endblock %}
 {% block main %}
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/team/community">{{ prop.name }}</a></nav>
-<header class="record-head">
-  <p class="eyebrow">Open balance</p>
-  <h1 class="num">{{ owed|money }}</h1>
-  <p class="sub"><span>Owed by {{ count }} household{{ '' if count == 1 else 's' }}, largest first. The first conversation is a call, not a notice.</span></p>
+{% set ag = ob.aged %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Open balance</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Receivables · residents</p>
+    <h1 class="serif">Open balance</h1>
+    <p class="facts-line"><span>Owed by <b>{{ count }}</b> household{{ '' if count == 1 else 's' }}, largest first</span><span>Ties to resident receivables: <span class="pill {{ 'ok' if ob.unassigned == 0 else 'attn' }}">{{ ob.unassigned|money }} difference</span></span><span>The first conversation is a call, not a notice</span></p>
+  </div>
+  <div class="actions no-print"><a class="btn small" href="/team/balances.csv?show={{ show }}{% if q %}&q={{ q|urlencode }}{% endif %}">Export CSV</a></div>
 </header>
 
-<div class="grid main-side">
-  <section>
-    <form method="get" action="/team/balances" role="search" class="u-mb-14px">
-      <label class="search"><span class="sr-only">Search open balances</span>
-        <input class="input" type="search" name="q" value="{{ q }}" placeholder="Name or home site" autocomplete="off"></label>
-    </form>
-    {% if not owing %}
-    <div class="card quiet empty-state"><p class="display">{% if q %}No one matches &ldquo;{{ q }}&rdquo;.{% else %}Every household is paid in full.{% endif %}</p>{% if q %}<p class="u-mt-8px"><a class="link" href="/team/balances">Clear the search</a></p>{% endif %}</div>
-    {% else %}
-    <ul class="list flush">
-      {% for r in owing %}
-      <li><a class="item" href="/team/residents/{{ r.id }}/statement">
-        <span class="what u-w-full"><span class="title">{{ r.names or r.reference }}</span>
-          <span class="meta">{% if r.site %}Home site {{ r.site }} · {{ status_words[r.status] }}{% else %}Former resident{% endif %}</span>
-          <span class="u-d-block u-mt-8px">{{ bar(r.balance, largest, thin=True) }}</span></span>
-        <span class="end num">{{ r.balance|money }}<span class="chev"></span></span>
-      </a></li>
-      {% endfor %}
-    </ul>
-    {% endif %}
+<form class="fbar" method="get" action="/team/balances" role="search">
+  <label><span class="k">Show</span><select name="show">{% for k, l in [('all', 'Everyone who owes'), ('current', 'Current residents'), ('former', 'Former residents'), ('two_months', 'Two months or more'), ('carried', 'Carried in at conversion')] %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, home site or lease" autocomplete="off"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if q or show != 'all' %}<a class="link small" href="/team/balances">Reset</a>{% endif %}
+</form>
+
+<section class="kpis k6" aria-label="Open balance figures">
+  <div class="kpi"><p class="eyebrow">Open balance</p><p class="v">{{ owed|money }}</p><p class="d">What households owe today</p></div>
+  <div class="kpi"><p class="eyebrow">Households</p><p class="v">{{ count }} <span class="of">of {{ ob.households }}</span></p><p class="d">{{ ob.former|length }} former resident{{ '' if ob.former|length == 1 else 's' }}</p></div>
+  <div class="kpi"><p class="eyebrow">Of monthly charges</p><p class="v">{{ pct(ob.share) }}</p><p class="d">{{ whole(ob.charges) }} scheduled each month</p></div>
+  <div class="kpi"><p class="eyebrow">Over 30 days</p><p class="v">{{ ob.over30|money }}</p><p class="d">Aged from due dates on the platform</p></div>
+  <div class="kpi"><p class="eyebrow">Credits</p><p class="v">{{ (-ob.credits)|money }}</p><p class="d">{{ ob.credit|length }} households in credit</p></div>
+  <div class="kpi"><p class="eyebrow">Resident receivables</p><p class="v">{{ ob.receivable|money }}</p><p class="d">Per the ledger · net of credits</p></div>
+</section>
+
+<div class="cols c3">
+  <section class="pcard">
+    <header><h2>Open balance by age</h2><span class="mini">Days past due · today</span></header>
+    <div class="pbody">
+      {% if ag.owed > 0 %}
+      <svg class="stack" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Open balance by age">{% set ns = namespace(x=0) %}{% for r in ag.rows if r.amount > 0 %}{% set w = (100 * r.amount / ag.owed)|float %}<rect class="age-{{ r.key }}" x="{{ '%.2f'|format(ns.x) }}" y="0" height="8" width="{{ '%.2f'|format([w - 0.4, 0.4]|max) }}"/>{% set ns.x = ns.x + w %}{% endfor %}</svg>
+      <table class="t compact u-mt-6px"><thead><tr><th>Bucket</th><th class="r">Amount</th><th class="r hp">%</th><th class="r">HH</th></tr></thead><tbody>
+        {% for r in ag.rows if r.amount > 0 %}<tr><td class="wrap"><i class="swatch age-{{ r.key }}"></i>{{ r.label }}</td><td class="r">{{ r.amount|money }}</td><td class="r hp">{{ pct(r.share) }}</td><td class="r">{{ r.count }}</td></tr>{% endfor %}
+        <tr class="tot"><td>Total</td><td class="r">{{ ag.owed|money }}</td><td class="r hp">100.0%</td><td class="r">{{ ag.count }}</td></tr>
+      </tbody></table>
+      <p class="mini">Charges billed on the platform age by their due dates. Balances carried in at the November 30 conversion keep no due date and are not guessed into a bucket. A trend by month end begins with the third month end on the platform.</p>
+      {% else %}<p class="mini">Every household is paid in full.</p>{% endif %}
+    </div>
   </section>
 
-  <aside class="stack">
-    <div class="card">
-      <p class="eyebrow">How it adds up</p>
-      <div class="equation u-mt-8px">
-        <div class="item"><span class="what">Owed by {{ count - former_count }} current household{{ '' if count - former_count == 1 else 's' }}</span><span class="end num">{{ (owed - former_owed)|money }}</span></div>
-        <div class="item"><span class="what">Owed by {{ former_count }} former resident{{ '' if former_count == 1 else 's' }}</span><span class="end num">{{ former_owed|money }}</span></div>
-        <div class="item"><span class="what">Credits on {{ credit_count }} household{{ '' if credit_count == 1 else 's' }}</span><span class="end num">{{ credits|money }}</span></div>
-        {% if unassigned %}<div class="item"><span class="what">On the ledger, not on any household<span class="meta">Carried from conversion and named there</span></span><span class="end num">{{ unassigned|money }}</span></div>{% endif %}
-        <div class="item total"><span class="what">Resident receivables, per the ledger</span><span class="end num">{{ receivable|money }}</span></div>
-      </div>
-    </div>
-    <div class="card quiet">
-      <p class="eyebrow">Aging</p>
-      <p class="muted small u-mt-8px">Balances were carried over at the November 30 conversion without their age, so 30, 60 and 90 day aging begins with the first charges billed here. Until then, balances are grouped by size.</p>
-    </div>
-    <div class="card">
-      <p class="eyebrow">By size</p>
-      <ul class="list flush u-mt-6px">
-        {% for b in bands %}
-        <li class="item u-minh-44px u-p-10px-0"><span class="what u-w-full"><span class="title u-fw-500">{{ b.label }}</span><span class="meta">{{ b.count }} household{{ '' if b.count == 1 else 's' }}</span><span class="u-d-block u-mt-8px">{{ bar(b.total, owed) }}</span></span><span class="end num">{{ b.total|money }}</span></li>
-        {% endfor %}
-      </ul>
-    </div>
-  </aside>
+  <section class="pcard">
+    <header><h2>How it adds up</h2><span class="mini">Households to the ledger</span></header>
+    <table class="t compact"><tbody>
+      <tr><td>Owed by {{ count - ob.former|length }} current household{{ '' if count - ob.former|length == 1 else 's' }}</td><td class="r">{{ (owed - ob.former_owed)|money }}</td></tr>
+      <tr><td>Owed by {{ ob.former|length }} former resident{{ '' if ob.former|length == 1 else 's' }}</td><td class="r">{{ ob.former_owed|money }}</td></tr>
+      <tr><td>Credits on {{ ob.credit|length }} household{{ '' if ob.credit|length == 1 else 's' }}</td><td class="r">{{ ob.credits|money }}</td></tr>
+      {% if ob.unassigned %}<tr><td class="wrap">On the ledger, not on any household <span class="mini">Carried from conversion</span></td><td class="r">{{ ob.unassigned|money }}</td></tr>{% endif %}
+      <tr class="tot strong"><td>Resident receivables, per the ledger</td><td class="r">{{ ob.receivable|money }}</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="pcard">
+    <header><h2>Next steps</h2><span class="mini">Rules applied to today's balances</span></header>
+    <table class="t compact"><tbody>
+      {% for label, n, href in ob.steps %}<tr><td class="wrap">{% if href and n %}<a href="{{ href }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="r">{{ n }}</td></tr>{% endfor %}
+    </tbody></table>
+    <footer class="tf">Promises to pay, contact history and payment plans arrive with the collections workflow; nothing here is estimated.</footer>
+  </section>
 </div>
+
+<section class="pcard flat">
+  <header><h2>Households</h2><span class="mini">{{ owing|length }} of {{ count }}{% if owing|length != count %} shown{% endif %} · sorted by balance</span></header>
+  {% if owing %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Household · site</th><th class="hp">Status</th><th class="r">Balance</th>{% for k, label in buckets %}<th class="r hp">{{ label|replace(' days', '')|replace('Not yet due', 'Not due')|replace('Over 90', '90+') }}</th>{% endfor %}<th class="r hp">Carried</th><th class="r hp">Months</th><th class="hp">Last payment</th></tr></thead>
+    <tbody>
+      {% for r in owing %}
+      <tr><td><a class="n" href="/team/residents/{{ r.id }}/statement">{{ r.names or r.reference }}</a> <span class="mini">{{ r.site or '—' }}</span>{% if ob.everyone|map(attribute='property_id')|unique|list|length > 1 %} <span class="code">{{ r.shortcode }}</span>{% endif %}</td>
+        <td class="hp"><span class="pill {{ '' if r.former else 'src-charge' }}">{{ 'Former' if r.former else 'Current' }}</span></td>
+        <td class="r"><b>{{ r.balance|money }}</b></td>
+        {% for k, label in buckets %}<td class="r hp">{{ r.aged[k]|money if r.aged[k] else '—' }}</td>{% endfor %}
+        <td class="r hp">{{ r.aged.carried|money if r.aged.carried else '—' }}</td>
+        <td class="r hp">{{ '%.1f'|format(r.months) if r.months is not none else '—' }}</td>
+        <td class="hp">{% if r.last_paid is not none %}{{ r.last_paid_on|day('short') }} · {{ r.last_paid|money }}{% else %}<span class="mini">None on the platform</span>{% endif %}</td></tr>
+      {% endfor %}
+      <tr class="tot"><td colspan="2">{{ owing|length }} household{{ '' if owing|length == 1 else 's' }}</td><td class="r">{{ shown_total|money }}</td>{% for k, label in buckets %}<td class="r hp">{{ owing|map(attribute='aged')|map(attribute=k)|sum|money }}</td>{% endfor %}<td class="r hp">{{ owing|map(attribute='aged')|map(attribute='carried')|sum|money }}</td><td class="hp"></td><td class="hp"></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <footer class="tf">Totals are for the households shown. Open a household to see its ledger.</footer>
+  {% else %}
+  <p class="pbody mini">{% if q %}No one matches &ldquo;{{ q }}&rdquo;. <a href="/team/balances">Clear the search</a>{% else %}Every household is paid in full.{% endif %}</p>
+  {% endif %}
+</section>
 {% endblock %}
