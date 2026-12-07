@@ -53,3 +53,31 @@ on them, needs a conversion attestation the canon does not yet define.
 
 Security deposit trust-account records (Rent Manager holds no separate trust bank account
 in the GL), lease end dates, transaction history before the month end, and work orders.
+
+## Addendum, 2026-12-07: the property's own particulars
+
+The first pull read the property record alone, which holds no street address, phone, year
+built or acreage. Rent Manager keeps those behind embeds and user-defined fields. The pull
+now also saves `property1_detail.json`: `GET /Properties/1` with the embeds
+`Addresses.AddressType`, `PhoneNumbers.PhoneNumberType`, `UserDefinedValues` and
+`PropertyAmenities`, and `GET /Amenities` for the names behind amenity ids. The API rejects
+the embed names `Amenities`, `Owners`, `PropertyAddresses` and
+`UserDefinedValues.UserDefinedField`. The pull itself runs on the operator's machine and is
+not in this repository.
+
+`upp.conversion.property_detail` carries onto the community profile (decision 0014): the
+primary address (not the billing address), the office phone, the website (https only), the
+year constructed as the year opened, the acreage, the marketing description verbatim, and
+the property amenities in source order, less the tags that tell a resident nothing
+(Environment, Schools, Location). The conversion applies it when the file is in the pull;
+`python -m upp.conversion.property_detail --shortcode <code> --file <path>` applies it to a
+property already converted.
+
+Left unset: how water, sewer, electric, gas and trash are billed, and whether the community
+is age-qualified. Rent Manager's Water and Sewer fields say "Municipal", which names the
+provider, not who bills the resident.
+
+User-defined fields with no home on the platform yet: county, school district, parcel
+number, cross street, office hours, leasing contact (email and phone), utility multipliers
+and the water debt fee. The primary owner is not converted; ownership stays on its empty
+state until the owner entity is set up deliberately.

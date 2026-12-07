@@ -3,21 +3,33 @@
 {% block main %}
 <header class="head"><div><h1>Residents</h1><p class="sub">{{ rows|length }} {{ 'person' if rows|length == 1 else 'households' }}{% if show == 'owing' %} with an open balance{% elif show == 'waiting' %} waiting on a lease{% elif show == 'past' %}, past and away{% endif %}</p></div></header>
 
-<form method="get" action="/team/residents" class="stack" role="search">
-  <label class="search"><span class="sr-only">Search residents</span>
-    <input class="input" type="search" name="q" value="{{ q }}" placeholder="Name or home site" autocomplete="off"></label>
-  <input type="hidden" name="show" value="{{ show }}">
-  <div class="actions" role="group" aria-label="Show">
-    {% for key, label in [('all', 'Current'), ('owing', 'Open balance'), ('waiting', 'Lease waiting'), ('past', 'Past')] %}
-    <a class="pill {{ 'dark' if show == key else '' }}" href="/team/residents?show={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" {% if show == key %}aria-current="true"{% endif %}>{{ label }}</a>
-    {% endfor %}
-  </div>
+<form method="get" action="/team/residents" class="filterbar" role="search">
+  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, home site or lease" autocomplete="off"></label>
+  <label><span>Show</span><select name="show">
+    {% for key, label in [('all', 'Current'), ('owing', 'Open balance'), ('waiting', 'Lease waiting'), ('past', 'Past')] %}<option value="{{ key }}" {% if show == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <button class="btn small apply" type="submit">Apply</button>
+  <a class="reset" href="/team/residents">Reset</a>
 </form>
+<p class="filter-note">{{ rows|length }} {{ 'record matches' if rows|length == 1 else 'records match' }}. Click a column heading to sort.</p>
 
 {% if not rows %}
 <div class="card quiet u-mt-24px"><p>No one matches{% if q %} &ldquo;{{ q }}&rdquo;{% endif %}.</p>{% if q %}<p class="u-mt-8px"><a class="link" href="/team/residents?show={{ show }}">Clear the search</a></p>{% endif %}</div>
 {% else %}
-<ul class="list flush u-mt-20px">
+<table class="table sortable u-mt-8px only-wide">
+  <thead><tr><th data-sort="text">Household</th><th data-sort="text">Home site</th><th data-sort="text">Status</th><th data-sort="text">Lease</th><th class="r" data-sort="num">Open requests</th><th class="r" data-sort="num">Balance</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr><td><a class="title u-fw-500" href="/team/residents/{{ r.id }}">{{ r.names or r.reference }}</a></td>
+      <td data-v="{{ r.site or '' }}">{% if r.site_id %}<a href="/team/sites/{{ r.site_id }}">{{ r.site }}</a>{% else %}<span class="muted">None</span>{% endif %}</td>
+      <td>{{ status_words[r.status] if r.site else 'Former resident' }}</td>
+      <td class="muted">{{ r.reference }}</td>
+      <td class="r num">{{ r.open_requests or '' }}</td>
+      <td class="r num" data-v="{{ r.balance }}">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="neg">({{ (-r.balance)|money }})</span>{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<ul class="list flush u-mt-8px only-narrow-list">
   {% for r in rows %}
   <li><a class="item" href="/team/residents/{{ r.id }}">
     <span class="what"><span class="title">{{ r.names or r.reference }}</span>
