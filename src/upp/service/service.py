@@ -205,13 +205,15 @@ def give_gesture(
     judgment: str | None = None,
     for_party: uuid.UUID | None = None,
     issue_id: uuid.UUID | None = None,
+    at: datetime | None = None,
 ) -> Gesture:
     """Leave something behind. Never refused for its size: over the role's guideline it
     must carry its judgment, which the database writes to the daily log (D02 §06)."""
     row = _row(
         session,
         "INSERT INTO service.gesture (property_id, by_party, authority_code, description, "
-        "amount, judgment, for_party, issue_id) VALUES (:p, :b, :c, :d, :a, :j, :f, :i) "
+        "amount, judgment, for_party, issue_id, given_at) VALUES (:p, :b, :c, :d, :a, :j, :f, "
+        ":i, coalesce(:at, clock_timestamp())) "
         "RETURNING id, guideline, over_guideline, log_entry_id",
         p=property_id,
         b=by_party,
@@ -221,6 +223,7 @@ def give_gesture(
         j=judgment,
         f=for_party,
         i=issue_id,
+        at=at,
     )
     return Gesture(**row)
 
@@ -228,9 +231,13 @@ def give_gesture(
 # The Recovery Sequence (D02 v157 §06) -------------------------------------------------------
 
 
-def open_recovery(session: Session, issue_id: uuid.UUID) -> uuid.UUID:
+def open_recovery(session: Session, issue_id: uuid.UUID, at: datetime | None = None) -> uuid.UUID:
     return _one(
-        session, "INSERT INTO service.recovery_case (issue_id) VALUES (:i) RETURNING id", i=issue_id
+        session,
+        "INSERT INTO service.recovery_case (issue_id, opened_at) "
+        "VALUES (:i, coalesce(:at, clock_timestamp())) RETURNING id",
+        i=issue_id,
+        at=at,
     )
 
 
@@ -240,29 +247,40 @@ def _step(session: Session, case_id: uuid.UUID, sets: str, **params) -> None:
     )
 
 
-def acknowledge(session: Session, case_id: uuid.UUID) -> None:
+def acknowledge(session: Session, case_id: uuid.UUID, at: datetime | None = None) -> None:
     """Step 1: acknowledge without defense."""
-    _step(session, case_id, "acknowledged_at = clock_timestamp()")
+    _step(session, case_id, "acknowledged_at = coalesce(:at, clock_timestamp())", at=at)
 
 
-def apologize(session: Session, case_id: uuid.UUID, specifics: str) -> None:
+def apologize(
+    session: Session, case_id: uuid.UUID, specifics: str, at: datetime | None = None
+) -> None:
     """Step 2: apologize with specificity: name what went wrong."""
     _step(
         session,
         case_id,
-        "apologized_at = clock_timestamp(), apology_specifics = :s",
+        "apologized_at = coalesce(:at, clock_timestamp()), apology_specifics = :s",
         s=specifics,
+        at=at,
     )
 
 
-def act(session: Session, case_id: uuid.UUID, *, owner: uuid.UUID, by: datetime) -> None:
+def act(
+    session: Session,
+    case_id: uuid.UUID,
+    *,
+    owner: uuid.UUID,
+    by: datetime,
+    at: datetime | None = None,
+) -> None:
     """Step 3: act immediately: the person who owns it and when it will be done."""
     _step(
         session,
         case_id,
-        "acted_at = clock_timestamp(), owner_party = :o, committed_by = :b",
+        "acted_at = coalesce(:at, clock_timestamp()), owner_party = :o, committed_by = :b",
         o=owner,
         b=by,
+        at=at,
     )
 
 
@@ -271,13 +289,16 @@ def leave_something_behind(session: Session, case_id: uuid.UUID, gesture: Gestur
     _step(session, case_id, "gesture_id = :g", g=gesture.id)
 
 
-def confirm_satisfaction(session: Session, case_id: uuid.UUID, their_words: str) -> None:
+def confirm_satisfaction(
+    session: Session, case_id: uuid.UUID, their_words: str, at: datetime | None = None
+) -> None:
     """Step 5: follow through; complete only when the person confirms, in their words."""
     _step(
         session,
         case_id,
-        "satisfaction_confirmed_at = clock_timestamp(), their_confirmation = :w",
+        "satisfaction_confirmed_at = coalesce(:at, clock_timestamp()), their_confirmation = :w",
         w=their_words,
+        at=at,
     )
 
 

@@ -1,0 +1,43 @@
+{% extends "field/base.html" %}
+{% block title %}Recovery · {{ i.summary }}{% endblock %}
+{% block heading %}Recovery{% endblock %}
+{% block sub %}{% if i.site %}Home site {{ i.site }} · {% endif %}{{ i.summary }}{% if i.who %} · {{ i.who }}{% endif %}{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
+{% macro state(n) %}{{ 'done' if step > n or step == 6 else ('now' if step == n else '') }}{% endmacro %}
+{% block main %}
+<div class="clock"><div><span class="t2">{{ 'Response' if i.status == 'open' else 'Resolution' }} clock, fixed when reported</span><b>{{ i.clock }}</b></div>
+<span class="pl {{ 'urg' if i.tone == 'urgent' else 'att' }}">{{ 'Past clock' if i.tone == 'urgent' else 'On the clock' }}</span></div>
+{% if not rc %}
+<p class="line">The Recovery Sequence opens when a clock passes or a resident is unhappy. Five steps, in order; it closes only on the resident's own words.</p>
+<form method="post" action="/field/requests/{{ i.id }}/recovery/open">{{ csrf() }}<button class="big p" type="submit">Open recovery</button></form>
+{% else %}
+<p class="t2">Five steps, in order. Each opens when the one before it is recorded (D02 §06).</p>
+<ol class="steps">
+  <li class="{{ state(1) }}"><span class="n">{{ '✓' if step > 1 else '1' }}</span><div class="x"><b>Acknowledge, without defense</b>
+    {% if rc.acknowledged_at %}<span class="t2">{{ rc.acknowledged_at|clock(tz) }}</span>
+    {% elif step == 1 %}<form method="post" action="/field/requests/{{ i.id }}/recovery/acknowledge">{{ csrf() }}<button class="btn small" type="submit">Acknowledged</button></form>{% endif %}</div></li>
+  <li class="{{ state(2) }}"><span class="n">{{ '✓' if step > 2 else '2' }}</span><div class="x"><b>Apologize, naming what went wrong</b>
+    {% if rc.apologized_at %}<span class="t2">“{{ rc.apology_specifics }}”</span>
+    {% elif step == 2 %}<form method="post" action="/field/requests/{{ i.id }}/recovery/apologize">{{ csrf() }}<textarea name="words" rows="2" required minlength="10" placeholder="What went wrong, in plain words"></textarea><button class="btn small" type="submit">Apologized</button></form>{% endif %}</div></li>
+  <li class="{{ state(3) }}"><span class="n">{{ '✓' if step > 3 else '3' }}</span><div class="x"><b>Act now · owner and time</b>
+    {% if rc.acted_at %}<span class="t2">{{ rc.owner_name }} · done by {{ rc.committed_by|clock(tz) }}</span>
+    {% elif step == 3 %}<form method="post" action="/field/requests/{{ i.id }}/recovery/act">{{ csrf() }}<span class="t2">You own it. Done by:</span><input type="datetime-local" name="by" value="{{ by_default }}" required><button class="btn small" type="submit">I own it</button></form>{% endif %}</div></li>
+  <li class="{{ state(4) }}"><span class="n">{{ '✓' if step > 4 else '4' }}</span><div class="x"><b>Leave something behind</b>
+    {% if rc.gesture_id %}<span class="t2">{{ rc.gesture_description }} · {{ rc.gesture_amount|money }}{% if rc.gesture_over %} · above the {{ rc.gesture_guideline|money }} guideline, judgment logged{% endif %}</span>
+    {% elif step == 4 %}
+    <form method="post" action="/field/requests/{{ i.id }}/recovery/gesture" class="gesture">{{ csrf() }}
+      <span class="chips">{% for k, label in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}" {% if loop.first %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</span>
+      <label class="amt"><span>Amount</span><input type="number" name="amount" min="0" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+      <input type="text" name="words" placeholder="What it is (needed for Other)">
+      <span class="t2">Your guideline: {{ guideline|money if guideline is not none else 'none set' }}. Never refused for its size; above it, write why and it goes to the daily log.</span>
+      <textarea name="judgment" rows="2" placeholder="Above the guideline: the judgment behind it"></textarea>
+      <button class="btn small" type="submit">Record the gesture</button>
+    </form>{% endif %}</div></li>
+  <li class="{{ state(5) }}"><span class="n">{{ '✓' if step > 5 else '5' }}</span><div class="x"><b>Follow through · in their own words</b>
+    {% if rc.satisfaction_confirmed_at %}<span class="t2">“{{ rc.their_confirmation }}” · {{ rc.satisfaction_confirmed_at|clock(tz) }}</span>
+    {% elif step == 5 %}<form method="post" action="/field/requests/{{ i.id }}/recovery/confirm">{{ csrf() }}<textarea name="words" rows="2" required placeholder="What the resident said, as they said it"></textarea><button class="btn small" type="submit">Confirmed</button></form>{% endif %}</div></li>
+</ol>
+{% if step == 6 %}<p class="line">Recovery complete. It is reviewed at the next Lineup.</p>{% endif %}
+{% endif %}
+<p class="line"><a href="/field/requests/{{ i.id }}">Back to the request</a></p>
+{% endblock %}

@@ -117,3 +117,15 @@ body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
 .field .checks details[open] > summary { border-color: var(--plum); color: var(--plum); }
 .field .sitechips a.now.note::after { background: #FFFFFF; }
 .field .checks .seg .saved-here { flex-basis: 100%; margin: 0; }
+/* Punch list and recovery (decision 0024) */
+.field .punch .seg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.field .punch .seg form { margin: 0; }
+.field .punch .seg .btn { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; position: relative; }
+.field .punch .seg label.btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.field .punch li.done .x > b { color: var(--slate); }
+.field .recov { border: 1px solid var(--limestone); border-radius: 8px; padding: 10px 12px; margin: 6px 0 4px; }
+.field .gesture { flex-direction: column; align-items: stretch !important; }
+.field .gesture .amt { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--limestone); border-radius: 8px; padding: 4px 4px 4px 12px; }
+.field .gesture .amt input { border: 0; font: inherit; font-size: 17px; font-weight: 600; text-align: right; width: 140px; min-height: 40px; }
+.field .gesture input[type="text"], .field .gesture textarea { width: 100%; box-sizing: border-box; flex: none !important; }
+.field .steps input[type="datetime-local"] { min-height: 44px; padding: 8px 10px; border: 1px solid var(--limestone); border-radius: 8px; font: inherit; flex: 1 1 100%; }
