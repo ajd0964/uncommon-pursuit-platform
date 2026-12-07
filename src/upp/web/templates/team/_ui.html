@@ -20,3 +20,14 @@
   <p class="sub"><span class="pill {{ 'dark' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span><span>Lease {{ a.reference }}</span></p>
 </header>
 {%- endmacro %}
+
+{# Institutional components (decision 0016). #}
+{% macro spark_svg(s, cls='') -%}
+{%- if s -%}<svg class="spark {{ cls }}" width="{{ s.w }}" height="{{ s.h }}" viewBox="0 0 {{ s.w }} {{ s.h }}" aria-hidden="true" focusable="false"><polyline points="{{ s.points }}"/><circle cx="{{ '%.1f'|format(s.last[0]) }}" cy="{{ '%.1f'|format(s.last[1]) }}" r="2"/></svg>{%- endif -%}
+{%- endmacro %}
+
+{% macro pct(v, digits=1) -%}{{ ('%.' ~ digits ~ 'f')|format(v) ~ '%' if v is not none else '—' }}{%- endmacro %}
+
+{% macro whole(v) -%}
+{%- set n = v|float -%}{{ '-' if n < 0 else '' }}${{ '{:,.0f}'.format(n|abs) }}
+{%- endmacro %}

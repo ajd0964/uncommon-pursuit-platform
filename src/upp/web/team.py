@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from upp.agreement.signing import SigningRefused, record_welcome_moment, send_lease
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
-from upp.web.core import Door, door, form_of, go, page
+from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
 
 router = APIRouter(prefix="/team")
 
@@ -52,10 +52,36 @@ class team_door:
         if not d.is_team:
             self.cm.__exit__(None, None, None)
             raise HTTPException(303, headers={"Location": "/"})
+        apply_scope(d, self.request.cookies.get(SCOPE_COOKIE))
         return d
 
     def __exit__(self, *exc):
         return self.cm.__exit__(*exc)
+
+
+def apply_scope(d: Door, chosen: str | None) -> None:
+    """Narrow the request to the asset the caller chose in the scope selector (decision
+    0016). Row-level security still decides what is visible; the scope only chooses which
+    of the visible assets the asset screens open to. The portfolio screens read
+    all_properties; every other screen works on one asset, the chosen one or, before any
+    choice, the first by name."""
+    d.all_properties = list(d.team_properties)
+    if not d.all_properties:
+        return
+    target = None
+    if chosen and chosen != "portfolio":
+        try:
+            target = uuid.UUID(chosen)
+        except ValueError:
+            target = None
+    if target not in d.all_properties:
+        target = d.value(
+            "SELECT e.id FROM entity.entity e WHERE e.id = ANY(:p) "
+            "ORDER BY coalesce(e.display_name, e.legal_name), e.id LIMIT 1",
+            p=d.all_properties,
+        )
+    d.scope = target
+    d.team_properties = [target]
 
 
 def properties(d: Door) -> list[dict]:
@@ -76,9 +102,30 @@ def _today(tz: str) -> date:
     return datetime.now(ZoneInfo(tz)).date()
 
 
+def portfolio_properties(d: Door) -> list[dict]:
+    """Every asset the caller can see, for the scope selector and the portfolio."""
+    return [
+        dict(r)
+        for r in d.rows(
+            "SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name, "
+            "pp.primary_asset_class AS asset_class, pp.time_zone, pp.locality, pp.region "
+            "FROM entity.entity e JOIN inventory.property_profile pp ON pp.entity_id = e.id "
+            "WHERE e.id = ANY(:p) ORDER BY 3",
+            p=d.all_properties,
+        )
+    ]
+
+
 def _base(d: Door, nav: str) -> dict:
     props = properties(d)
-    return {"props": props, "prop": props[0] if props else None, "nav": nav, "nc": nav_counts(d)}
+    return {
+        "props": props,
+        "prop": props[0] if props else None,
+        "nav": nav,
+        "nc": nav_counts(d),
+        "assets": portfolio_properties(d),
+        "scope": d.scope,
+    }
 
 
 # Counts beside the rail's entries (decision 0015): the same figures the screens open to.
