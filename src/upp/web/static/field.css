@@ -58,3 +58,23 @@ body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
 .field .ftabs a[aria-current="page"] { color: var(--plum); font-weight: 600; }
 .field .ftabs a[aria-current="page"] i { border-color: var(--plum); background: #E9E2F2; }
 .field .flash { margin: 0 0 10px; }
+/* No signal and the queue (decision 0022) */
+.field .net { display: flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 13px; background: #F4ECD8; color: #5A4519; border-bottom: 1px solid #E6D9B8; }
+.field .net[hidden] { display: none; }
+.field .net.ok { background: var(--panel); color: var(--slate); }
+.field .net i { width: 8px; height: 8px; border-radius: 50%; background: #B98A2E; flex: none; }
+.field .report input[type="text"], .field .report textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--limestone); border-radius: 8px; font: inherit; font-size: 15px; box-sizing: border-box; }
+.field .report .big { margin-top: 14px; }
+.field .report .shot { position: relative; height: 120px; margin-top: 0; background: #FAF9F6; border-style: dashed; }
+.field .report .shot input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.field .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.field .chips label { position: relative; }
+.field .chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.field .chips span { display: inline-block; border: 1px solid var(--plum-soft); color: var(--plum); border-radius: 18px; padding: 9px 14px; font-size: 14px; min-height: 20px; }
+.field .chips input:checked + span { background: var(--plum); color: #FFFFFF; border-color: var(--plum); }
+.field .chips input:focus-visible + span { outline: 2px solid var(--bronze); outline-offset: 2px; }
+.field .ftabs a.plus i { width: 30px; height: 30px; margin-top: -6px; border-radius: 50%; background: var(--plum); border-color: var(--plum); }
+.field .net { position: sticky; top: 0; z-index: 20; }
+.field .saved-here { color: #5A4519; font-weight: 600; }
+.field li.queued .n { border-color: #B98A2E; color: #5A4519; }
+.field form[hidden], .field [hidden] { display: none !important; }

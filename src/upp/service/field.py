@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -85,27 +86,37 @@ def visit(session: Session, issue_id: uuid.UUID) -> Visit:
     return v
 
 
-def arrive(session: Session, issue_id: uuid.UUID, *, by_party: uuid.UUID) -> bool:
+def arrive(
+    session: Session, issue_id: uuid.UUID, *, by_party: uuid.UUID, at: datetime | None = None
+) -> bool:
     """Record arrival. Returns True when this also recorded the first response."""
     status = session.execute(
         text("SELECT status::text FROM service.service_issue WHERE id = :i"), {"i": issue_id}
     ).scalar_one()
     if visit(session, issue_id).arrived_at is not None:
         return False
-    _event(session, issue_id, "arrived", None, by_party, None)
+    _event(session, issue_id, "arrived", None, by_party, at)
     if status == "open":
-        respond(session, issue_id, note="Arrived on site.", by_party=by_party)
+        respond(session, issue_id, note="Arrived on site.", by_party=by_party, at=at)
         return True
     return False
 
 
-def note(session: Session, issue_id: uuid.UUID, kind: str, words: str, *, by_party) -> None:
+def note(
+    session: Session,
+    issue_id: uuid.UUID,
+    kind: str,
+    words: str,
+    *,
+    by_party,
+    at: datetime | None = None,
+) -> None:
     if kind not in ("found", "parts", "signed", "note_left"):
         raise ValueError(kind)
     words = words.strip()
     if not words:
         raise ValueError("A note needs words.")
-    _event(session, issue_id, kind, words, by_party, None)
+    _event(session, issue_id, kind, words, by_party, at)
 
 
 def add_photo(
@@ -116,6 +127,7 @@ def add_photo(
     content: bytes,
     media_type: str,
     by_party: uuid.UUID,
+    at: datetime | None = None,
 ) -> uuid.UUID:
     if media_type not in PHOTO_TYPES:
         raise ValueError("Photos are JPEG, PNG, WebP or HEIC.")
@@ -123,19 +135,26 @@ def add_photo(
         raise ValueError("A photo is up to 15 MB.")
     return session.execute(
         text(
-            "INSERT INTO service.issue_photo (issue_id, stage, media_type, content, by_party) "
-            "VALUES (:i, :s, :m, :c, :b) RETURNING id"
+            "INSERT INTO service.issue_photo (issue_id, stage, media_type, content, by_party, "
+            "taken_at) VALUES (:i, :s, :m, :c, :b, coalesce(:at, clock_timestamp())) RETURNING id"
         ),
-        {"i": issue_id, "s": stage, "m": media_type, "c": content, "b": by_party},
+        {"i": issue_id, "s": stage, "m": media_type, "c": content, "b": by_party, "at": at},
     ).scalar_one()
 
 
 def resolve_on_site(
-    session: Session, issue_id: uuid.UUID, *, words: str, by_party: uuid.UUID
+    session: Session,
+    issue_id: uuid.UUID,
+    *,
+    words: str,
+    by_party: uuid.UUID,
+    at: datetime | None = None,
 ) -> bool:
     """Resolve once every field step is done. Returns True when the resolution clock was
     met; raises FieldStepMissing naming what is still to do."""
     missing = visit(session, issue_id).missing
     if missing:
         raise FieldStepMissing(missing)
-    return resolve(session, issue_id, note=words.strip() or "Resolved on site.", by_party=by_party)
+    return resolve(
+        session, issue_id, note=words.strip() or "Resolved on site.", by_party=by_party, at=at
+    )

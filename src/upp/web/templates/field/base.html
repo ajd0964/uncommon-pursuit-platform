@@ -3,10 +3,11 @@
 {% block styles %}<link rel="stylesheet" href="/static/console.css"><link rel="stylesheet" href="/static/field.css">{% endblock %}
 {% block body %}
 <header class="fhead">
-  <div class="r"><a class="mark" href="/field"><b>The Uncommon Pursuit</b></a><span class="who">{{ me.name }}</span></div>
+  <div class="r"><a class="mark" href="/field"><b>The Uncommon Pursuit</b></a><span class="who">{{ me.name if me else '' }}</span></div>
   <h1>{% block heading %}{% endblock %}</h1>
   <p class="s">{% block sub %}{% endblock %}</p>
 </header>
+<div class="net" id="net" role="status" hidden><i></i><span></span></div>
 <main id="main" class="fbody">
   {% include "_flash.html" %}
   {% block main %}{% endblock %}
@@ -14,8 +15,9 @@
 {% block dock %}{% endblock %}
 <nav class="ftabs" aria-label="Field">
   <a href="/field" {% if tab == 'today' %}aria-current="page"{% endif %}><i></i>Today</a>
-  <a href="/team/requests" ><i></i>All requests</a>
-  <a href="/team" ><i></i>Console</a>
+  <a class="plus" href="/field/report" {% if tab == 'report' %}aria-current="page"{% endif %}><i></i>Report</a>
+  <a href="/team/requests"><i></i>All requests</a>
+  <a href="/team"><i></i>Console</a>
 </nav>
 <script src="/static/field.js" defer></script>
 {% endblock %}

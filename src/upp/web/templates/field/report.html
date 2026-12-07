@@ -1,0 +1,21 @@
+{% extends "field/base.html" %}
+{% block title %}Report something · field{% endblock %}
+{% block heading %}Report something{% endblock %}
+{% block sub %}{{ prop.name if prop else '' }} · saved with its clock the moment you save{% endblock %}
+{% block main %}
+<form class="report" method="post" action="/field/report" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <label class="big s shot">Take a photo<input type="file" name="photo" accept="image/*" capture="environment"></label>
+  <p class="lbl">Home site</p>
+  <input type="text" name="site" list="sites" inputmode="numeric" autocomplete="off" placeholder="Site number, or leave blank for a common area">
+  <datalist id="sites">{% for s in sites %}<option value="{{ s.code }}">{% endfor %}</datalist>
+  <p class="lbl">What is it</p>
+  <div class="chips" role="radiogroup">
+    {% for c in categories %}<label><input type="radio" name="category" value="{{ c.code }}" required {% if loop.first %}checked{% endif %}><span>{{ c.name }}</span></label>{% endfor %}
+  </div>
+  <p class="lbl">What you saw</p>
+  <textarea name="summary" rows="3" required maxlength="120" placeholder="One line a teammate can act on"></textarea>
+  <p class="t2">The clock comes from the category's standard and starts at the time this phone records it, even with no signal.</p>
+  <button class="big p" type="submit">Save request</button>
+</form>
+{% endblock %}
