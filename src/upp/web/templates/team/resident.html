@@ -1,130 +1,163 @@
 {% extends "team/base.html" %}
-{% from "team/_ui.html" import household_head, household_tabs %}
+{% from "team/_ui.html" import pct %}
 {% block title %}{{ a.names or a.reference }}{% endblock %}
 {% block main %}
-{% macro balance_card(cls) %}
-    <div class="card {{ cls }}">
-      <a class="open" href="/team/residents/{{ a.id }}/statement"><span class="eyebrow">Balance</span><span class="chev"></span></a>
-      <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
-      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</p>
-      {% if can_take_payment and a.status != 'ended' %}
-      <details class="u-mt-16px">
-        <summary class="linkbtn u-d-inline-block">Record a payment</summary>
-        <form class="u-mt-14px" method="post" action="/team/residents/{{ a.id }}/payment">
-          {% include "team/_csrf.html" %}
-          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
-          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
-          <div class="field"><button class="btn block" type="submit">Record payment</button></div>
-        </form>
-      </details>
-      {% endif %}
-    </div>
-{% endmacro %}
+{% set monthly_safe = monthly if monthly else none %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/scope/{{ a.property_id }}?next=/team/community">{{ a.shortcode }}</a><span>/</span><a href="/team/residents">Households</a><span>/</span><span aria-current="page">{% if a.site %}Home site {{ a.site }}{% else %}{{ a.reference }}{% endif %}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Household{% if a.site %} · home site {{ a.site }}{% endif %}</p>
+    <h1 class="serif">{{ a.names or a.reference }}</h1>
+    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span></p>
+  </div>
+  <div class="actions no-print">
+    <a class="btn quiet small" href="/team/residents/{{ a.id }}/statement">Statement</a>
+    {% if a.status == 'draft' and a.site %}<form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send the lease for signature</button></form>{% endif %}
+  </div>
+</header>
 
-{{ household_head(a, status_words) }}
-{{ household_tabs(a, 'overview') }}
+<nav class="rtabs" aria-label="{{ a.names or a.reference }}">
+  <a href="/team/residents/{{ a.id }}" aria-current="page">Overview</a>
+  <a href="/team/residents/{{ a.id }}/statement">Ledger <span>{{ line_count }}</span></a>
+  <a href="/team/residents/{{ a.id }}/lease">Lease and documents <span>{{ documents|length }}</span></a>
+  <a href="#service">Service <span>{{ requests|length }}</span></a>
+  <a href="#people">People <span>{{ people|length }}</span></a>
+  <a href="#activity">Activity</a>
+</nav>
 
 {% if problem == 'amount' %}<p class="note guidance u-mb-20px" role="alert">Please enter the amount received and how it was paid.</p>{% endif %}
 {% if problem == 'request' %}<p class="note guidance u-mb-20px" role="alert">Please choose what it is about, how it reached you, and write it in their words.</p>{% endif %}
 
-<div class="grid main-side">
-  <section class="stack-lg">
-    {{ balance_card("only-narrow-block") }}
-    <div class="card">
-      <dl class="facts">
-        <div><dt>Home site</dt><dd>{% if home_site %}<a class="link" href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a> <span class="muted small">{{ home_site.kind }}</span>{% else %}<span class="muted">None held</span>{% endif %}</dd></div>
-        <div><dt>Moved in</dt><dd>{% if home_site and home_site.since %}{{ home_site.since|day }}<span class="u-d-block muted small">{{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} years</span>{% else %}<span class="muted">Not on file</span>{% endif %}</dd></div>
-        <div><dt>Each month</dt><dd class="num">{{ monthly|money }}</dd></div>
-        <div><dt>Deposit held</dt><dd class="num">{{ deposit|money if deposit else '$0.00' }}</dd></div>
-      </dl>
-    </div>
+{% if a.status == 'pending_signature' %}
+<section class="pcard"><header><h2>Waiting for signature</h2></header>
+  <table class="t compact"><tbody>{% for s in signers %}<tr><td>{{ s.name }}</td><td class="r">{% if s.signed_at %}Signed {{ s.signed_at|clock(tz) }}{% else %}<span class="mini">Not yet signed</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% elif a.status == 'draft' and a.site %}
+<p class="nym-note u-mb-12px">The lease has not been sent yet. Send it and {{ signers|length > 1 and 'each resident' or 'they' }} can sign from their phone. Billing starts once it is signed.</p>
+{% elif welcome_due and not (moments.lease_execution_call and moments.lease_execution_email) %}
+<section class="pcard"><header><h2>Welcome Home · Moment Two</h2><span class="mini">The lease is signed. A personal call and an email are owed today.</span></header>
+  <div class="pbody actions">
+    {% for m, label in [('lease_execution_call', 'I called'), ('lease_execution_email', 'I sent the email')] %}
+    {% if moments[m] %}<span class="pill">{{ 'Called' if m.endswith('call') else 'Emailed' }} {{ moments[m].done_at|clock(tz) }}</span>
+    {% else %}<form method="post" action="/team/residents/{{ a.id }}/welcome">{% include "team/_csrf.html" %}<input type="hidden" name="moment" value="{{ m }}"><button class="btn small {{ '' if loop.first else 'quiet' }}" type="submit">{{ label }}</button></form>{% endif %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
-    {% if a.status == 'draft' and a.site %}
-    <div class="card band stack">
-      <p class="eyebrow">The lease</p>
-      <p class="u-fs-18px">The lease has not been sent yet. Send it and {{ signers|length > 1 and 'each resident' or 'they' }} can sign from their phone. Billing starts once it is signed.</p>
-      <form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn" type="submit">Send the lease for signature</button></form>
-    </div>
-    {% elif a.status == 'pending_signature' %}
-    <div class="card stack">
-      <p class="eyebrow">Waiting for signature</p>
-      <ul class="list flush">
-        {% for s in signers %}<li class="item"><span class="what"><span class="title">{{ s.name }}</span></span><span class="end small {{ '' if s.signed_at else 'muted' }}">{% if s.signed_at %}Signed {{ s.signed_at|clock(tz) }}{% else %}Not yet signed{% endif %}</span></li>{% endfor %}
-      </ul>
-    </div>
-    {% elif welcome_due and not (moments.lease_execution_call and moments.lease_execution_email) %}
-    <div class="card band stack">
-      <p class="eyebrow">Welcome Home · Moment Two</p>
-      <p class="u-fs-18px">The lease is signed. A personal call and an email are owed today.</p>
-      <div class="actions">
-        {% for m, label in [('lease_execution_call', 'I called'), ('lease_execution_email', 'I sent the email')] %}
-        {% if moments[m] %}<span class="pill line">{{ 'Called' if m.endswith('call') else 'Emailed' }} {{ moments[m].done_at|clock(tz) }}</span>
-        {% else %}<form method="post" action="/team/residents/{{ a.id }}/welcome">{% include "team/_csrf.html" %}<input type="hidden" name="moment" value="{{ m }}"><button class="btn {{ '' if loop.first else 'quiet' }}" type="submit">{{ label }}</button></form>{% endif %}
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-
-    <div>
-      <div class="row u-mb-6px"><h2>Account</h2><a class="link small" href="/team/residents/{{ a.id }}/statement">Full statement</a></div>
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Ledger</h2><span class="mini">Newest first · resident receivable</span><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">All {{ line_count }} lines</a></header>
       {% if recent %}
-      <ul class="list flush">
-        {% for x in recent %}{% set carried = x.narration.startswith('Opening balance') %}
-        <li class="item"><span class="what"><span class="title">{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|replace('_', ' ') }}{% else %}{{ x.narration }}{% endif %}</span><span class="meta">{{ x.at|day }}{% if carried %} · from Rent Manager at conversion{% endif %}</span></span><span class="end num">{{ '' if x.amount > 0 else '−' }}{{ x.amount|abs|money }}</span></li>
-        {% endfor %}
-      </ul>
-      {% if more_lines %}<p class="u-mt-10px"><a class="link small" href="/team/residents/{{ a.id }}/statement">{{ more_lines }} earlier line{{ '' if more_lines == 1 else 's' }}</a></p>{% endif %}
-      {% else %}<p class="muted">Nothing on the account yet.</p>{% endif %}
-    </div>
+      <div class="tscroll">
+      <table class="t">
+        <thead><tr><th>Date</th><th class="hp">Type</th><th>Description</th><th class="hp">Entry</th><th class="r">Charge</th><th class="r">Payment</th><th class="r">Balance</th><th class="hp">By</th></tr></thead>
+        <tbody>
+          {% for x in recent %}{% set carried = x.narration.startswith('Opening balance') %}
+          <tr><td>{{ x.at|day('short') }}</td>
+            <td class="hp"><span class="pill src-{{ 'carried' if carried else ('payment' if x.amount < 0 else 'charge') }}">{{ 'Carried' if carried else ('Payment' if x.method else ('Credit' if x.amount < 0 else 'Charge')) }}</span></td>
+            <td class="wrap">{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}{{ x.method|replace('_', ' ')|capitalize }}{% if x.ref %} · {{ x.ref }}{% endif %}{% else %}{{ x.narration }}{% endif %}</td>
+            <td class="hp"><a href="/team/ledger/entry/{{ x.id }}">{{ x.transaction_no or x.id }}</a></td>
+            <td class="r">{{ x.amount|money if x.amount > 0 else '' }}</td>
+            <td class="r">{{ (-x.amount)|money if x.amount < 0 else '' }}</td>
+            <td class="r">{{ x.running|money }}</td>
+            <td class="hp mini">{% if carried %}Conversion{% else %}{{ x.posted_by or '—' }}{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <footer class="tf">{{ recent|length }} of {{ line_count }} lines · the balance is the sum of the journal's receivable lines for lease {{ a.reference }}.{% if more_lines %} <a href="/team/residents/{{ a.id }}/statement">{{ more_lines }} earlier line{{ '' if more_lines == 1 else 's' }}</a>{% endif %}</footer>
+      {% else %}<p class="pbody mini">Nothing on the account yet. Charges appear once the lease is signed and billed.</p>{% endif %}
+    </section>
 
-    <div>
-      <h2 class="u-mb-6px">Household</h2>
-      {% if people %}
-      <ul class="list flush">
-        {% for p in people %}
-        <li class="item stackable"><span class="what"><span class="title">{{ p.name }}{% if p.preferred_name %} <span class="muted">({{ p.preferred_name }})</span>{% endif %}</span>
-          <span class="meta">{{ p.role|capitalize if p.role != 'lessee' else 'Resident on the lease' }} since {{ p.since|day }}</span></span>
-          <span class="end small">{% for c in p.contacts %}<span class="u-d-block">{{ c.value }}</span>{% else %}<span class="muted">No phone or email on file</span>{% endfor %}</span></li>
-        {% endfor %}
-      </ul>
-      {% else %}<p class="muted">No one is named on this lease.</p>{% endif %}
-    </div>
-
-    <div>
-      <h2 class="u-mb-6px">Requests</h2>
+    <section class="pcard" id="service">
+      <header><h2>Service</h2><span class="mini">{{ requests|length }} requests</span></header>
       {% if requests %}
-      <ul class="list flush">{% for r in requests %}<li><a class="item" href="/team/requests/{{ r.id }}"><span class="what"><span class="title">{{ r.summary }}</span><span class="meta">{{ r.reported_at|clock(tz) }}</span></span><span class="end small">{{ r.status|replace('_', ' ')|capitalize }}<span class="chev"></span></span></a></li>{% endfor %}</ul>
-      {% else %}<p class="muted">None so far.</p>{% endif %}
-      <details class="u-mt-14px">
-        <summary class="linkbtn u-d-inline-block">Record a request for them</summary>
-        <form method="post" action="/team/residents/{{ a.id }}/request" class="card u-mt-14px">
+      <div class="tscroll">
+      <table class="t">
+        <thead><tr><th>Subject</th><th class="hp">Category</th><th>Opened</th><th>Clock</th><th>Status</th></tr></thead>
+        <tbody>{% for r in requests %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a></td><td class="hp">{{ r.category|replace('_', ' ')|capitalize }}</td><td>{{ r.reported_at|day('short') }}</td><td>{% if r.response_late %}<span class="pill urgent">Late</span>{% elif r.responded_at %}<span class="pill ok">On time</span>{% elif r.response_due %}<span class="pill">Running</span>{% else %}<span class="mini">No clock</span>{% endif %}</td><td>{{ r.status|replace('_', ' ')|capitalize }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      {% else %}<p class="pbody mini">No requests so far.</p>{% endif %}
+      <details class="pbody">
+        <summary class="link small">Record a request for them</summary>
+        <form method="post" action="/team/residents/{{ a.id }}/request" class="u-mt-10px">
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">What is it about</span><select class="select" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">How it reached you</span><select class="select" name="channel">{% for k, l in channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">In their words</span><textarea class="textarea" name="their_words" required></textarea><span class="hint">Write it the way they said it. The response clock starts when you save.</span></label>
-          <div class="field"><button class="btn" type="submit">Save request</button></div>
+          <div class="field"><button class="btn small" type="submit">Save request</button></div>
         </form>
       </details>
-    </div>
-  </section>
+    </section>
 
-  <aside class="stack">
-    {{ balance_card("only-wide-rail") }}
-    <div class="card">
-      <ul class="list flush">
-        {% if a.site %}<li><a class="item u-minh-44px u-p-10px-0" href="/team/sites/{{ a.site_id }}"><span class="what"><span class="eyebrow">Home site</span><span class="title u-mt-2px">{{ a.site }}</span></span><span class="end"><span class="chev"></span></span></a></li>{% endif %}
-        <li><a class="item u-minh-44px u-p-10px-0" href="/team/residents/{{ a.id }}/lease"><span class="what"><span class="eyebrow">Lease</span><span class="title u-mt-2px">{% if lease and lease.starts %}From {{ lease.starts|day }}{% if lease.ends %} to {{ lease.ends|day }}{% endif %}{% else %}{{ status_words[a.status] }}{% endif %}</span></span><span class="end"><span class="chev"></span></span></a></li>
-        <li><a class="item u-minh-44px u-p-10px-0" href="/team/residents/{{ a.id }}/lease"><span class="what"><span class="eyebrow">Documents</span><span class="title u-mt-2px">{{ documents|length }} filed</span></span><span class="end"><span class="chev"></span></span></a></li>
-      </ul>
-    </div>
-    {% if charges %}
-    <div class="card">
-      <p class="eyebrow">Each month</p>
-      <ul class="list flush u-mt-6px">{% for c in charges %}<li class="item u-minh-44px u-p-10px-0"><span class="what">{{ charge_label(c.code, c.description) }}</span><span class="end num">{{ c.amount|money }}</span></li>{% endfor %}
-        <li class="item u-minh-44px u-p-10px-0"><span class="what title">Total</span><span class="end num title">{{ monthly|money }}</span></li></ul>
-    </div>
-    {% endif %}
+    <section class="pcard" id="activity">
+      <header><h2>Activity</h2><span class="mini">Changes to this household's lease, requests and documents</span></header>
+      {% if activity %}
+      <ul class="feed">{% for x in activity %}<li class="{{ x.kind }}"><a href="{{ x.href }}"><b>{{ x.what }}</b><span class="mini">{{ x.who }}{% if x.why %} · {{ x.why }}{% endif %} · {{ x.day|day }}, {{ x.at.strftime('%-I:%M %p') }}</span></a></li>{% endfor %}</ul>
+      {% else %}<p class="pbody mini">No changes recorded since the conversion.</p>{% endif %}
+    </section>
+  </div>
+
+  <aside class="colstack rail-first">
+    <section class="pcard">
+      <header><h2>Balance</h2><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">Statement</a></header>
+      <div class="pbody">
+        <p class="figure-lg">{{ a.balance|money }}</p>
+        <p class="mini">{% if a.balance > 0 %}Owed today{% if monthly %} · {{ '%.1f'|format(a.balance / monthly) }} months of charges{% endif %}{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</p>
+        {% if aged %}
+        <svg class="stack" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Balance by age">{% set ns = namespace(x=0) %}{% for r in aged.rows if r.amount > 0 %}{% set w = (100 * r.amount / aged.owed)|float %}<rect class="age-{{ r.key }}" x="{{ '%.2f'|format(ns.x) }}" y="0" height="8" width="{{ '%.2f'|format([w - 0.4, 0.4]|max) }}"/>{% set ns.x = ns.x + w %}{% endfor %}</svg>
+        <p class="legend">{% for r in aged.rows if r.amount > 0 %}<span><i class="age-{{ r.key }}"></i>{{ r.label }} {{ r.amount|money }}</span>{% endfor %}</p>
+        {% endif %}
+      </div>
+      <dl class="kv">
+        <div><dt>Last payment</dt><dd>{% if last_payment %}{{ (-last_payment.amount)|money }} · {{ last_payment.at|day('short') }}{% else %}None on the platform{% endif %}</dd></div>
+        <div><dt>Each month</dt><dd>{{ monthly|money }}</dd></div>
+        <div><dt>Deposit held</dt><dd>{{ deposit|money if deposit else '$0.00' }}</dd></div>
+      </dl>
+      {% if can_take_payment and a.status != 'ended' %}
+      <details class="pbody">
+        <summary class="link small">Record a payment</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/payment">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
+          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
+          <div class="field"><button class="btn small" type="submit">Record payment</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    <section class="pcard">
+      <header><h2>Lease</h2><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/lease">{{ a.reference }}</a></header>
+      <dl class="kv">
+        <div><dt>Status</dt><dd>{{ status_words[a.status] }}</dd></div>
+        <div><dt>Term</dt><dd>{% if lease and lease.starts %}{{ lease.starts|day }}{% if lease.ends %} to {{ lease.ends|day }}{% elif lease.month_to_month %} · month to month{% endif %}{% else %}Not on file{% endif %}</dd></div>
+        <div><dt>Version</dt><dd>{% if lease %}{{ lease.version }} · {{ lease.kind|replace('_', ' ') }}{% else %}—{% endif %}</dd></div>
+        {% for c in charges %}<div><dt>{{ charge_label(c.code, c.description) }}</dt><dd>{{ c.amount|money }}</dd></div>{% endfor %}
+        <div><dt>Signed</dt><dd>{% set signed = signers|selectattr('signed_at')|list|length %}{{ signed }} of {{ signers|length }} residents</dd></div>
+        <div><dt>Documents</dt><dd><a href="/team/residents/{{ a.id }}/lease">{{ documents|length }} filed</a></dd></div>
+      </dl>
+    </section>
+
+    <section class="pcard">
+      <header><h2>Home site</h2>{% if home_site %}<span class="sp"></span><a class="link small" href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a>{% endif %}</header>
+      <dl class="kv">
+        {% if home_site %}<div><dt>Site</dt><dd><a href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a> · {{ home_site.kind }}</dd></div>
+        <div><dt>Held since</dt><dd>{{ home_site.since|day if home_site.since else 'Not on file' }}</dd></div>
+        {% else %}<div><dt>Site</dt><dd class="muted">None held</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section class="pcard" id="people">
+      <header><h2>People</h2><span class="mini">Household</span></header>
+      {% if people %}
+      <dl class="kv">{% for p in people %}<div><dt>{{ p.name }}{% if p.preferred_name %} ({{ p.preferred_name }}){% endif %} <span class="mini">· {{ 'on lease' if p.role == 'lessee' else p.role|replace('_', ' ') }}</span></dt><dd>{% for c in p.contacts %}<span class="u-d-block">{{ c.value }}</span>{% else %}<span class="mini">No phone or email</span>{% endfor %}</dd></div>{% endfor %}</dl>
+      {% else %}<p class="pbody mini">No one is named on this lease.</p>{% endif %}
+    </section>
   </aside>
 </div>
 {% endblock %}
