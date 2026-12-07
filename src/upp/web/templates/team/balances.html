@@ -35,7 +35,8 @@
     <div class="card">
       <p class="eyebrow">How it adds up</p>
       <div class="equation u-mt-8px">
-        <div class="item"><span class="what">Owed by {{ count }} household{{ '' if count == 1 else 's' }}</span><span class="end num">{{ owed|money }}</span></div>
+        <div class="item"><span class="what">Owed by {{ count - former_count }} current household{{ '' if count - former_count == 1 else 's' }}</span><span class="end num">{{ (owed - former_owed)|money }}</span></div>
+        <div class="item"><span class="what">Owed by {{ former_count }} former resident{{ '' if former_count == 1 else 's' }}</span><span class="end num">{{ former_owed|money }}</span></div>
         <div class="item"><span class="what">Credits on {{ credit_count }} household{{ '' if credit_count == 1 else 's' }}</span><span class="end num">{{ credits|money }}</span></div>
         {% if unassigned %}<div class="item"><span class="what">On the ledger, not on any household<span class="meta">Carried from conversion and named there</span></span><span class="end num">{{ unassigned|money }}</span></div>{% endif %}
         <div class="item total"><span class="what">Resident receivables, per the ledger</span><span class="end num">{{ receivable|money }}</span></div>

@@ -58,8 +58,11 @@ def test_the_open_balance_adds_up_to_the_ledger(world):
     )
     assert money(receivable) in body  # the ledger's total
     assert money(owed) in body  # the households' total, drilled into
-    # Today's figure opens this screen.
-    assert 'href="/team/balances"' in team.get("/team").text
+    # Today's figure opens this screen and is the same figure, former residents included.
+    today = team.get("/team").text
+    assert 'href="/team/balances"' in today
+    assert money(owed) in text_of(today)
+    assert "former resident" in body
 
 
 def test_every_household_row_opens_its_statement_with_the_carried_balance(world):

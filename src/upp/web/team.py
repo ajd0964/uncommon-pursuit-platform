@@ -193,7 +193,9 @@ def today(request: Request):
         welcome = [w for w in welcome if not (w["called"] and w["emailed"])]
         drafts = [r for r in everyone if r["status"] == "draft"]
         pending = [r for r in everyone if r["status"] == "pending_signature"]
-        owing = [r for r in everyone if r["balance"] > 0]
+        # Everyone who owes, former residents included, so the figure is the one the open
+        # balance screen opens to (decision 0012).
+        owing = residents(d, show="owing")
         open_requests = d.value(
             "SELECT count(*) FROM service.service_issue WHERE property_id = ANY(:p) "
             "AND status IN ('open', 'responded')",

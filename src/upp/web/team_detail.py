@@ -214,6 +214,8 @@ def balances(request: Request, q: str = ""):
         owing = sorted((r for r in everyone if r["balance"] > 0), key=lambda r: -r["balance"])
         credit = [r for r in everyone if r["balance"] < 0]
         owed = sum((r["balance"] for r in owing), ZERO)
+        former = [r for r in owing if not r["site"] or r["status"] == "ended"]
+        former_owed = sum((r["balance"] for r in former), ZERO)
         credits = sum((r["balance"] for r in credit), ZERO)
         receivable = d.value(
             "SELECT coalesce(sum(signed_amount), 0) FROM ledger.journal_line "
@@ -243,6 +245,8 @@ def balances(request: Request, q: str = ""):
             owed=owed,
             credits=credits,
             credit_count=len(credit),
+            former_count=len(former),
+            former_owed=former_owed,
             receivable=receivable,
             unassigned=unassigned,
             largest=largest,
