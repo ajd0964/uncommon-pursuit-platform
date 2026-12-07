@@ -269,7 +269,13 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             "ORDER BY amount DESC",
             a=agreement_id,
         )
-        from upp.web.team_detail import documents_for, household, lease_summary, statement_lines
+        from upp.web.team_detail import (
+            documents_for,
+            household,
+            lease_summary,
+            site_of,
+            statement_lines,
+        )
 
         lines = statement_lines(d, agreement_id)
         deposit = d.value(
@@ -307,6 +313,8 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             recent=list(reversed(lines))[:6],
             more_lines=max(len(lines) - 6, 0),
             people=household(d, agreement_id),
+            home_site=site_of(d, agreement_id),
+            today_local=_today(prop["time_zone"]),
             lease=lease_summary(d, agreement_id),
             documents=documents_for(d, agreement_id),
             deposit=deposit,

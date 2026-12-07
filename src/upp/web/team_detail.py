@@ -14,8 +14,9 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from sqlalchemy import text
 
-from upp.web.core import Door, page
+from upp.web.core import Door, form_of, go, page
 from upp.web.team import (
     RESIDENTS_SQL,
     STATUS_WORDS,
@@ -57,14 +58,50 @@ def _prop_or_404(d: Door, property_id: uuid.UUID | None = None) -> dict:
 # The community ------------------------------------------------------------------------------
 
 
+UTILITY_WORDS = {
+    "community_billed": "Billed by the community",
+    "submetered": "Submetered",
+    "resident_direct": "Resident pays the provider",
+    "included": "Included in rent",
+    "not_available": "Not available",
+}
+UTILITIES = [
+    ("water", "Water"),
+    ("sewer", "Sewer"),
+    ("electric", "Electric"),
+    ("gas", "Gas"),
+    ("trash", "Trash"),
+]
+TENURE_BANDS = [
+    (0, 1, "Under a year"),
+    (1, 5, "1 to 5 years"),
+    (5, 10, "5 to 10 years"),
+    (10, 20, "10 to 20 years"),
+    (20, 200, "20 years or more"),
+]
+INCOME_TYPES = ("OPERATING_REVENUE", "NON_OPERATING_REVENUE")
+EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE", "OTHER_EXPENSE")
+
+
 def _community(d: Door, prop: dict) -> dict:
-    """The property's profile and its figures, all from the record of truth."""
+    """The community's particulars and its figures, all from the record of truth
+    (decision 0014). Every section traces to what the cohort shows on a community record,
+    or to a canon standard where the cohort shows nothing."""
+    today = _today_at(prop)
     profile = dict(
         d.row(
-            "SELECT e.shortcode, e.legal_name, e.display_name, pp.* FROM entity.entity e "
-            "JOIN inventory.property_profile pp ON pp.entity_id = e.id WHERE e.id = :p",
+            "SELECT e.shortcode, e.legal_name, e.display_name, e.formed_on, pp.* "
+            "FROM entity.entity e JOIN inventory.property_profile pp ON pp.entity_id = e.id "
+            "WHERE e.id = :p",
             p=prop["id"],
         )
+    )
+    profile["address_on_file"] = profile["address_line1"] != "On file"
+    owners = d.rows(
+        "SELECT coalesce(e.display_name, e.legal_name) AS name, e.shortcode, o.percentage "
+        "FROM entity.ownership o JOIN entity.entity e ON e.id = o.parent_id "
+        "WHERE o.child_id = :p AND o.valid @> current_date ORDER BY o.percentage DESC",
+        p=prop["id"],
     )
     sites = d.rows(
         "SELECT c.code, c.name, count(s.id) AS total, "
@@ -76,13 +113,41 @@ def _community(d: Door, prop: dict) -> dict:
         "GROUP BY c.code, c.name ORDER BY c.name",
         p=prop["id"],
     )
-    money = d.row(
+    site_map = sorted(
+        (dict(r) for r in d.rows(SITES_SQL, props=[prop["id"]])),
+        key=lambda r: _site_key(r["code"]),
+    )
+    homes = d.row(
+        "SELECT count(*) AS placed, count(*) FILTER (WHERE h.owner_entity_id IS NOT NULL) "
+        "AS community_owned, count(*) FILTER (WHERE h.owner_party_id IS NOT NULL) "
+        "AS resident_owned FROM inventory.home_placement hp JOIN inventory.home h "
+        "ON h.id = hp.home_id JOIN inventory.space s ON s.id = hp.lot_id "
+        "WHERE s.property_id = :p AND hp.valid @> current_date",
+        p=prop["id"],
+    )
+    books = d.row(
         "SELECT "
         " coalesce(sum(signed_amount) FILTER (WHERE account_type = 'RECEIVABLE'), 0) "
         "   AS receivable, "
-        " coalesce(sum(signed_amount) FILTER (WHERE account_type = 'BANK'), 0) AS cash "
-        "FROM ledger.journal_line WHERE property_id = :p",
+        " coalesce(sum(signed_amount) FILTER (WHERE account_type = 'BANK'), 0) AS cash, "
+        " -coalesce(sum(signed_amount) FILTER (WHERE account_type::text = ANY(:inc) "
+        "   AND transaction_date >= :y), 0) AS income, "
+        " coalesce(sum(signed_amount) FILTER (WHERE account_type::text = ANY(:exp) "
+        "   AND transaction_date >= :y), 0) AS expense "
+        "FROM ledger.journal_line WHERE entity_id = :p",
         p=prop["id"],
+        inc=list(INCOME_TYPES),
+        exp=list(EXPENSE_TYPES),
+        y=date(today.year, 1, 1),
+    )
+    income_lines = d.rows(
+        "SELECT acc.name, -sum(j.signed_amount) AS amount FROM ledger.journal_line j "
+        "JOIN ledger.account acc ON acc.id = j.account_id WHERE j.entity_id = :p "
+        "AND j.account_type::text = ANY(:inc) AND j.transaction_date >= :y "
+        "GROUP BY acc.name HAVING sum(j.signed_amount) <> 0 ORDER BY 2 DESC LIMIT 5",
+        p=prop["id"],
+        inc=list(INCOME_TYPES),
+        y=date(today.year, 1, 1),
     )
     deposits = d.value(
         "SELECT -coalesce(sum(j.signed_amount), 0) FROM ledger.journal_line j "
@@ -105,28 +170,82 @@ def _community(d: Door, prop: dict) -> dict:
             p=prop["id"],
         )
     }
-    open_requests = d.value(
-        "SELECT count(*) FROM service.service_issue WHERE property_id = :p "
-        "AND status IN ('open', 'responded')",
+    since = [r["lower_at"].date() for r in site_map if r["agreement_id"] and r["lower_at"]]
+    years = [(today - s).days / 365.25 for s in since]
+    tenure = [
+        {"label": label, "count": sum(1 for y in years if lo <= y < hi)}
+        for lo, hi, label in TENURE_BANDS
+    ]
+    service = d.row(
+        "SELECT count(*) FILTER (WHERE i.status IN ('open', 'responded')) AS open, "
+        "count(*) FILTER (WHERE i.reported_at >= now() - interval '90 days') AS recent, "
+        "count(*) FILTER (WHERE i.response_due IS NOT NULL AND (i.responded_at IS NOT NULL "
+        " OR c.response_late)) AS clocked, "
+        "count(*) FILTER (WHERE i.response_due IS NOT NULL AND i.responded_at IS NOT NULL "
+        " AND NOT c.response_late) AS met "
+        "FROM service.service_issue i JOIN service.issue_clock c ON c.id = i.id "
+        "WHERE i.property_id = :p",
+        p=prop["id"],
+    )
+    team = d.rows(
+        "SELECT concat_ws(' ', p.given_name, p.family_name) AS name, lower(r.valid) AS since "
+        "FROM identity.party_role r JOIN identity.party p ON p.id = r.party_id "
+        "WHERE r.entity_id = :p AND r.role = 'team_member' AND r.valid @> now() "
+        "ORDER BY lower(r.valid)",
+        p=prop["id"],
+    )
+    documents = d.rows(
+        "SELECT d.id, d.title, d.filed_at, rc.category AS kind FROM governance.document d "
+        "LEFT JOIN governance.retention_class rc ON rc.code = d.retention_class "
+        "WHERE d.entity_id = :p AND d.status = 'active' ORDER BY d.filed_at DESC LIMIT 6",
+        p=prop["id"],
+    )
+    document_count = d.value(
+        "SELECT count(*) FROM governance.document WHERE entity_id = :p AND status = 'active'",
         p=prop["id"],
     )
     total = sum(s["total"] for s in sites)
     occupied = sum(s["occupied"] for s in sites)
     return {
         "profile": profile,
+        "owners": owners,
         "sites": sites,
+        "site_map": site_map,
+        "homes": homes,
         "total": total,
         "occupied": occupied,
         "vacant": total - occupied,
         "occupancy": (Decimal(occupied) / total * 100) if total else ZERO,
-        "receivable": money["receivable"],
-        "cash": money["cash"],
+        "receivable": books["receivable"],
+        "cash": books["cash"],
+        "income": books["income"],
+        "expense": books["expense"],
+        "noi": books["income"] - books["expense"],
+        "income_lines": income_lines,
+        "year": today.year,
         "deposits": deposits,
         "rent_roll": rent_roll,
+        "per_site": (rent_roll / occupied) if occupied else ZERO,
         "leases": leases,
-        "open_requests": open_requests,
+        "tenure": tenure,
+        "tenure_avg": (sum(years) / len(years)) if years else None,
+        "tenure_long": max(years) if years else None,
+        "service": service,
+        "team": team,
+        "documents": documents,
+        "document_count": document_count,
+        "utilities": [(k, label, profile[k]) for k, label in UTILITIES],
+        "any_utility": any(profile[k] for k, _ in UTILITIES),
+        "utility_words": UTILITY_WORDS,
         "class_words": ASSET_CLASS_WORDS[profile["primary_asset_class"]],
     }
+
+
+def _today_at(prop: dict) -> date:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo(prop["time_zone"])).date()
 
 
 @router.get("/community")
@@ -135,6 +254,7 @@ def community(request: Request):
         prop = _prop_or_404(d)
         c = _community(d, prop)
         owing = residents(d, show="owing")
+        owed = sum((r["balance"] for r in owing), ZERO)
         return page(
             request,
             "team/community.html",
@@ -143,9 +263,99 @@ def community(request: Request):
             c=c,
             top_owing=owing[:5],
             owing_count=len(owing),
-            owed=sum((r["balance"] for r in owing), ZERO),
+            owed=owed,
+            owed_months=(owed / c["rent_roll"]) if c["rent_roll"] else None,
             status_words=STATUS_WORDS,
         )
+
+
+@router.get("/community/edit")
+def community_edit(request: Request):
+    with team_door(request) as d:
+        prop = _prop_or_404(d)
+        c = _community(d, prop)
+        return page(
+            request,
+            "team/community_edit.html",
+            d,
+            **_base(d, "community"),
+            c=c,
+            utility_choices=list(UTILITY_WORDS.items()),
+            problem=request.query_params.get("problem"),
+        )
+
+
+@router.post("/community/edit")
+async def community_save(request: Request):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        prop = _prop_or_404(d)
+
+        def text_or_none(key, limit=200):
+            v = (form.get(key) or "").strip()
+            return v[:limit] if v else None
+
+        def number(key, kind):
+            v = (form.get(key) or "").replace(",", "").strip()
+            if not v:
+                return None
+            try:
+                return kind(v)
+            except (ValueError, ArithmeticError):
+                raise _Problem from None
+
+        try:
+            year = number("opened_year", int)
+            acres = number("acreage", Decimal)
+            if year is not None and not 1800 <= year <= 2200:
+                raise _Problem
+            if acres is not None and acres <= 0:
+                raise _Problem
+            website = text_or_none("website")
+            if website and not website.startswith("https://"):
+                website = "https://" + website.removeprefix("http://")
+        except _Problem:
+            return go("/team/community/edit?problem=number")
+        address = {
+            k: text_or_none(k)
+            for k in ("address_line1", "address_line2", "locality", "postal_code")
+        }
+        values = {
+            **{k: v for k, v in address.items() if k != "address_line2" and v},
+            "address_line2": address["address_line2"],
+            "opened_year": year,
+            "acreage": acres,
+            "age_qualified": {"yes": True, "no": False}.get(form.get("age_qualified") or ""),
+            "office_phone": text_or_none("office_phone", 40),
+            "website": website,
+            "description": text_or_none("description", 2000),
+            "amenities": [
+                a.strip()
+                for a in (form.get("amenities") or "").replace("\r", "").split("\n")
+                if a.strip()
+            ][:40],
+        }
+        for key, _ in UTILITIES:
+            v = form.get(key) or ""
+            values[key] = v if v in UTILITY_WORDS else None
+        sets = ", ".join(
+            f"{k} = CAST(:{k} AS inventory.utility_service)"
+            if k in dict(UTILITIES)
+            else f"{k} = :{k}"
+            for k in values
+        )
+        d.session.execute(
+            text(
+                f"UPDATE inventory.property_profile SET {sets}, profile_updated_at = now() "
+                "WHERE entity_id = :p"
+            ),
+            {**values, "p": prop["id"]},
+        )
+    return go("/team/community", "profile_saved")
+
+
+class _Problem(Exception):
+    pass
 
 
 @router.get("/community/books")
@@ -617,9 +827,11 @@ def household(d: Door, agreement_id: uuid.UUID) -> list[dict]:
 
 def site_of(d: Door, agreement_id: uuid.UUID):
     return d.row(
-        "SELECT sp.id, sp.code, c.name AS kind FROM agreement.agreement_space x "
+        "SELECT sp.id, sp.code, c.name AS kind, lower(oc.during) AS since "
+        "FROM agreement.agreement_space x "
         "JOIN inventory.space sp ON sp.id = x.space_id JOIN inventory.space_category c "
-        "ON c.id = sp.category_id WHERE x.agreement_id = :a ORDER BY sp.code LIMIT 1",
+        "ON c.id = sp.category_id JOIN inventory.occupancy_claim oc ON oc.id = x.claim_id "
+        "WHERE x.agreement_id = :a ORDER BY sp.code LIMIT 1",
         a=agreement_id,
     )
 

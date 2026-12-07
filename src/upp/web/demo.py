@@ -29,6 +29,8 @@ from upp.agreement.signing import send_lease, sign_lease, signing_packet
 from upp.config import environment
 from upp.conversion import convert, load_pull
 from upp.db import make_engine
+from upp.entity.models import EntityKind
+from upp.entity.service import create_entity, record_ownership
 from upp.identity.service import create_account, create_person, grant_role, sign_in
 from upp.ledger import ledger_engine
 from upp.ledger.books import use_books
@@ -350,9 +352,26 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         s.execute(
             text(
                 "UPDATE inventory.property_profile SET address_line1 = '1 Kingsbrook Drive', "
-                "locality = 'Demonstration', postal_code = '00000' WHERE entity_id = :p"
+                "locality = 'Demonstration', postal_code = '00000', opened_year = 1972, "
+                "acreage = 41.5, age_qualified = false, office_phone = '(555) 010-0100', "
+                "description = 'A synthetic community for demonstration: tree-lined streets "
+                "around a central green, a clubhouse and pool, and residents who have stayed "
+                "for decades.', amenities = ARRAY['Clubhouse', 'Pool', 'Playground', "
+                "'Storm shelter', 'Walking trail'], water = 'submetered', sewer = "
+                "'community_billed', electric = 'resident_direct', gas = 'resident_direct', "
+                "trash = 'community_billed' WHERE entity_id = :p"
             ),
             {"p": prop},
+        )
+        # An invented owning entity, so ownership can be shown.
+        owner = create_entity(
+            s,
+            shortcode="KBH",
+            legal_name="Kingsbrook Demonstration Holdings LLC",
+            kind=EntityKind.SPE,
+        ).id
+        record_ownership(
+            s, parent_id=owner, child_id=prop, percentage="100", start=date(2020, 1, 1)
         )
         parties = s.execute(
             text(

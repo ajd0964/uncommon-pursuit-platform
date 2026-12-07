@@ -118,7 +118,7 @@ a.item:hover { background: color-mix(in srgb, var(--limestone) 35%, transparent)
 .item .meta { color: var(--slate); font-size: 14px; margin-top: 2px; }
 .item .end { text-align: right; flex: none; }
 .item.stackable { flex-wrap: wrap; }
-@media (max-width: 767px) { .item.stackable .what { flex: 1 1 100%; } .item.stackable .end { margin-left: 16px; } }
+@media (max-width: 767px) { .item.stackable .what { flex: 1 1 100%; } .item.stackable .end { margin-left: 0; text-align: left; } }
 .chev::after { content: ""; display: inline-block; width: 7px; height: 7px; border-right: 1.5px solid var(--slate); border-top: 1.5px solid var(--slate); transform: rotate(45deg); margin-left: 10px; vertical-align: 2px; }
 
 .pill { display: inline-block; font-size: 12px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: var(--limestone); color: var(--charcoal); white-space: nowrap; }
@@ -373,6 +373,23 @@ a.tile:hover { border-color: var(--bronze); background: color-mix(in srgb, var(-
   .console .shell { padding: 0 !important; }
   .page { padding: 0 !important; max-width: none; }
   body { background: #fff; }
+}
+
+/* The community screen (decision 0014) ------------------------------------------------- */
+.band-grid { display: grid; gap: 18px; }
+.tiles.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sitemap { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.sitemap a { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 7px; font-size: 10px; font-weight: 500; letter-spacing: -0.01em; transition: transform 120ms var(--ease), box-shadow 120ms var(--ease); }
+.sitemap a.occupied { background: var(--noir); color: var(--cream); }
+.sitemap a.owes { background: var(--bronze); color: var(--cream); }
+.sitemap a.open { background: transparent; color: var(--slate); box-shadow: inset 0 0 0 1px var(--limestone); }
+.sitemap a:hover { transform: scale(1.12); box-shadow: 0 0 0 2px var(--brass); }
+.legend i.bronze { background: var(--bronze); }
+.legend i.line { background: transparent; box-shadow: inset 0 0 0 1px var(--slate); }
+.equation-total { border-top: 1px solid var(--noir) !important; }
+@media (min-width: 768px) {
+  .band-grid { grid-template-columns: 1.4fr 1fr 1fr; align-items: end; }
+  .tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 /* Spacing and size utilities (the CSP forbids inline styles) ------------------------- */

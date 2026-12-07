@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal
 
-from tests.test_web import TEAM, client, q, resident, world  # noqa: F401  (world is a fixture)
+from tests.test_web import TEAM, client, csrf, q, resident, world  # noqa: F401  (world is a fixture)
 
 
 def text_of(html: str) -> str:
@@ -159,3 +159,49 @@ def test_the_resident_account_shows_the_balance_carried_over(world):
     )
     if balance:
         assert "carried over" in body
+
+
+def test_the_community_shows_designed_empty_states_never_blanks(world):
+    body = text_of(client(world, TEAM).get("/team/community").text)
+    for section in ("Location", "Ownership", "Utilities", "Amenities", "The team", "Documents"):
+        assert section in body
+    assert "None" not in body.split("Location", 1)[1][:400]
+
+
+def test_a_team_member_can_edit_the_community_details(world):
+    team = client(world, TEAM)
+    page = team.get("/team/community/edit")
+    assert page.status_code == 200 and "Edit details" in page.text
+    r = team.post(
+        "/team/community/edit",
+        data={
+            "csrf": csrf(page.text),
+            "opened_year": "1968",
+            "acreage": "40.25",
+            "age_qualified": "yes",
+            "amenities": "Clubhouse\r\nPool\r\n\r\nDog park",
+            "water": "submetered",
+            "sewer": "not-a-choice",
+            "website": "example.org",
+            "description": "Tree-lined streets.",
+        },
+    )
+    assert r.status_code == 200
+    body = text_of(r.text)
+    assert "1968" in body and "40.25" in body and "Dog park" in body
+    assert q(world, "SELECT website FROM inventory.property_profile LIMIT 1") == (
+        "https://example.org"
+    )
+    assert q(world, "SELECT sewer::text FROM inventory.property_profile LIMIT 1") is None
+
+
+def test_the_community_edit_refuses_an_impossible_year(world):
+    team = client(world, TEAM)
+    page = team.get("/team/community/edit")
+    r = team.post(
+        "/team/community/edit",
+        data={"csrf": csrf(page.text), "opened_year": "1492"},
+        follow_redirects=False,
+    )
+    assert r.status_code in (302, 303) and "problem=number" in r.headers["location"]
+    assert q(world, "SELECT opened_year FROM inventory.property_profile LIMIT 1") != 1492

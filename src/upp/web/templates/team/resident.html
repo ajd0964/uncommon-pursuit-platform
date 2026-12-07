@@ -6,7 +6,7 @@
     <div class="card {{ cls }}">
       <a class="open" href="/team/residents/{{ a.id }}/statement"><span class="eyebrow">Balance</span><span class="chev"></span></a>
       <p class="figure num u-mt-8px">{{ a.balance|money }}</p>
-      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}{% if deposit %} · Deposit held {{ deposit|money }}{% endif %}</p>
+      <p class="muted small u-mt-6px">{% if a.balance > 0 %}Owed today{% elif a.balance < 0 %}In credit{% else %}Paid in full{% endif %}</p>
       {% if can_take_payment and a.status != 'ended' %}
       <details class="u-mt-16px">
         <summary class="linkbtn u-d-inline-block">Record a payment</summary>
@@ -31,6 +31,14 @@
 <div class="grid main-side">
   <section class="stack-lg">
     {{ balance_card("only-narrow-block") }}
+    <div class="card">
+      <dl class="facts">
+        <div><dt>Home site</dt><dd>{% if home_site %}<a class="link" href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a> <span class="muted small">{{ home_site.kind }}</span>{% else %}<span class="muted">None held</span>{% endif %}</dd></div>
+        <div><dt>Moved in</dt><dd>{% if home_site and home_site.since %}{{ home_site.since|day }}<span class="u-d-block muted small">{{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} years</span>{% else %}<span class="muted">Not on file</span>{% endif %}</dd></div>
+        <div><dt>Each month</dt><dd class="num">{{ monthly|money }}</dd></div>
+        <div><dt>Deposit held</dt><dd class="num">{{ deposit|money if deposit else '$0.00' }}</dd></div>
+      </dl>
+    </div>
 
     {% if a.status == 'draft' and a.site %}
     <div class="card band stack">
@@ -77,7 +85,7 @@
         {% for p in people %}
         <li class="item stackable"><span class="what"><span class="title">{{ p.name }}{% if p.preferred_name %} <span class="muted">({{ p.preferred_name }})</span>{% endif %}</span>
           <span class="meta">{{ p.role|capitalize if p.role != 'lessee' else 'Resident on the lease' }} since {{ p.since|day }}</span></span>
-          <span class="end small">{% for c in p.contacts %}<span class="u-d-block">{{ c.value }}</span>{% else %}<span class="muted">No contact on file</span>{% endfor %}</span></li>
+          <span class="end small">{% for c in p.contacts %}<span class="u-d-block">{{ c.value }}</span>{% else %}<span class="muted">No phone or email on file</span>{% endfor %}</span></li>
         {% endfor %}
       </ul>
       {% else %}<p class="muted">No one is named on this lease.</p>{% endif %}

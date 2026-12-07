@@ -2,34 +2,54 @@
 {% from "team/_ui.html" import bar %}
 {% block title %}{{ c.profile.display_name or c.profile.legal_name }}{% endblock %}
 {% block main %}
+{% set p = c.profile %}
 <header class="record-head u-mt-0">
-  <p class="eyebrow">{{ c.class_words }} · {{ c.profile.shortcode }}</p>
-  <h1>{{ c.profile.display_name or c.profile.legal_name }}</h1>
-  <p class="sub">{% if c.profile.address_line1 != 'On file' %}<span>{{ c.profile.address_line1 }}, {{ c.profile.locality }}, {{ c.profile.region }} {{ c.profile.postal_code }}</span>{% else %}<span>{{ c.profile.region }}</span>{% endif %}<span>{{ c.total }} home sites</span></p>
+  <div class="row u-ai-flex-end">
+    <div>
+      <p class="eyebrow">{{ c.class_words }} · {{ p.shortcode }}</p>
+      <h1>{{ p.display_name or p.legal_name }}</h1>
+    </div>
+    <a class="btn quiet small no-print" href="/team/community/edit">Edit details</a>
+  </div>
+  <p class="sub">{% if p.address_on_file %}<span>{{ p.address_line1 }}{% if p.address_line2 %}, {{ p.address_line2 }}{% endif %}, {{ p.locality }}, {{ p.region }} {{ p.postal_code }}</span>{% else %}<span>Address not yet on file</span>{% endif %}<span>{{ c.total }} home sites</span>{% if p.opened_year %}<span>Since {{ p.opened_year }}</span>{% endif %}</p>
 </header>
 
 <section class="card band" aria-label="Occupancy">
-  <div class="row u-ai-flex-end">
+  <div class="band-grid">
     <div>
       <p class="eyebrow">Occupied today</p>
       <p class="figure num u-mt-8px">{{ '%.1f'|format(c.occupancy) }}%</p>
+      <p class="muted small u-mt-6px">{{ c.occupied }} of {{ c.total }} home sites · {{ c.vacant }} open</p>
     </div>
-    <p class="muted small u-ta-r">{{ c.occupied }} of {{ c.total }} home sites<br>{{ c.vacant }} open</p>
+    <div><p class="eyebrow">Each month</p><p class="figure-sm num u-mt-8px">{{ c.rent_roll|money }}</p><p class="muted small u-mt-4px">{{ c.per_site|money }} per occupied site</p></div>
+    <div><p class="eyebrow">Average tenure</p><p class="figure-sm num u-mt-8px">{% if c.tenure_avg is not none %}{{ '%.1f'|format(c.tenure_avg) }} years{% else %}Not yet known{% endif %}</p><p class="muted small u-mt-4px">{% if c.tenure_long %}Longest {{ '%.0f'|format(c.tenure_long) }} years{% endif %}</p></div>
   </div>
   <div class="u-mt-16px">{{ bar(c.occupied, c.total, 'brass') }}</div>
 </section>
 
-<div class="tiles u-mt-16px">
-  <a class="tile" href="/team/balances"><span class="open"><span class="eyebrow">Open balance</span><span class="chev"></span></span><p class="figure-sm num">{{ owed|money }}</p><span class="meta">{{ owing_count }} household{{ '' if owing_count == 1 else 's' }}</span></a>
-  <a class="tile" href="/team/billing"><span class="open"><span class="eyebrow">Monthly charges</span><span class="chev"></span></span><p class="figure-sm num">{{ c.rent_roll|money }}</p><span class="meta">Scheduled on current leases</span></a>
+<div class="tiles five u-mt-16px">
+  <a class="tile" href="/team/balances"><span class="open"><span class="eyebrow">Open balance</span><span class="chev"></span></span><p class="figure-sm num">{{ owed|money }}</p><span class="meta">{{ owing_count }} households{% if owed_months %} · {{ '%.1f'|format(owed_months) }} months of charges{% endif %}</span></a>
+  <a class="tile" href="/team/community/books"><span class="open"><span class="eyebrow">Net operating income</span><span class="chev"></span></span><p class="figure-sm num">{{ c.noi|money }}</p><span class="meta">{{ c.year }} to date, from the books</span></a>
   <a class="tile" href="/team/community/books"><span class="open"><span class="eyebrow">Deposits held</span><span class="chev"></span></span><p class="figure-sm num">{{ c.deposits|money }}</p><span class="meta">In trust, per the ledger</span></a>
-  <a class="tile" href="/team/requests"><span class="open"><span class="eyebrow">Open requests</span><span class="chev"></span></span><p class="figure-sm num">{{ c.open_requests }}</p><span class="meta">Answered on the canon clock</span></a>
+  <a class="tile" href="/team/requests"><span class="open"><span class="eyebrow">Answered on time</span><span class="chev"></span></span><p class="figure-sm num">{% if c.service.clocked %}{{ (100 * c.service.met / c.service.clocked)|round|int }}%{% else %}No clock yet{% endif %}</p><span class="meta">{{ c.service.open }} open · D02 §06 response clock</span></a>
+  <a class="tile" href="/team/residents?show=waiting"><span class="open"><span class="eyebrow">Leases signed</span><span class="chev"></span></span><p class="figure-sm num">{{ c.leases.get('active', 0) + c.leases.get('notice_given', 0) }}</p><span class="meta">{{ c.leases.get('draft', 0) + c.leases.get('pending_signature', 0) }} waiting</span></a>
 </div>
 
 <div class="grid main-side u-mt-28px">
   <section class="stack-lg">
     <div>
-      <div class="row u-mb-6px"><h2>Home sites</h2><a class="link small" href="/team/sites">All {{ c.total }}</a></div>
+      <div class="row u-mb-10px"><h2>Site map</h2><a class="link small" href="/team/sites">All {{ c.total }}</a></div>
+      <div class="card">
+        <nav class="sitemap" aria-label="Every home site">
+          {% for s in c.site_map %}<a class="{{ 'owes' if s.balance > 0 else ('occupied' if s.agreement_id else 'open') }}" href="/team/sites/{{ s.id }}" title="Home site {{ s.code }}{% if s.agreement_id %}, {{ s.names or s.reference }}{% else %}, open{% endif %}"><span>{{ s.code|int if s.code.isdigit() else s.code }}</span></a>{% endfor %}
+        </nav>
+        <p class="legend"><span><i class="noir"></i>Occupied</span><span><i class="bronze"></i>Occupied, open balance</span><span><i class="line"></i>Open</span></p>
+        <p class="muted small u-mt-10px">Laid out in site order. The surveyed plat replaces this layout once site positions are on file.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="row u-mb-6px"><h2>Home sites and homes</h2></div>
       <ul class="list flush">
         {% for s in c.sites %}
         <li><a class="item" href="/team/sites?kind={{ s.code|urlencode }}">
@@ -38,47 +58,109 @@
             <span class="u-d-block u-mt-8px">{{ bar(s.occupied, s.total) }}</span></span>
           <span class="end num">{{ s.total }}<span class="chev"></span></span></a></li>
         {% endfor %}
-        <li><a class="item" href="/team/sites?show=vacant"><span class="what"><span class="title">Open home sites</span><span class="meta">Ready for a new household</span></span><span class="end num">{{ c.vacant }}<span class="chev"></span></span></a></li>
+        <li class="item"><span class="what"><span class="title">Homes on record</span>
+          <span class="meta">{% if c.homes.placed %}{{ c.homes.resident_owned }} resident-owned · {{ c.homes.community_owned }} community-owned{% else %}Serial, HUD labels, title and owner are recorded per home as homes are entered{% endif %}</span></span>
+          <span class="end num">{{ c.homes.placed }}</span></li>
       </ul>
     </div>
 
     <div>
-      <div class="row u-mb-6px"><h2>Largest open balances</h2><a class="link small" href="/team/balances">All {{ owing_count }}</a></div>
-      {% if top_owing %}
-      <ul class="list flush">
-        {% for r in top_owing %}
-        <li><a class="item" href="/team/residents/{{ r.id }}"><span class="what"><span class="title">{{ r.names or r.reference }}</span><span class="meta">{% if r.site %}Home site {{ r.site }}{% else %}Former resident{% endif %}</span></span><span class="end num">{{ r.balance|money }}<span class="chev"></span></span></a></li>
-        {% endfor %}
-      </ul>
-      {% else %}<p class="muted">Every household is paid in full.</p>{% endif %}
+      <h2 class="u-mb-6px">Residents</h2>
+      <div class="grid two">
+        <div class="card">
+          <p class="eyebrow">How long they have lived here</p>
+          {% set most = (c.tenure|map(attribute='count')|max) or 1 %}
+          <ul class="list flush u-mt-6px">
+            {% for t in c.tenure %}<li class="item u-minh-44px u-p-10px-0"><span class="what u-w-full"><span class="title u-fw-500">{{ t.label }}</span><span class="u-d-block u-mt-6px">{{ bar(t.count, most) }}</span></span><span class="end num">{{ t.count }}</span></li>{% endfor %}
+          </ul>
+        </div>
+        <div class="card">
+          <div class="row"><p class="eyebrow">Largest open balances</p><a class="link small" href="/team/balances">All {{ owing_count }}</a></div>
+          {% if top_owing %}
+          <ul class="list flush u-mt-6px">
+            {% for r in top_owing %}<li><a class="item u-minh-44px u-p-10px-0" href="/team/residents/{{ r.id }}/statement"><span class="what"><span class="title u-fw-500">{{ r.names or r.reference }}</span><span class="meta">{% if r.site %}Home site {{ r.site }}{% else %}Former resident{% endif %}</span></span><span class="end num">{{ r.balance|money }}</span></a></li>{% endfor %}
+          </ul>
+          {% else %}<p class="muted u-mt-8px">Every household is paid in full.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="row u-mb-6px"><h2>Financial summary</h2><a class="link small" href="/team/community/books">Trial balance</a></div>
+      <div class="card">
+        <p class="eyebrow">{{ c.year }} to date</p>
+        <ul class="list flush u-mt-6px">
+          {% for l in c.income_lines %}<li class="item u-minh-44px u-p-10px-0"><span class="what">{{ l.name }}</span><span class="end num">{{ l.amount|money }}</span></li>{% endfor %}
+          <li class="item u-minh-44px u-p-10px-0"><span class="what title">Income</span><span class="end num title">{{ c.income|money }}</span></li>
+          <li class="item u-minh-44px u-p-10px-0"><span class="what">Operating expenses</span><span class="end num">{% if c.expense %}{{ c.expense|money }}{% else %}<span class="muted">None posted</span>{% endif %}</span></li>
+          <li class="item u-minh-44px u-p-10px-0 equation-total"><span class="what title">Net operating income</span><span class="end num title">{{ c.noi|money }}</span></li>
+        </ul>
+        <dl class="facts three u-mt-20px">
+          <div><dt>Cash in bank</dt><dd class="num">{{ c.cash|money }}</dd></div>
+          <div><dt>Resident receivables</dt><dd class="num"><a class="link" href="/team/balances">{{ c.receivable|money }}</a></dd></div>
+          <div><dt>Deposits held</dt><dd class="num">{{ c.deposits|money }}</dd></div>
+        </dl>
+        <p class="muted small u-mt-14px">Monthly trends and the budget comparison begin with the first month-end close on the platform. Opening figures came from the November 30 conversion.</p>
+      </div>
     </div>
   </section>
 
   <aside class="stack">
     <div class="card">
-      <p class="eyebrow">Leases</p>
-      <ul class="list flush u-mt-6px">
-        {% for key, label, link in [('active', 'Active', '/team/residents'), ('pending_signature', 'Waiting for signature', '/team/residents?show=waiting'), ('draft', 'Not yet sent', '/team/residents?show=waiting'), ('notice_given', 'Notice given', '/team/residents'), ('ended', 'Moved out', '/team/residents?show=past')] %}
-        {% if c.leases.get(key) %}<li><a class="item u-minh-44px u-p-10px-0" href="{{ link }}"><span class="what">{{ label }}</span><span class="end num">{{ c.leases[key] }}<span class="chev"></span></span></a></li>{% endif %}
-        {% endfor %}
-      </ul>
-    </div>
-    <div class="card">
-      <p class="eyebrow">The books</p>
-      <ul class="list flush u-mt-6px">
-        <li class="item u-minh-44px u-p-10px-0"><span class="what">Cash in bank</span><span class="end num">{{ c.cash|money }}</span></li>
-        <li><a class="item u-minh-44px u-p-10px-0" href="/team/balances"><span class="what">Resident receivables</span><span class="end num">{{ c.receivable|money }}<span class="chev"></span></span></a></li>
-        <li class="item u-minh-44px u-p-10px-0"><span class="what">Security deposits held</span><span class="end num">{{ c.deposits|money }}</span></li>
-      </ul>
-      <p class="u-mt-14px"><a class="link small" href="/team/community/books">Trial balance</a></p>
-    </div>
-    <div class="card quiet">
-      <dl class="facts two-wide">
-        <div><dt>Shortcode</dt><dd>{{ c.profile.shortcode }}</dd></div>
-        <div><dt>Jurisdiction</dt><dd>{{ c.profile.jurisdiction }}</dd></div>
-        <div><dt>Time zone</dt><dd>{{ c.profile.time_zone.split('/')[-1]|replace('_', ' ') }}</dd></div>
-        <div><dt>Site types</dt><dd>{{ c.sites|length }}</dd></div>
+      <p class="eyebrow">About</p>
+      {% if p.description %}<p class="u-mt-8px u-lh-1-55">{{ p.description }}</p>
+      {% else %}<p class="muted u-mt-8px">No description yet. A few lines on the community, its setting and its character help every new team member.</p><p class="u-mt-10px"><a class="link small" href="/team/community/edit">Add a description</a></p>{% endif %}
+      <dl class="facts two-wide u-mt-20px">
+        <div><dt>Opened</dt><dd{% if not p.opened_year %} class="muted"{% endif %}>{{ p.opened_year or 'Not on file' }}</dd></div>
+        <div><dt>Acreage</dt><dd{% if not p.acreage %} class="muted"{% endif %}>{{ ('%g'|format(p.acreage) ~ ' acres') if p.acreage else 'Not on file' }}</dd></div>
+        <div><dt>Home sites</dt><dd>{{ c.total }}{% if p.acreage %} <span class="muted">· {{ '%.1f'|format(c.total / p.acreage) }} per acre</span>{% endif %}</dd></div>
+        <div><dt>Residents</dt><dd{% if p.age_qualified is none %} class="muted"{% endif %}>{{ 'Age 55 and over' if p.age_qualified else ('All ages' if p.age_qualified is not none else 'Not on file') }}</dd></div>
+        <div><dt>Office</dt><dd{% if not p.office_phone %} class="muted"{% endif %}>{{ p.office_phone or 'Not on file' }}</dd></div>
+        <div><dt>Website</dt><dd{% if not p.website %} class="muted"{% endif %}>{% if p.website %}<a class="link" href="{{ p.website }}" rel="noopener noreferrer">{{ p.website.removeprefix('https://').rstrip('/') }}</a>{% else %}Not on file{% endif %}</dd></div>
+        <div><dt>Jurisdiction</dt><dd>{{ p.jurisdiction }}</dd></div>
+        <div><dt>Time zone</dt><dd>{{ p.time_zone.split('/')[-1]|replace('_', ' ') }}</dd></div>
       </dl>
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">Location</p>
+      {% if p.address_on_file %}
+      <p class="u-mt-8px">{{ p.address_line1 }}{% if p.address_line2 %}<br>{{ p.address_line2 }}{% endif %}<br>{{ p.locality }}, {{ p.region }} {{ p.postal_code }}</p>
+      <p class="u-mt-10px"><a class="link small" href="https://maps.apple.com/?q={{ (p.address_line1 ~ ', ' ~ p.locality ~ ', ' ~ p.region ~ ' ' ~ p.postal_code)|urlencode }}" rel="noopener noreferrer">Open in Maps</a></p>
+      {% else %}<p class="muted u-mt-8px">The street address was not carried over from Rent Manager.</p><p class="u-mt-10px"><a class="link small" href="/team/community/edit">Add the address</a></p>{% endif %}
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">Ownership</p>
+      <ul class="list flush u-mt-6px">
+        <li class="item u-minh-44px u-p-10px-0"><span class="what"><span class="title u-fw-500">{{ p.legal_name }}</span><span class="meta">Property entity · {{ p.shortcode }}</span></span></li>
+        {% for o in c.owners %}<li class="item u-minh-44px u-p-10px-0"><span class="what"><span class="title u-fw-500">{{ o.name }}</span><span class="meta">Owner · {{ o.shortcode }}</span></span><span class="end num">{{ '%g'|format(o.percentage) }}%</span></li>{% else %}<li class="item u-minh-44px u-p-10px-0"><span class="muted small">Owning entities are not yet linked in the entity register.</span></li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">Utilities</p>
+      {% if c.any_utility %}
+      <ul class="list flush u-mt-6px">{% for key, label, v in c.utilities %}<li class="item u-minh-44px u-p-10px-0"><span class="what">{{ label }}</span><span class="end small {{ '' if v else 'muted' }}">{{ c.utility_words[v] if v else 'Not on file' }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="muted u-mt-8px">How water, sewer, electric, gas and trash are provided and billed is not on file yet. It decides what can be recovered from residents each month.</p><p class="u-mt-10px"><a class="link small" href="/team/community/edit">Add utilities</a></p>{% endif %}
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">Amenities</p>
+      {% if p.amenities %}<div class="actions u-mt-10px">{% for a in p.amenities %}<span class="pill line">{{ a }}</span>{% endfor %}</div>
+      {% else %}<p class="muted u-mt-8px">None listed yet.</p><p class="u-mt-10px"><a class="link small" href="/team/community/edit">Add amenities</a></p>{% endif %}
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">The team</p>
+      {% if c.team %}<ul class="list flush u-mt-6px">{% for t in c.team %}<li class="item u-minh-44px u-p-10px-0"><span class="what"><span class="title u-fw-500">{{ t.name }}</span><span class="meta">Team member since {{ t.since|day }}</span></span></li>{% endfor %}</ul>
+      {% else %}<p class="muted u-mt-8px">No team member is assigned yet.</p>{% endif %}
+    </div>
+
+    <div class="card">
+      <p class="eyebrow">Documents · {{ c.document_count }}</p>
+      {% if c.documents %}<ul class="list flush u-mt-6px">{% for doc in c.documents %}<li><a class="item u-minh-44px u-p-10px-0" href="/team/documents/{{ doc.id }}?back=/team/community"><span class="what"><span class="title u-fw-500">{{ doc.title }}</span><span class="meta">{{ doc.kind or 'Document' }} · filed {{ doc.filed_at|day }}</span></span><span class="end"><span class="chev"></span></span></a></li>{% endfor %}</ul>
+      {% else %}<p class="muted u-mt-8px">Nothing filed under {{ p.shortcode }} yet.</p>{% endif %}
     </div>
   </aside>
 </div>
