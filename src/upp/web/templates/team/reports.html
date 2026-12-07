@@ -1,0 +1,56 @@
+{% extends "team/base.html" %}
+{% block title %}Reports · {{ rep.title }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><span>Insight</span><span>/</span><span aria-current="page">Reports</span></nav>
+<header class="ph">
+  <div>
+    <h1 class="serif">Reports</h1>
+    <p class="facts-line"><span>Run on <b>{{ sc.label }}</b></span><span>Exports carry the shortcode in the file name</span><span>Screen and export are the same rows</span></p>
+  </div>
+</header>
+
+<div class="cols c-lib">
+  <aside class="pcard lib" aria-label="Report library">
+    <form method="get" action="/team/reports"><input type="hidden" name="r" value="{{ rep.key }}"><input type="search" name="q" value="{{ q }}" placeholder="Find a report" aria-label="Find a report"></form>
+    {% for g, items in library %}
+      <h3>{{ g }}</h3>
+      {% for k, title in items %}<a href="/team/reports?r={{ k }}" {% if k == rep.key %}aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}
+    {% else %}
+      <p class="tf">No report matches “{{ q }}”.</p>
+    {% endfor %}
+    <p class="tf">{{ total }} reports that run on the platform's own data. Reports that need budgets, payables or hotel nights join when that data does.</p>
+  </aside>
+
+  <section class="pcard flat">
+    <header>
+      <div><h2>{{ rep.title }}</h2><p class="mini">{{ sc.label }} · {{ rep.basis }}</p></div>
+    </header>
+    <form class="fbar" method="get" action="/team/reports">
+      <input type="hidden" name="r" value="{{ rep.key }}">
+      <label><span class="k">Scope</span><span>{{ sc.label }}</span></label>
+      {% if rep.periodic %}
+      <label><span class="k">{{ 'Twelve months to' if rep.key == 'operating-statement' else 'Period' }}</span><select name="month">{% for m in months %}<option value="{{ m.strftime('%Y-%m') }}" {% if m == month %}selected{% endif %}>{{ m.strftime('%B %Y') }}</option>{% endfor %}</select></label>
+      <button class="btn quiet small" type="submit">Run</button>
+      {% endif %}
+      <span class="sp"></span>
+      {% if screen %}<a class="btn quiet small" href="{{ screen[0] }}">{{ screen[1] }}</a>{% endif %}
+      <a class="btn small" href="/team/reports/{{ rep.key }}.csv{% if month %}?month={{ month.strftime('%Y-%m') }}{% endif %}" download>Export CSV</a>
+    </form>
+    <div class="tf">File name on export <span class="filename">{{ rep.file }}</span></div>
+    <div class="tscroll">
+    <table class="t num">
+      <thead><tr>{% for label, align in rep.columns %}<th{% if align %} class="{{ align }}"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in rep.rows %}
+        <tr{% if row.kind %} class="{{ row.kind }}{% if row.kind == 'tot' and loop.last %} strong{% endif %}"{% endif %}>
+        {% if row.kind == 'grp' %}<td colspan="{{ rep.columns|length }}">{{ row.cells[0][0] }}</td>
+        {% else %}{% for cell in row.cells %}<td{% if rep.columns[loop.index0][1] %} class="{{ rep.columns[loop.index0][1] }}"{% endif %}>{{ cell[0] }}</td>{% endfor %}{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <footer class="tf">{{ rep.note }}</footer>
+  </section>
+</div>
+{% endblock %}

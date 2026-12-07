@@ -35,6 +35,8 @@
   <span class="section">Accounting</span>
   <a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General ledger</a>
   <a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial balance</a>
+  <span class="section">Insight</span>
+  <a class="rail-only" href="/team/reports" {% if nav == 'reports' %}aria-current="page"{% endif %}>Reports</a>
   <div class="foot">
     <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>
   </div>
