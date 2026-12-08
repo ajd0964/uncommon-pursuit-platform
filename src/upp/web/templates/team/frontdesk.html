@@ -1,0 +1,179 @@
+{% extends "team/base.html" %}
+{% block title %}Front Desk · {{ prop.name if prop else '' }}{% endblock %}
+{% macro reach_group(r) -%}
+<span class="reach inline" role="group" aria-label="Reach the household">
+{%- if r and r.phone %}<a class="btn quiet xsmall" href="tel:{{ r.phone|dial }}">Call</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No phone number on file">Call</span>{% endif -%}
+{%- if r and r.mobile %}<a class="btn quiet xsmall" href="sms:{{ r.mobile|dial }}">Text</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif -%}
+{%- if r and r.email %}<a class="btn quiet xsmall" href="mailto:{{ r.email }}">Email</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No email on file">Email</span>{% endif -%}
+</span>
+{%- endmacro %}
+{% macro age(td) -%}{% set m = (td.total_seconds() // 60)|int %}{% if m < 60 %}{{ m }} min{% elif m < 2880 %}{{ m // 60 }} h{% else %}{{ m // 1440 }} days{% endif %}{%- endmacro %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><span aria-current="page">Front Desk</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Front Desk</p>
+    <h1 class="serif">Front Desk</h1>
+    <p class="facts-line"><span><b>{{ f.waiting }}</b> package{{ '' if f.waiting == 1 else 's' }} waiting</span><span><b>{{ expected|length }}</b> guest{{ '' if expected|length == 1 else 's' }} expected today</span><span><b>{{ here|length }}</b> on site now</span><span>Households are told within 30 minutes of a package's arrival (D02 §06)</span></p>
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Front desk figures">
+  <div class="kpi"><p class="eyebrow">Packages Waiting</p><p class="v">{{ f.waiting }}</p><p class="d">{% if f.door %}<span class="pill attn">{{ f.door }} to bring to the door</span>{% else %}{{ f.today }} logged today{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Not Yet Told</p><p class="v">{{ f.notify_late }}</p><p class="d">{% if f.notify_late %}<span class="pill urgent">Past 30 minutes</span>{% else %}Every household told on time{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Follow-Up Due</p><p class="v">{{ f.follow_up_due }}</p><p class="d">Waiting 48 hours or more</p></div>
+  <div class="kpi"><p class="eyebrow">Told On Time · 30 Days</p>{% if f.told %}<p class="v">{{ (100 * f.on_time / f.told)|round|int }}%</p><p class="d">{{ f.on_time }} of {{ f.told }} within 30 minutes</p>{% else %}<p class="v nym">None yet</p><p class="d">No packages in 30 days</p>{% endif %}</div>
+</section>
+
+<nav class="rtabs" aria-label="Front Desk">
+  {% for k, l in tabs %}<a href="/team/front-desk?tab={{ k }}" {% if tab == k %}aria-current="page"{% endif %}>{{ l }} <span>{{ {'packages': waiting|length, 'guests': expected|length + here|length, 'log': log|length}[k] }}</span></a>{% endfor %}
+</nav>
+
+{% if tab == 'packages' %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+  <section class="pcard flat">
+    <header><h2>Waiting at the Desk</h2><span class="mini">Oldest first</span></header>
+    {% if waiting %}
+    <div class="tscroll"><table class="t compact sortable">
+      <thead><tr><th>Home Site</th><th>Household</th><th>Held At</th><th class="r">Waiting</th><th>Told</th><th>Reach</th><th></th></tr></thead>
+      <tbody>{% for k in waiting %}{% set r = reach.get(k.agreement_id) %}
+        <tr id="p-{{ k.id }}">
+          <td><b>{{ k.site or '—' }}</b></td>
+          <td>{{ k.names or '—' }}<span class="mini block">{{ carrier_words[k.carrier] }}{% if k.description %} · {{ k.description }}{% endif %}{% if k.tracking %} · <span class="num">{{ k.tracking }}</span>{% endif %}</span>{% if k.perishable %} <span class="pill attn">Perishable</span>{% endif %}{% if k.delivery_requested_at %} <span class="pill urgent">Bring to door</span>{% endif %}</td>
+          <td>{{ k.held_at }}</td>
+          <td class="r num">{{ age(k.age) }}</td>
+          <td>{% if k.notified_at %}{{ k.notified_at|clock(tz) }}{% if k.notified_late %} <span class="pill attn">Late</span>{% endif %}{% if k.followed_up_at %}<span class="mini block">Followed up {{ k.followed_up_at|day('short') }}</span>{% endif %}
+              {% else %}<form method="post" action="/team/front-desk/packages/{{ k.id }}/notify">{% include "team/_csrf.html" %}<button class="btn xsmall {{ '' if k.notify_late else 'quiet' }}" type="submit">Tell now</button></form>{% if k.notify_late %} <span class="pill urgent">Past 30 min</span>{% endif %}{% endif %}
+              {% if k.follow_up_due %}<form method="post" action="/team/front-desk/packages/{{ k.id }}/follow-up">{% include "team/_csrf.html" %}<button class="btn xsmall" type="submit">Send follow-up</button></form>{% endif %}</td>
+          <td>{{ reach_group(r) }}</td>
+          <td><details class="rform"><summary>Close</summary>
+            <form method="post" action="/team/front-desk/packages/{{ k.id }}/close">{% include "team/_csrf.html" %}
+              <label class="field"><span class="label">How</span><select class="input" name="outcome">{% for o, l in outcomes %}<option value="{{ o }}" {% if k.delivery_requested_at and o == 'delivered' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+              <label class="field"><span class="label">Collected by</span><input class="input" name="handed_to" maxlength="120" autocomplete="off"><span class="hint">Needed when picked up</span></label>
+              <button class="btn xsmall" type="submit">Record</button>
+            </form></details></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="pbody mini">No packages waiting.</p>{% endif %}
+  </section>
+  <section class="pcard flat">
+    <header><h2>Left the Desk · 14 Days</h2><span class="mini">{{ recent|length }} package{{ '' if recent|length == 1 else 's' }}</span></header>
+    {% if recent %}
+    <div class="tscroll"><table class="t compact sortable">
+      <thead><tr><th>Home Site</th><th>Carrier</th><th>Arrived</th><th>How</th><th>Collected By</th><th>When</th></tr></thead>
+      <tbody>{% for k in recent %}<tr><td>{{ k.site or '—' }}</td><td>{{ carrier_words[k.carrier] }}</td><td>{{ k.received_at|day('short') }}</td><td>{{ outcome_words[k.outcome] }}</td><td>{{ k.handed_to or '—' }}</td><td>{{ k.closed_at|day('short') }} {{ k.closed_at|clock(tz) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="pbody mini">None in the last 14 days.</p>{% endif %}
+  </section>
+  </div>
+  <section class="pcard" id="log-package">
+    <header><h2>Log a Package</h2></header>
+    <div class="pbody">
+      <form method="post" action="/team/front-desk/packages">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Household</span><select class="input" name="agreement_id" required><option value="">Choose a home site</option>{% for h in homes %}<option value="{{ h.id }}">{{ h.site }} · {{ h.names }}</option>{% endfor %}</select></label>
+        <div class="row2">
+          <label class="field"><span class="label">Carrier</span><select class="input" name="carrier">{% for k, l in carriers %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Held At</span><input class="input" name="held_at" maxlength="80" value="Community office" required autocomplete="off"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">Tracking</span><input class="input num" name="tracking" maxlength="60" autocomplete="off"></label>
+          <label class="field"><span class="label">Description</span><input class="input" name="description" maxlength="200" placeholder="Large box" autocomplete="off"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="perishable" value="yes"> Perishable, kept cold</label>
+        <label class="check"><input type="checkbox" name="notify" value="no"> Don't tell the household yet</label>
+        <div class="field u-mt-14px"><button class="btn small" type="submit">Log and tell the household</button></div>
+        <p class="mini u-mt-6px">Everyone on the lease is texted, or emailed where they have no mobile number, following their own choices on how to be reached.</p>
+      </form>
+    </div>
+  </section>
+</div>
+{% elif tab == 'guests' %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+  <section class="pcard flat">
+    <header><h2>On Site Now</h2><span class="mini">{{ here|length }} checked in</span></header>
+    {% if here %}
+    <table class="t compact">
+      <thead><tr><th>Guest</th><th>Home Site</th><th>Arrived</th><th>Pass</th><th>Reach</th><th></th></tr></thead>
+      <tbody>{% for v in here %}<tr><td><b>{{ v.guest_name }}</b> <span class="mini">{{ kind_words[v.kind] }}</span></td><td>{{ v.site or '—' }}</td><td>{{ v.arrived_at|clock(tz) }}</td><td>{{ 'Yes' if v.pass_id else 'Walk-up' }}</td><td>{{ reach_group(reach.get(v.agreement_id)) }}</td>
+        <td><form method="post" action="/team/front-desk/visits/{{ v.id }}/out">{% include "team/_csrf.html" %}<button class="btn quiet xsmall" type="submit">Check out</button></form></td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="pbody mini">No guests on site.</p>{% endif %}
+  </section>
+  <section class="pcard flat">
+    <header><h2>Expected Today</h2><span class="mini">Passes good {{ today|day('short') }}</span></header>
+    {% if expected %}
+    <table class="t compact sortable">
+      <thead><tr><th>Guest</th><th>Home Site</th><th>Through</th><th>Vehicle</th><th>Reach</th><th></th></tr></thead>
+      <tbody>{% for g in expected %}<tr><td><b>{{ g.guest_name }}</b> <span class="mini">{{ kind_words[g.kind] }}{% if g.note %} · {{ g.note }}{% endif %}</span></td><td>{{ g.site or '—' }}</td><td>{{ g.ends_on|day('short') }}{% if g.weekdays %} <span class="mini">{% for n, l in weekdays if n in g.weekdays %}{{ l }}{{ ' ' if not loop.last }}{% endfor %}</span>{% endif %}</td><td>{{ g.vehicle or '—' }}</td><td>{{ reach_group(reach.get(g.agreement_id)) }}</td>
+        <td><form method="post" action="/team/front-desk/check-in">{% include "team/_csrf.html" %}<input type="hidden" name="code" value="{{ g.code }}"><button class="btn xsmall" type="submit">Check in</button></form>
+            <form method="post" action="/team/front-desk/passes/{{ g.id }}/withdraw">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Withdraw</button></form></td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="pbody mini">No guests registered for today.</p>{% endif %}
+  </section>
+  </div>
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Check In a Guest</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/front-desk/check-in">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Pass Code</span><input class="input num" name="code" inputmode="numeric" maxlength="7" placeholder="6 digits" autocomplete="off"></label>
+          <p class="mini">Or, for a guest with no pass:</p>
+          <label class="field"><span class="label">Visiting</span><select class="input" name="agreement_id"><option value="">Choose a home site</option>{% for h in homes %}<option value="{{ h.id }}">{{ h.site }} · {{ h.names }}</option>{% endfor %}</select></label>
+          <div class="row2">
+            <label class="field"><span class="label">Guest's Name</span><input class="input" name="guest_name" maxlength="120" autocomplete="off"></label>
+            <label class="field"><span class="label">Who</span><select class="input" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          </div>
+          <div class="field"><button class="btn small" type="submit">Check in and tell the household</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="pcard">
+      <header><h2>Register a Guest</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/front-desk/passes">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">For</span><select class="input" name="agreement_id" required><option value="">Choose a home site</option>{% for h in homes %}<option value="{{ h.id }}">{{ h.site }} · {{ h.names }}</option>{% endfor %}</select></label>
+          <div class="row2">
+            <label class="field"><span class="label">Guest's Name</span><input class="input" name="guest_name" maxlength="120" required autocomplete="off"></label>
+            <label class="field"><span class="label">Who</span><select class="input" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">First Day</span><input class="input" type="date" name="starts_on" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}" required></label>
+            <label class="field"><span class="label">Last Day</span><input class="input" type="date" name="ends_on" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}"></label>
+          </div>
+          <fieldset class="field days"><legend class="label">Only On</legend>{% for n, l in weekdays %}<label class="check inline"><input type="checkbox" name="weekdays" value="{{ n }}"> {{ l }}</label>{% endfor %}<span class="hint">Leave clear for every day</span></fieldset>
+          <label class="field"><span class="label">Vehicle</span><input class="input" name="vehicle" maxlength="60" placeholder="Silver sedan, plate" autocomplete="off"></label>
+          <div class="field"><button class="btn small" type="submit">Register</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% else %}
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Shift Log</h2><span class="mini">Last 3 days · newest first · entries are never edited</span></header>
+    {% if log %}
+    <ol class="shiftlog">{% for e in log %}<li><p class="mini"><span class="pill {{ 'urgent' if e.kind == 'incident' else ('attn' if e.kind in ('decision', 'handoff') else '') }}">{{ entry_words[e.kind] }}</span> {{ e.entered_at|day('short') }} {{ e.entered_at|clock(tz) }} · {{ e.entered_by or 'System' }}</p><p>{{ e.body }}</p></li>{% endfor %}</ol>
+    {% else %}<p class="pbody mini">Nothing logged in the last 3 days.</p>{% endif %}
+  </section>
+  <section class="pcard">
+    <header><h2>Add to the Log</h2></header>
+    <div class="pbody">
+      <form method="post" action="/team/front-desk/log">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Kind</span><select class="input" name="kind">{% for k, l in entry_kinds if k != 'visitor' %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+        <label class="field"><span class="label">Entry</span><textarea class="textarea" name="body" rows="4" maxlength="2000" required></textarea><span class="hint">What the next shift needs to know. Arrivals are logged on their own.</span></label>
+        <div class="field"><button class="btn small" type="submit">Add</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
