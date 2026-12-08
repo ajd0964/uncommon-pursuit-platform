@@ -1,4 +1,4 @@
-"""Parts inventory (decision 0044, migration 0041): stockrooms, the catalog, bins with their
+"""Parts inventory (decision 0046, migration 0041): stockrooms, the catalog, bins with their
 levels, the append-only movement record at weighted average cost, and the postings each
 movement makes. Synthetic communities only."""
 

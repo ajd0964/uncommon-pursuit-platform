@@ -140,7 +140,7 @@ body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
 .field .steps .pmlist label input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .field .steps .pmlist .pmbtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .field .steps .pmlist .pmbtns .btn { min-height: 44px; padding: 0 16px; }
-/* Parts from stock (decision 0044): the part, how many, the button, on one row when it fits. */
+/* Parts from stock (decision 0046): the part, how many, the button, on one row when it fits. */
 .field .steps .partsform { display: grid; grid-template-columns: 72px 1fr; gap: 8px; margin-top: 8px; }
 .field .steps .partsform select { grid-column: 1 / -1; min-height: 44px; font: inherit; padding: 8px; border: 1px solid var(--limestone); border-radius: 8px; background: #fff; }
 .field .steps .partsform input[type="text"] { flex: none; width: 100%; text-align: center; }

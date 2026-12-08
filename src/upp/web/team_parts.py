@@ -1,4 +1,4 @@
-"""Parts (decision 0044): the stock the maintenance team keeps, by stockroom and bin, what it
+"""Parts (decision 0046): the stock the maintenance team keeps, by stockroom and bin, what it
 is worth, what to reorder, and the parts that went out to each request.
 
 - /team/maintenance/parts: stock on hand with its levels and state, the reorder list by

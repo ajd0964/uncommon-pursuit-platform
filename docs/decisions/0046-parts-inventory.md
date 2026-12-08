@@ -1,4 +1,4 @@
-# 0044. Parts inventory
+# 0046. Parts inventory
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.

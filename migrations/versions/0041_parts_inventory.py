@@ -1,4 +1,4 @@
-"""Parts inventory (decision 0044).
+"""Parts inventory (decision 0046).
 
 "Parts are organized for access, not piled for convenience" (D02 v157 §04, The Maintenance
 Shop). The stock the maintenance team keeps, where it sits and what it is worth.

@@ -1,1 +1,1 @@
-"""Supply: parts inventory (decision 0044) and, next, purchasing."""
+"""Supply: parts inventory (decision 0046) and, next, purchasing."""

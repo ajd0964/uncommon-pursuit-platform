@@ -1,4 +1,4 @@
-"""Parts screens (decision 0044): stock on hand with levels and states, the reorder list by
+"""Parts screens (decision 0046): stock on hand with levels and states, the reorder list by
 vendor, adding a part with its first count, counts, moves, and parts out to a request and
 back from the console and the field phone. Synthetic communities only."""
 

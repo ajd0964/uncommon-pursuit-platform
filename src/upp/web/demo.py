@@ -1141,7 +1141,7 @@ AMENITIES = [
 ]
 
 
-# Invented parts (decision 0044): sku, name, category, unit, fits, vendor, bin, min, reorder,
+# Invented parts (decision 0046): sku, name, category, unit, fits, vendor, bin, min, reorder,
 # max, counted, cost per unit. Costs and counts are invented for demonstration.
 PARTS = [
     (

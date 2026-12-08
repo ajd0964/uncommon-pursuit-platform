@@ -31,6 +31,7 @@ from upp.agreement.signing import charge_label
 from upp.config import SecretMissing, get_secret, is_production
 from upp.receivables.methods import in_sentence as method_in_sentence
 from upp.receivables.methods import words as method_words
+from upp.web import rail
 
 COOKIE = "upp_session"
 SCOPE_COOKIE = "upp_scope"
@@ -109,6 +110,7 @@ templates.env.filters.update(
 )
 templates.env.globals.update(charge_label=charge_label)
 templates.env.globals.update(greeting=greeting)
+templates.env.globals.update(rail_tree=rail.build, rail_fold_cookie=rail.FOLD_COOKIE)
 
 
 # Secrets and form protection ----------------------------------------------------------------

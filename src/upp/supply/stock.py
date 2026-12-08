@@ -1,4 +1,4 @@
-"""Parts inventory (decision 0044; F05.11; D02 v157 §04, §16).
+"""Parts inventory (decision 0046; F05.11; D02 v157 §04, §16).
 
 Stock is kept by stockroom and part, at the weighted average cost of what is on hand. Every
 change is one append-only movement. A movement that changes the books posts in the same
@@ -12,7 +12,7 @@ database transaction, through the ledger's unit of work:
 
 Receipts arrive with purchase orders (the next decision).
 
-Rulings held for the owner's veto (decision 0044):
+Rulings held for the owner's veto (decision 0046):
 - Weighted average cost per stockroom and part.
 - The opening count is credited to owner equity, since stock bought before the platform was
   expensed in books the platform does not hold.
