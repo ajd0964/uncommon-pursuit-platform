@@ -824,6 +824,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _promises(s, prop, now.date())
         _equipment(s, prop, now.date())
         _vendors(s, prop, now)
+        _site_plan(s, prop)
         s.commit()
     return {"property": prop, "logins": logins}
 
@@ -892,6 +893,42 @@ def _vendors(s: Session, prop, now) -> None:
                 "f": now + timedelta(days=1),
                 "t": now + timedelta(days=1, hours=3),
             },
+        )
+
+
+def _site_plan(s: Session, prop) -> None:
+    """An invented site plan (decision 0029): six streets off a spine road, every home site
+    placed on it in site-number order. Stands in for the recorded plat until one is filed."""
+    from upp.web.siteplan import demo_plan, demo_positions, image_facts, sha256
+
+    sites = (
+        s.execute(
+            text(
+                "SELECT id FROM inventory.space WHERE property_id = :p AND space_type = 'lot' "
+                "AND retired_at IS NULL ORDER BY code"
+            ),
+            {"p": prop},
+        )
+        .scalars()
+        .all()
+    )
+    data = demo_plan(len(sites))
+    media, w, h = image_facts(data)
+    plan = s.execute(
+        text(
+            "INSERT INTO inventory.site_plan (property_id, title, media_type, content, width, "
+            "height, sha256) VALUES (:p, 'Demonstration site plan', :m, :c, :w, :h, :s) "
+            "RETURNING id"
+        ),
+        {"p": prop, "m": media, "c": data, "w": w, "h": h, "s": sha256(data)},
+    ).scalar_one()
+    for space, (x, y) in zip(sites, demo_positions(len(sites)), strict=False):
+        s.execute(
+            text(
+                "INSERT INTO inventory.space_position (plan_id, space_id, x, y) "
+                "VALUES (:pl, :sp, :x, :y)"
+            ),
+            {"pl": plan, "sp": space, "x": x, "y": y},
         )
 
 

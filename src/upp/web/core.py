@@ -316,6 +316,8 @@ FLASHES: dict[str, tuple[str, str]] = {
     "promise_withdraw_why": ("guidance", "Say why the promise is withdrawn."),
     "equipment_added": ("ok", "Added to the equipment register."),
     "equipment_retired": ("ok", "Retired. It stays on the register with its reason."),
+    "plan_filed": ("ok", "Site plan filed. Place each home site on it with a tap."),
+    "site_placed": ("ok", "Placed on the site map."),
     "vendor_added": ("ok", "Vendor added to the register."),
     "vendor_updated": ("ok", "Saved to the vendor's record."),
     "vendor_retired": (

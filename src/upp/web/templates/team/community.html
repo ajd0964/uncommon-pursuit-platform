@@ -1,4 +1,5 @@
 {% extends "team/base.html" %}
+{% from "team/_sitemap.html" import plan_svg, plan_legend %}
 {% from "team/_ui.html" import bar, pct, whole %}
 {% block title %}{{ c.profile.display_name or c.profile.legal_name }}{% endblock %}
 {% block main %}
@@ -136,14 +137,17 @@
 <div class="cols c2">
   <div class="colstack">
   <section class="pcard">
-    <header><h2>Home Sites</h2><span class="mini">Site order · open a site to see it</span><span class="sp"></span><a class="link small" href="/team/sites">All {{ c.total }}</a></header>
+    <header><h2>Home Sites</h2><span class="mini">{% if sm.plan %}{{ sm.plan.title }} · tap a site to open it{% else %}Site order · open a site to see it{% endif %}</span><span class="sp"></span><a class="link small" href="/team/sitemap">Site map</a><a class="link small" href="/team/sites">All {{ c.total }}</a></header>
     <div class="pbody">
+      {% if sm.plan and sm.pins %}<div class="planbox">{{ plan_svg(sm, labels=False) }}</div>{{ plan_legend(sm) }}
+      {% else %}
       <nav class="sitemap dense" aria-label="Every home site">
         {% for s in c.site_map %}<a class="{{ 'owes' if s.balance > 0 else ('occupied' if s.agreement_id else 'open') }}" href="/team/sites/{{ s.id }}" title="Home site {{ s.code }}{% if s.agreement_id %}, {{ s.names or s.reference }}{% else %}, open{% endif %}"><span>{{ s.code|int if s.code.isdigit() else s.code }}</span></a>{% endfor %}
       </nav>
       {% set owes_n = c.site_map|selectattr('balance', 'gt', 0)|list|length %}
       <p class="legend"><span><i class="noir"></i>Occupied, current {{ c.occupied - owes_n }}</span><span><i class="bronze"></i>Occupied, owes {{ owes_n }}</span><span><i class="line"></i>Open {{ c.vacant }}</span></p>
-      <p class="mini">The surveyed plat replaces site order once site positions are on file.</p>
+      <p class="mini">{% if sm.plan %}The plan is filed; place the sites on it from the <a href="/team/sitemap">site map</a>.{% else %}<a href="/team/sitemap#file">File the plat</a> to see every site where it really is.{% endif %}</p>
+      {% endif %}
     </div>
   </section>
 

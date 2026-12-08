@@ -1,0 +1,56 @@
+{% extends "team/base.html" %}
+{% from "team/_sitemap.html" import plan_svg, plan_legend %}
+{% block title %}Site Map · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name if prop else '' }}</a><span>/</span><span aria-current="page">Site Map</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name if prop else '' }} · Plat</p>
+    <h1 class="serif">Site Map</h1>
+    <p class="facts-line">{% if m.plan %}<span><b>{{ m.plan.title }}</b></span><span>Filed {{ m.plan.uploaded_at|day('short') }}</span><span><b>{{ m.pins|length }}</b> of {{ m.pins|length + m.unplaced|length }} home sites placed</span>{% else %}<span>No plan filed yet</span>{% endif %}</p>
+  </div>
+  <div class="actions"><a class="btn small quiet" href="#file">{{ 'Replace the plan' if m.plan else 'File the plan' }}</a></div>
+</header>
+{% if problem == 'plan' %}<p class="note guidance u-mb-20px" role="alert">The plan must be a PNG or JPEG image, up to 20 MB and at least 200 pixels each way. A PDF plat can be saved as an image first.</p>{% elif problem == 'place' %}<p class="note guidance u-mb-20px" role="alert">Choose a home site of this community, then tap where it sits on the plan.</p>{% endif %}
+
+{% if m.plan %}
+<form class="fbar" method="get" action="/team/sitemap">
+  <label><span class="k">Show</span><select name="show">
+    <option value="all" {% if show == 'all' %}selected{% endif %}>Every site</option>
+    <option value="occupied" {% if show == 'occupied' %}selected{% endif %}>Occupied, current ({{ m.counts.occupied }})</option>
+    <option value="owes" {% if show == 'owes' %}selected{% endif %}>Occupied, owes ({{ m.counts.owes }})</option>
+    <option value="open" {% if show == 'open' %}selected{% endif %}>Open ({{ m.counts.open }})</option>
+  </select></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if show != 'all' %}<a class="link small" href="/team/sitemap">Reset</a>{% endif %}
+</form>
+<section class="pcard flat">
+  <header><h2>{{ m.plan.title }}</h2><span class="mini">Tap a site to open it</span></header>
+  <div class="pbody planbox">{{ plan_svg(m, show, place=True) }}{{ plan_legend(m) }}</div>
+</section>
+
+<section class="pcard" id="place">
+  <header><h2>Place a Home Site</h2><span class="mini">{{ m.unplaced|length }} not yet placed · choose one, then tap the plan</span></header>
+  <form class="pbody grid-form" method="post" action="/team/sitemap/place" data-placeform="1">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Home site</span><select class="select" name="site">{% for s in m.unplaced %}<option value="{{ s.code }}" {% if placing == s.code %}selected{% endif %}>{{ s.code }}</option>{% endfor %}{% if m.unplaced %}<option disabled>──────</option>{% endif %}{% for s in m.pins %}<option value="{{ s.code }}" {% if placing == s.code %}selected{% endif %}>{{ s.code }} (move)</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Across</span><input class="input" name="x" inputmode="decimal" autocomplete="off"><span class="hint">0 at the left edge, 1 at the right; a tap on the plan fills it</span></label>
+    <label class="field"><span class="label">Down</span><input class="input" name="y" inputmode="decimal" autocomplete="off"><span class="hint">0 at the top, 1 at the bottom</span></label>
+    <div class="field"><button class="btn small" type="submit">Place</button></div>
+  </form>
+</section>
+{% else %}
+<section class="pcard"><div class="pbody"><p>File the community's plat or site plan to see every home site where it really is. Until then the asset record shows the sites in number order.</p></div></section>
+{% endif %}
+
+<section class="pcard" id="file">
+  <header><h2>{{ 'Replace the Plan' if m.plan else 'File the Plan' }}</h2><span class="mini">PNG or JPEG, up to 20 MB</span></header>
+  <form class="pbody grid-form" method="post" action="/team/sitemap/plan" enctype="multipart/form-data">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Plan image</span><input class="input" type="file" name="plan" accept="image/png,image/jpeg" required></label>
+    <label class="field"><span class="label">Title</span><input class="input" name="title" value="{{ 'Site plan' if not m.plan else m.plan.title }}" autocomplete="off"><span class="hint">For example Recorded plat, 1972</span></label>
+    {% if m.plan %}<label class="field"><span class="label">Sites already placed</span><select class="select" name="carry"><option value="yes">Keep them where they are</option><option value="no">Place them again</option></select></label>{% endif %}
+    <div class="field span"><button class="btn small" type="submit">File the plan</button></div>
+  </form>
+</section>
+{% endblock %}
