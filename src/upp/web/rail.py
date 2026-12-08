@@ -1,4 +1,4 @@
-"""The console sidebar as a tree (decision 0040): sections that fold, pages that carry their
+"""The console sidebar as a tree (decision 0042): sections that fold, pages that carry their
 own sub-pages, and the branch holding the page in view always open.
 
 The rail is data, not markup, so the template draws every level the same way and the role

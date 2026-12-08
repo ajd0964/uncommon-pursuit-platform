@@ -406,7 +406,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .inst .tabbar, .inst .shell { transition: none; } }
 
-/* Sidebar tree (decision 0040): sections fold, a page carries its sub-pages, and the branch
+/* Sidebar tree (decision 0042): sections fold, a page carries its sub-pages, and the branch
    holding the page in view is drawn open. On the phone the tree flattens back to tabs. -- */
 .inst .tabbar a.fold { display: none; }
 @media (max-width: 1023px) {

@@ -99,7 +99,7 @@
   });
 })();
 
-// 4. The sidebar is a tree (decision 0040): a section label folds its section, the small
+// 4. The sidebar is a tree (decision 0042): a section label folds its section, the small
 //    arrow beside a page folds its sub-pages. The cookie lists only what differs from the
 //    default (sections open, sub-pages closed), matching upp.web.rail on the server.
 (function () {

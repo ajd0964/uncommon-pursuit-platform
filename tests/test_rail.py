@@ -48,7 +48,7 @@ def test_sidebar_folds_and_every_page_remembers(app):
 
 
 def test_sidebar_is_a_tree_that_folds_and_keeps_the_page_in_view_open(app):
-    """Decision 0040: sections fold, pages carry their sub-pages, the branch holding the
+    """Decision 0042: sections fold, pages carry their sub-pages, the branch holding the
     page in view is always drawn open, and every page opens the way the rail was left."""
     c = TestClient(app, base_url="https://testserver")
     assert c.post("/sign-in", data={"login": TEAM, "password": PASSWORD}).status_code == 200

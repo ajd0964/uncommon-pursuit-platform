@@ -466,7 +466,7 @@ def toggle_rail(request: Request, next: str | None = None):
 
 @router.get("/rail/fold")
 def fold_rail(request: Request, key: str = "", next: str | None = None):
-    """Fold or unfold one sidebar section or one page's sub-pages (decision 0040), for a
+    """Fold or unfold one sidebar section or one page's sub-pages (decision 0042), for a
     browser without script; console.js does the same in place."""
     where = next if next and next.startswith("/team") and "//" not in next else "/team/portfolio"
     response = RedirectResponse(where, status_code=303)
