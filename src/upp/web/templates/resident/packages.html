@@ -1,0 +1,55 @@
+{% extends "resident/base.html" %}
+{% block title %}Packages and Guests{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Packages and Guests</h1>{% if home %}<p class="muted u-mt-4px">What is waiting for you at the {{ home.community }} office, and the guests you expect.</p>{% endif %}</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if not home %}
+<div class="card quiet"><p>We don't see a home on your account yet. The community office will set it up with you.</p></div>
+{% else %}
+<section class="stack u-mb-28px" aria-labelledby="pk">
+  <h2 id="pk" class="eyebrow">Waiting for You</h2>
+  {% for k in mine.waiting %}
+  <div class="card">
+    <p class="title u-fw-500">{{ k.description or 'A package' }}{% if k.carrier != 'other' %} from {{ carrier_words[k.carrier] }}{% endif %}</p>
+    <p class="muted small u-mt-4px">Arrived {{ k.received_at|clock(tz) }} · at {{ k.held_at }}{% if k.perishable %} · kept cold{% endif %}</p>
+    {% if k.delivery_requested_at %}<p class="small u-mt-8px">You asked us to bring it to your home. We're on it.</p>
+    {% else %}<form method="post" action="/packages/{{ k.id }}/door" class="u-mt-8px"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="btn small" type="submit">Bring it to my home</button></form>{% endif %}
+  </div>
+  {% else %}
+  <div class="card quiet"><p>Nothing is waiting for you right now. We'll text you the moment something arrives.</p></div>
+  {% endfor %}
+  {% if mine.recent %}
+  <ul class="list flush u-mt-8px">{% for k in mine.recent %}<li class="item"><span class="what"><span class="title">{{ k.description or 'Package' }}{% if k.carrier != 'other' %} · {{ carrier_words[k.carrier] }}{% endif %}</span><span class="meta">{{ outcome_words[k.outcome] }} {{ k.closed_at|day('short') }}</span></span></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+<section class="stack" id="guests" aria-labelledby="gs">
+  <h2 id="gs" class="eyebrow">Your Guests</h2>
+  {% for g in passes %}
+  <div class="card">
+    <div class="row"><p class="title u-fw-500">{{ g.guest_name }}</p>{% if not g.withdrawn_at %}<span class="figure-sm num" aria-label="Pass code">{{ g.code }}</span>{% endif %}</div>
+    <p class="muted small u-mt-4px">{{ kind_words[g.kind] }} · {% if g.starts_on == g.ends_on %}{{ g.starts_on|day('short') }}{% else %}{{ g.starts_on|day('short') }} to {{ g.ends_on|day('short') }}{% endif %}{% if g.weekdays %} · {% for n, l in weekdays if n in g.weekdays %}{{ l }}{{ ' ' if not loop.last }}{% endfor %}{% endif %}</p>
+    {% if g.withdrawn_at %}<p class="small u-mt-8px">Withdrawn</p>
+    {% else %}<p class="small u-mt-8px">Your guest gives this code at the office. We'll text you when they arrive.</p>
+    <form method="post" action="/guests/{{ g.id }}/withdraw" class="u-mt-8px"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Withdraw this pass</button></form>{% endif %}
+  </div>
+  {% endfor %}
+  <details class="card"{% if not passes %} open{% endif %}>
+    <summary class="title u-fw-500">Register a Guest</summary>
+    <form method="post" action="/guests" class="stack u-mt-12px">
+      <input type="hidden" name="csrf" value="{{ me.csrf }}">
+      <label class="field"><span class="label">Guest's name</span><input class="input" name="guest_name" maxlength="120" required autocomplete="off"></label>
+      <label class="field"><span class="label">Who they are</span><select class="input" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">First day</span><input class="input" type="date" name="starts_on" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}" required></label>
+      <label class="field"><span class="label">Last day</span><input class="input" type="date" name="ends_on" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}"></label>
+      <fieldset class="u-bd-0 u-p-0 u-m-0"><legend class="label">Only on these days (optional)</legend><div class="choices row-wrap">{% for n, l in weekdays %}<label class="check"><input type="checkbox" name="weekdays" value="{{ n }}"> {{ l }}</label>{% endfor %}</div></fieldset>
+      <label class="field"><span class="label">Vehicle (optional)</span><input class="input" name="vehicle" maxlength="60" autocomplete="off"></label>
+      <button class="btn block" type="submit">Register guest</button>
+    </form>
+  </details>
+  {% if visits %}
+  <ul class="list flush u-mt-8px">{% for v in visits %}<li class="item"><span class="what"><span class="title">{{ v.guest_name }}</span><span class="meta">Arrived {{ v.arrived_at|day('short') }} at {{ v.arrived_at|clock(tz) }}{% if v.left_at %} · left {{ v.left_at|clock(tz) }}{% endif %}</span></span></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

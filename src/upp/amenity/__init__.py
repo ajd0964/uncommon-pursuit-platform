@@ -1,1 +1,1 @@
-"""Amenities and rentable amenities for each property (decision 0040)."""
+"""Amenities and rentable amenities for each property (decision 0042)."""

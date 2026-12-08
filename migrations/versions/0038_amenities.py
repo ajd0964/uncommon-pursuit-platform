@@ -1,4 +1,4 @@
-"""Amenities and rentable amenities (decision 0040).
+"""Amenities and rentable amenities (decision 0042).
 
 Every property keeps a register of its amenities: clubhouse, pool, fitness room, storage,
 RV and boat lots, garages, guest suites, event spaces, laundry and the rest, each with its
@@ -13,15 +13,15 @@ boat lot) adds a monthly line to the household's lease, so the rent run bills it
 everything else. Charges are never deleted: a cancelled booking's charges are credited
 (ledger.charge_credit), and the open amount of a charge now allows for its credits.
 
-Revision ID: 0036
-Revises: 0035
+Revision ID: 0038
+Revises: 0037
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0036"
-down_revision = "0035"
+revision = "0038"
+down_revision = "0037"
 branch_labels = None
 depends_on = None
 
@@ -359,6 +359,36 @@ def upgrade() -> None:
         USING (true) WITH CHECK (true);
     """
     )
+    # The Amenities feature joins the role catalog (decision 0040): write the catalog, then
+    # give each starting role still in the database the grant its template now holds on the
+    # new feature. A role that already names the feature is left as it is.
+    from sqlalchemy import text
+
+    from upp.access.roles import ROLES
+    from upp.access.store import sync_catalog
+
+    conn = op.get_bind()
+    sync_catalog(conn)
+    for r in ROLES:
+        rights = r.rights().get("service.amenities")
+        if not rights:
+            continue
+        conn.execute(
+            text(
+                "INSERT INTO access.grant (role_id, feature_key, enabled, can_view, can_add, "
+                "can_edit, can_delete) SELECT id, 'service.amenities', true, :v, :a, :e, :d "
+                "FROM access.role WHERE key = :key AND seeded AND NOT EXISTS (SELECT 1 FROM "
+                "access.grant g WHERE g.role_id = access.role.id "
+                "AND g.feature_key = 'service.amenities')"
+            ),
+            {
+                "key": r.key,
+                "v": "V" in rights,
+                "a": "A" in rights,
+                "e": "E" in rights,
+                "d": "D" in rights,
+            },
+        )
 
 
 def downgrade() -> None:

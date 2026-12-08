@@ -180,7 +180,9 @@ SELECT
   (SELECT count(*) FROM amenity.amenity am WHERE am.property_id = ANY(:p)
       AND am.retired_at IS NULL) AS amenities,
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
-      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups
+      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
+  (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
+      AND k.property_id = ANY(:p)) AS packages
 """
 
 

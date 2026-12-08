@@ -589,7 +589,7 @@ form:has(input[name=method][value=ach]:checked) .cardbox { display: none; }
 .savedcard { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule, #E1DED7); }
 .cardbox .row2 > .field + .field { margin-top: 0; }
 .cardbox .newcard .field + .row2 { margin-top: 18px; }
-/* Amenities in the portal (decision 0040). */
+/* Amenities in the portal (decision 0042). */
 .amgrid { display: grid; gap: 12px; }
 @media (min-width: 720px) { .amgrid { grid-template-columns: 1fr 1fr; } }
 .amcard { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; text-decoration: none; color: inherit; padding: 0 0 16px; overflow: hidden; }

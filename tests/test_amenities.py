@@ -1,4 +1,4 @@
-"""Amenities and rentable amenities (decision 0040): the register, bookings that can never
+"""Amenities and rentable amenities (decision 0042): the register, bookings that can never
 overlap, fees and deposits on the ledger, monthly rentals on the lease, cancellations and
 deposit settlement as credits, and the screens. Synthetic communities only."""
 
