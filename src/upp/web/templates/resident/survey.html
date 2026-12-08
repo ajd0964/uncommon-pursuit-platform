@@ -2,10 +2,13 @@
 {% block title %}{{ inv.name }}{% endblock %}
 {% block main %}
 {% if inv.answered %}
-<header class="u-mb-24px"><h1 class="serif">Thank you, {{ me.given_name }}.</h1><p class="muted u-mt-8px">Your answers reached the {{ home.community if home else 'community' }} team. If anything needs putting right, someone will be in touch.</p></header>
-<a class="btn quiet block" href="/">Back to Home</a>
+<header class="u-mb-24px"><h1 class="serif">Thank you, {{ me.given_name }}.</h1>
+{% if inv.kind == 'poll' %}<p class="muted u-mt-8px">Your answer is counted.</p>
+{% else %}<p class="muted u-mt-8px">Your answers reached the {{ home.community if home else 'community' }} team. If anything needs putting right, someone will be in touch.</p>{% endif %}</header>
+{% if tally %}{% include "survey/_tally.html" %}{% endif %}
+<a class="btn quiet block u-mt-20px" href="/">Back to Home</a>
 {% elif expired %}
-<div class="card quiet"><p>This survey closed on {{ inv.expires_on|day }}. Thank you all the same.</p></div>
+<div class="card quiet"><p>This {{ 'poll' if inv.kind == 'poll' else 'survey' }} closed{% if inv.survey_status != 'retired' %} on {{ inv.expires_on|day }}{% endif %}. Thank you all the same.</p></div>
 {% else %}
 <header class="u-mb-24px"><h1 class="serif">{{ inv.name }}</h1>{% if inv.intro %}<p class="muted u-mt-8px">{{ inv.intro }}</p>{% endif %}</header>
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}

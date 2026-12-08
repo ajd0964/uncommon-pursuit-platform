@@ -326,7 +326,7 @@ SELECT s.*,
        (SELECT d.id FROM survey.survey d WHERE d.revises = s.id AND d.status = 'draft')
            AS draft_revision
   FROM survey.survey s
- WHERE s.property_id = :p AND s.status <> 'retired'
+ WHERE s.property_id = :p AND s.status <> 'retired' AND s.kind <> 'poll'
  ORDER BY array_position(ARRAY['move_in', 'service', 'renewal', 'pulse', 'annual', 'stay',
           'custom'], s.kind), s.status DESC, s.created_at
 """
@@ -502,8 +502,9 @@ def _recent(s: Session, party_id: uuid.UUID, days: int, today: date) -> bool:
     return bool(
         s.execute(
             text(
+                # A poll is one tap and never counts toward the gap (ruling, decision 0040).
                 "SELECT EXISTS (SELECT 1 FROM survey.invitation WHERE party_id = :p "
-                "AND created_at >= :since)"
+                "AND created_at >= :since AND reason <> 'poll')"
             ),
             {
                 "p": party_id,
@@ -747,10 +748,12 @@ def my_open(s: Session, party_id: uuid.UUID, today: date) -> list[dict]:
         dict(r)
         for r in s.execute(
             text(
-                "SELECT i.id, i.expires_on, i.reason, s.name, s.intro FROM survey.invitation i "
-                "JOIN survey.survey s ON s.id = i.survey_id WHERE i.party_id = :p "
-                "AND i.expires_on >= :t AND NOT EXISTS (SELECT 1 FROM survey.response r "
-                "WHERE r.invitation_id = i.id) ORDER BY i.created_at DESC"
+                "SELECT i.id, i.expires_on, i.reason, s.name, s.intro, s.kind "
+                "FROM survey.invitation i JOIN survey.survey s ON s.id = i.survey_id "
+                "WHERE i.party_id = :p AND i.expires_on >= :t "
+                "AND (s.kind <> 'poll' OR s.status = 'live') AND NOT EXISTS (SELECT 1 "
+                "FROM survey.response r WHERE r.invitation_id = i.id) "
+                "ORDER BY i.created_at DESC"
             ),
             {"p": party_id, "t": today},
         ).mappings()
@@ -761,8 +764,9 @@ def my_invitation(s: Session, invitation_id: uuid.UUID, party_id: uuid.UUID) -> 
     r = (
         s.execute(
             text(
-                "SELECT i.*, s.name, s.intro, EXISTS (SELECT 1 FROM survey.response r "
-                "WHERE r.invitation_id = i.id) AS answered FROM survey.invitation i "
+                "SELECT i.*, s.name, s.intro, s.kind, s.status AS survey_status, "
+                "EXISTS (SELECT 1 FROM survey.response r WHERE r.invitation_id = i.id) "
+                "AS answered FROM survey.invitation i "
                 "JOIN survey.survey s ON s.id = i.survey_id WHERE i.id = :i AND i.party_id = :p"
             ),
             {"i": invitation_id, "p": party_id},
@@ -850,12 +854,13 @@ def summary(s: Session, props: list, today: date, days: int = WINDOW_DAYS) -> di
         s.execute(
             text(
                 "SELECT (SELECT count(*) FROM survey.invitation WHERE property_id = ANY(:p) "
-                "  AND created_at >= :since) AS invited, "
+                "  AND created_at >= :since AND reason <> 'poll') AS invited, "
                 "(SELECT count(*) FROM survey.response r JOIN survey.invitation i "
                 "  ON i.id = r.invitation_id WHERE r.property_id = ANY(:p) "
-                "  AND i.created_at >= :since) AS answered_of_invited, "
-                "(SELECT count(*) FROM survey.response WHERE property_id = ANY(:p) "
-                "  AND submitted_at >= :since) AS responses, "
+                "  AND i.created_at >= :since AND i.reason <> 'poll') AS answered_of_invited, "
+                "(SELECT count(*) FROM survey.response r JOIN survey.invitation i "
+                "  ON i.id = r.invitation_id WHERE r.property_id = ANY(:p) "
+                "  AND r.submitted_at >= :since AND i.reason <> 'poll') AS responses, "
                 "(SELECT count(*) FROM survey.follow_up WHERE property_id = ANY(:p) "
                 "  AND closed_at IS NULL AND kind = 'recovery') AS open_recovery, "
                 "(SELECT count(*) FROM survey.follow_up WHERE property_id = ANY(:p) "
@@ -946,7 +951,7 @@ SELECT r.*, s.name AS survey_name, s.kind AS survey_kind, i.reason,
   JOIN survey.survey s ON s.id = r.survey_id
   JOIN survey.invitation i ON i.id = r.invitation_id
   JOIN identity.party p ON p.id = r.party_id
- WHERE r.property_id = ANY(:props) AND (CAST(:agreement AS uuid) IS NULL
+ WHERE r.property_id = ANY(:props) AND s.kind <> 'poll' AND (CAST(:agreement AS uuid) IS NULL
        OR r.agreement_id = CAST(:agreement AS uuid))
  ORDER BY r.submitted_at DESC
  LIMIT :n

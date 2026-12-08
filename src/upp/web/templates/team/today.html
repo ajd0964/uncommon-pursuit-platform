@@ -14,7 +14,7 @@
   <section class="stack-lg">
     <div>
       <div class="row u-mb-6px"><h2>Needs You Now</h2></div>
-      {% set nothing = not requests and not welcome and not drafts and not survey_follow %}
+      {% set nothing = not requests and not welcome and not drafts and not survey_follow and not polls_for_me %}
       {% if nothing %}
       <div class="card quiet"><p class="figure-sm">You are clear.</p><p class="muted u-mt-4px">Nothing is waiting on a person right now.</p></div>
       {% else %}
@@ -31,6 +31,13 @@
           <span class="what"><span class="title"><span class="dot {{ '' if f.late else 'soft' }}"></span>Survey answer below the standard · {{ f.person }}</span>
             <span class="meta">{{ f.reason|truncate(90) }}{% if f.site %} · Home site {{ f.site }}{% endif %}</span></span>
           <span class="end small">{% if f.late %}Follow-up overdue{% else %}Follow up by {{ f.due_at|clock(tz) }}{% endif %}<span class="chev"></span></span>
+        </a></li>
+        {% endfor %}
+        {% for a in polls_for_me %}
+        <li><a class="item" href="/team/polls">
+          <span class="what"><span class="title"><span class="dot soft"></span>A poll for the team · {{ a.prompt|truncate(80) }}</span>
+            <span class="meta">One question, one tap</span></span>
+          <span class="end small">Open until {{ a.expires_on|day('short') }}<span class="chev"></span></span>
         </a></li>
         {% endfor %}
         {% for w in welcome %}

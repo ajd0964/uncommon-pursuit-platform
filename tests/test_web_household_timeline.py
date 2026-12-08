@@ -59,7 +59,19 @@ def test_the_timeline_brings_money_notices_and_the_lease_together(world):
     money = c.get(f"/team/residents/{lease}/activity?show=money").text
     assert 'class="k-notice"' not in money and money.count('class="k-money"') == lines
     comms = c.get(f"/team/residents/{lease}/activity?show=communication").text
-    assert "No texts, calls or emails with this household yet" in comms
+    # The demonstration's only messages to this household are its poll texts (decision 0040).
+    assert (
+        q(
+            world,
+            "SELECT count(*) FROM comms.message WHERE agreement_id = :a AND purpose <> 'survey'",
+            a=lease,
+        )
+        == 0
+    )
+    if q(world, "SELECT count(*) FROM comms.message WHERE agreement_id = :a", a=lease) == 0:
+        assert "No texts, calls or emails with this household yet" in comms
+    else:
+        assert "poll:" in comms
 
 
 def test_newest_first_and_on_the_overview(world):

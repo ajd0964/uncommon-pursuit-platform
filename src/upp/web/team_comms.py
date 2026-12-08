@@ -5,6 +5,7 @@ replies and delivery receipts."""
 from __future__ import annotations
 
 import uuid
+from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -24,6 +25,7 @@ from upp.comms.service import (
     set_preference,
 )
 from upp.config import get_secret
+from upp.survey.poll import answer_by_text
 from upp.web.core import FLASHES, form_of, go, page, transaction
 from upp.web.team import _agreement_or_404, _base, properties, team_door
 
@@ -286,7 +288,7 @@ async def _genuine_twilio(request: Request) -> dict:
 async def twilio_sms(request: Request):
     form = await _genuine_twilio(request)
     with transaction(request.app.state.engine, "upp_app") as s:
-        s.execute(
+        message_id = s.execute(
             text("SELECT comms.receive_sms(:f, :t, :b, 'twilio', :id)"),
             {
                 "f": form.get("From", ""),
@@ -294,7 +296,12 @@ async def twilio_sms(request: Request):
                 "b": form.get("Body", ""),
                 "id": form.get("MessageSid"),
             },
-        )
+        ).scalar()
+        # A reply of one number answers the person's open poll (decision 0040).
+        answered = answer_by_text(s, message_id)
+    if answered:
+        thanks = escape(f"Thank you. Your answer, {answered['choice']}, is counted.")
+        return Response(f"<Response><Message>{thanks}</Message></Response>", media_type="text/xml")
     # An empty TwiML answer: replies to STOP and START are sent by the carrier and Twilio.
     return Response("<Response/>", media_type="text/xml")
 
