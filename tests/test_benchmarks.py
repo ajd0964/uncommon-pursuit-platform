@@ -211,7 +211,10 @@ def test_the_benchmarks_tab_shows_variance_sources_and_ranked_suggestions(world)
     assert "Report Loaded by Hand" in page
     # Kingsbrook trails the occupancy benchmark: priced, and its first action is offered.
     assert "Give Every Open Site an Owner, a Plan and a Date" in page
-    assert "No operating expense posted in the last twelve months" in page  # waiting, not 0
+    # The demo's vendor invoices (decision 0050) post operating expense, so the twelve-month
+    # expense measures are taken from the books rather than shown as waiting.
+    assert "No operating expense posted in the last twelve months" not in page
+    assert ", accrual" in page
 
 
 def test_a_person_decides_each_suggestion_and_the_decision_is_kept(world):

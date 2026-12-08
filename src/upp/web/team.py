@@ -195,7 +195,9 @@ SELECT
       WHERE pl.property_id = ANY(:p) AND o.completed_at IS NULL AND o.skipped_at IS NULL
       AND o.due_on < current_date) AS pm_overdue,
   (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
-      AND k.property_id = ANY(:p)) AS packages
+      AND k.property_id = ANY(:p)) AS packages,
+  (SELECT count(*) FROM payables.bill b WHERE b.property_id = ANY(:p)
+      AND b.status = 'received') AS ap_waiting
 """
 
 
