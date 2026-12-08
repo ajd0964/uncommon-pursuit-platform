@@ -1,0 +1,9 @@
+{% set kind_words = {'money': 'Money', 'communication': 'Communication', 'notice': 'Notice', 'service': 'Service', 'lease': 'Lease', 'document': 'Document', 'change': 'Change'} %}
+<ol class="timeline">{% for e in activity %}
+  <li class="k-{{ e.kind }}">
+    <span class="when">{{ e.day|day('short') }}{% if not e.day_only %}<br><span class="mini">{{ e.at.strftime('%-I:%M %p') }}</span>{% endif %}</span>
+    <span class="dot" aria-hidden="true"></span>
+    <span class="body"><span class="tag">{{ kind_words[e.kind] }}</span>{% if e.href %}<a href="{{ e.href }}"><b>{{ e.what }}</b></a>{% else %}<b>{{ e.what }}</b>{% endif %}{% if e.detail or e.who %}<span class="mini">{% if e.who %}{{ e.who }}{% if e.detail %} · {% endif %}{% endif %}{{ e.detail or '' }}</span>{% endif %}</span>
+    {% if e.amount is not none %}<span class="amt{% if e.amount < 0 %} credit{% endif %}">{{ e.amount|money }}</span>{% endif %}
+  </li>{% endfor %}
+</ol>
