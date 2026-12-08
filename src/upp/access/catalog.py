@@ -358,10 +358,10 @@ FEATURES: tuple[Feature, ...] = (
         "Preventive Maintenance",
         T,
         "F06.06",
-        "planned",
+        "live",
         "VAED",
-        "retires the schedule",
-        "/team/preventive",
+        "retires the plan, or skips the work with its reason",
+        "/team/maintenance",
     ),
     _f(
         "service.vendors",
@@ -584,7 +584,7 @@ FEATURES: tuple[Feature, ...] = (
         "closes a survey",
         route="/team/surveys",
     ),
-    # Polls: one question to a group, live results (decision 0043, built on the surveys).
+    # Polls: one question to a group, live results (decision 0045, built on the surveys).
     _f(
         "insight.polls",
         "Insight",
@@ -830,6 +830,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/residents/[^/]+/request", "service.requests"),
     (r"^/team/residents", "residents.households"),
     (r"^/team/requests/[^/]+/recovery", "service.recovery"),
+    (r"^/team/requests/[^/]+/pm-skip", "service.preventive"),
     (r"^/team/requests", "service.requests"),
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
@@ -848,15 +849,17 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/sitemap", "units.sitemap"),
     (r"^/team/unit-types", "units.types"),
     (r"^/team/sites", "units.sites"),
+    (r"^/team/assets/equipment/[^/]+/(plans|reading)", "service.preventive"),
     (r"^/team/assets", "units.equipment"),
     (r"^/team/owners", "portfolio.owners"),
     (r"^/team/properties", "portfolio.properties"),
     (r"^/team/portfolio", "portfolio.overview"),
     (r"^/team/reports", "insight.reports"),
     (r"^/team/surveys", "insight.surveys"),
-    # Answering a poll the team was asked is open to every team member (decision 0043).
+    # Answering a poll the team was asked is open to every team member (decision 0045).
     (r"^/team/polls(?!/answer/)", "insight.polls"),
     (r"^/team/front-desk", "service.frontdesk"),
+    (r"^/team/maintenance", "service.preventive"),
     (r"^/team/amenities", "service.amenities"),
     (r"^/field", "service.field"),
 )

@@ -57,7 +57,7 @@ def csrf(page: str) -> str:
 
 def _fresh(world, n: int = 0, *, never_invited: bool = False) -> dict:
     """A current household that has not answered a survey (or never been invited one)."""
-    # Polls (decision 0043) are not surveys here.
+    # Polls (decision 0045) are not surveys here.
     answered = "" if never_invited else " JOIN survey.response r ON r.invitation_id = i.id"
     with Session(world["plain"]) as s:
         r = (

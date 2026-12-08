@@ -633,7 +633,7 @@ ul.busy { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.6; }
 @media (max-width: 420px) { .sv-scale.n11 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .sv-form .sv-q { margin-bottom: 28px; }
 
-/* Poll results (decision 0043): each choice, its share, a bar; the leading choice in plum. */
+/* Poll results (decision 0045): each choice, its share, a bar; the leading choice in plum. */
 .sv-tally { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .sv-tally li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; }
 .sv-tally-label { line-height: 1.35; }

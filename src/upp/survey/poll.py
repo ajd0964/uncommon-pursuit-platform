@@ -1,4 +1,4 @@
-"""Polls (decision 0043): one question, sent once to a group the team picks, with live
+"""Polls (decision 0045): one question, sent once to a group the team picks, with live
 results.
 
 A poll is a survey of kind 'poll' with exactly one question, a choice of two to eight
@@ -27,9 +27,9 @@ from upp.comms.providers import Sender
 from upp.comms.service import LONGEST_TEXT, Refused, contact, may_reach, send
 from upp.survey.service import SurveyRefused, _link, token_hash
 
-LONGEST_OPEN_DAYS = 60  # ruling, decision 0043: a poll is open at most this long
-DEFAULT_OPEN_DAYS = 7  # ruling, decision 0043: the close date the form suggests
-MIN_SHOWN = 5  # ruling, decision 0043: results are shown to respondents from this many answers
+LONGEST_OPEN_DAYS = 60  # ruling, decision 0045: a poll is open at most this long
+DEFAULT_OPEN_DAYS = 7  # ruling, decision 0045: the close date the form suggests
+MIN_SHOWN = 5  # ruling, decision 0045: results are shown to respondents from this many answers
 CHANNELS = (("sms", "Text"), ("email", "Email"), ("portal", "Portal only"))
 CHANNEL_WORDS = dict(CHANNELS)
 ASKS = (("choice", "Choose one"), ("confirm", "Yes or no"))

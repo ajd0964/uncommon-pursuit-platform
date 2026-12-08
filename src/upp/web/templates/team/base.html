@@ -37,6 +37,7 @@
   {% if me.can('service.field') %}<a class="rail-only" href="/field">Field Mode</a>{% endif %}
   {% if me.can('service.inspections') %}<a class="rail-only" href="/team/walks" {% if nav == 'walks' %}aria-current="page"{% endif %}>Unit Inspections</a>{% endif %}
   {% if me.can('service.requests') %}<a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Service{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('service.preventive') %}<a class="rail-only" href="/team/maintenance" {% if nav == 'maintenance' %}aria-current="page"{% endif %}>Maintenance{% if nc.get('pm_overdue') %}<span class="count" title="Preventive work overdue">{{ nc.pm_overdue }}</span>{% endif %}</a>{% endif %}
   {% if me.can('service.frontdesk') %}<a class="rail-only" href="/team/front-desk" {% if nav == 'frontdesk' %}aria-current="page"{% endif %}>Front Desk{% if nc.get('packages') %}<span class="count">{{ nc.packages }}</span>{% endif %}</a>{% endif %}
   {% if me.can('comms.broadcasts') %}<a class="rail-only" href="/team/broadcasts" {% if nav == 'broadcasts' %}aria-current="page"{% endif %}>Broadcasts</a>{% endif %}
   {% if me.can('acct.billing') %}<a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>{% endif %}

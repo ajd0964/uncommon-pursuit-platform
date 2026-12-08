@@ -1,4 +1,4 @@
-"""Polls in the team console (decision 0043): draft one question, send it to a group, watch
+"""Polls in the team console (decision 0045): draft one question, send it to a group, watch
 the answers arrive, close it; and answer the polls the team itself is asked."""
 
 from __future__ import annotations

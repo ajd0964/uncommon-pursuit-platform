@@ -1,4 +1,4 @@
-"""Polls (decision 0043): a draft of one question, sent once to a group as a broadcast with
+"""Polls (decision 0045): a draft of one question, sent once to a group as a broadcast with
 each person's own link, answered by link, portal or a text reply of one number, with live
 results; the team polled in the console; never a follow-up and never in the survey scores.
 Synthetic community only."""

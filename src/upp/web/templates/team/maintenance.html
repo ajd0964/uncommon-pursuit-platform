@@ -1,0 +1,75 @@
+{% extends "team/base.html" %}
+{% block title %}Maintenance{% endblock %}
+{% block main %}
+{% set spill = {'overdue': 'attn', 'open': '', 'due': 'attn', 'upcoming': 'ok', 'no_reading': ''} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team">Operate</a><span>/</span><span aria-current="page">Maintenance</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Preventive Maintenance</p>
+    <h1 class="serif">Maintenance</h1>
+    <p class="facts-line"><span><b>{{ counts.all }}</b> piece{{ '' if counts.all == 1 else 's' }} on a preventive plan</span><span>{{ prop.name if scope else 'Every property under your access' }}</span><span>As of {{ today|day }}</span></p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/team/maintenance/generate">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Open work that is due</button></form>
+  </div>
+</header>
+{% include "team/_maintenance_tabs.html" %}
+
+<section class="kpis k4" aria-label="Preventive maintenance figures">
+  <div class="kpi"><p class="eyebrow">Overdue</p><p class="v">{{ counts.overdue }}</p><p class="d">Open past its due date</p></div>
+  <div class="kpi"><p class="eyebrow">Due Within 30 Days</p><p class="v">{{ soon + counts.due }}</p><p class="d">{{ counts.due }} ready to open now</p></div>
+  <div class="kpi"><p class="eyebrow">On Time, 90 Days</p><p class="v">{% if compliance.rate is none %}None due{% else %}{{ compliance.rate }}%{% endif %}</p><p class="d">{{ compliance.on_time }} on time · {{ compliance.late }} late · {{ compliance.skipped }} skipped</p></div>
+  <div class="kpi"><p class="eyebrow">Replacements, 10 Years</p><p class="v">{{ forecast.total|money if forecast.total else '$0' }}</p><p class="d">{% if forecast.uncosted %}{{ forecast.uncosted }} without a cost on file{% else %}Every piece costed{% endif %}</p></div>
+</section>
+
+<form class="fbar" method="get" action="/team/maintenance" role="search">
+  <label><span class="k">Show</span><select name="show">
+    <option value="all" {% if show == 'all' %}selected{% endif %}>Everything ({{ counts.all }})</option>
+    <option value="overdue" {% if show == 'overdue' %}selected{% endif %}>Overdue ({{ counts.overdue }})</option>
+    <option value="open" {% if show == 'open' %}selected{% endif %}>Open ({{ counts.open }})</option>
+    <option value="due" {% if show == 'due' %}selected{% endif %}>Due, not yet opened ({{ counts.due }})</option>
+    <option value="upcoming" {% if show == 'upcoming' %}selected{% endif %}>Upcoming ({{ counts.upcoming }})</option>
+  </select></label>
+  <label><span class="k">Kind</span><select name="kind"><option value="">Every kind</option>{% for k, l in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if kind or show != 'all' %}<a class="link small" href="/team/maintenance">Reset</a>{% endif %}
+</form>
+
+<section class="pcard flat">
+  <header><h2>Preventive Schedule</h2><span class="mini">{{ rows|length }} shown · overdue first, then by due date</span></header>
+  {% if rows %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Work</th><th data-sort="text">Equipment</th><th class="hp">Property</th><th class="hp">How Often</th><th data-sort="text">Due</th><th data-sort="text">State</th><th class="hp">Who</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td class="wrap">{% if r.open_issue %}<a class="n" href="/team/requests/{{ r.open_issue }}">{{ r.template }}</a>{% else %}{{ r.template }}{% endif %}</td>
+        <td class="wrap"><a href="/team/assets/equipment/{{ r.equipment_id }}">{{ r.piece }}</a></td>
+        <td class="hp"><span class="code">{{ r.shortcode }}</span></td>
+        <td class="hp">{{ every_words(r) }}</td>
+        <td data-v="{{ r.due_on or '' }}">{% if r.due_on %}{{ r.due_on|day('short') }}{% elif r.next_meter is not none %}At {{ '{:,.0f}'.format(r.next_meter) }} {{ r.meter_unit }}{% else %}<span class="mini">After a reading</span>{% endif %}</td>
+        <td><span class="pill {{ spill[r.state] }}">{{ r.state_words }}</span></td>
+        <td class="hp">{{ r.who or 'Unassigned' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No preventive work matches this view. Apply a template from any piece on the <a href="/team/assets">Assets</a> register.</p>{% endif %}
+</section>
+
+<section class="pcard" id="forecast">
+  <header><h2>Replacement Forecast</h2><span class="mini">Community-owned equipment, by the year its planning life runs out</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Year</th><th class="r">Pieces</th><th class="r">Cost on File</th><th class="r hp">Without a Cost</th><th class="hp">What</th></tr></thead>
+    <tbody>
+    {% for y in forecast.years %}
+      <tr><td>{{ y.year }}</td><td class="r">{{ y.count or '' }}</td><td class="r">{{ y.cost|money if y.cost else '' }}</td><td class="r hp">{{ y.uncosted or '' }}</td>
+        <td class="hp wrap">{% for p in y.pieces[:4] %}<a href="/team/assets/equipment/{{ p.id }}">{{ kind_words.get(p.kind, p.kind) }}{% if p.label %} · {{ p.label }}{% elif p.site %} at {{ p.site }}{% elif p.place %} · {{ p.place }}{% endif %}</a>{% if p.past_life %} <span class="pill attn">Past life</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if y.pieces|length > 4 %} and {{ y.pieces|length - 4 }} more{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="pbody mini">Planning life is the piece's own expected life where one is on file, otherwise the midpoint of InterNACHI's published range for its kind. {% if forecast.undated %}{{ forecast.undated|length }} piece{{ '' if forecast.undated|length == 1 else 's' }} without an install date cannot be placed yet.{% endif %}</p>
+</section>
+{% endblock %}

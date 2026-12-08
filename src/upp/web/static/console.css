@@ -433,7 +433,7 @@
 .inst ul.rules { margin: 0; padding: 0 0 0 16px; display: grid; gap: 6px; }
 .inst .ph .actions form { display: inline; }
 
-/* Polls (decision 0043) */
+/* Polls (decision 0045) */
 .poll-picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .poll-picks .btn { min-height: 36px; }
 .poll-preview { white-space: pre-wrap; background: var(--panel); border-radius: var(--radius); padding: 12px 14px; line-height: 1.5; }
