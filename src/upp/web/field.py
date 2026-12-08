@@ -179,6 +179,7 @@ def request_on_site(request: Request, issue_id: uuid.UUID):
         i["clock"], i["tone"] = clock_state(i, now)
         v = fs.visit(d.session, issue_id)
         tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
+        rc = d.row(RECOVERY_SQL, i=issue_id)
         return page(
             request,
             "field/request.html",
@@ -189,6 +190,7 @@ def request_on_site(request: Request, issue_id: uuid.UUID):
             tz=tz,
             now=now,
             open_=i["status"] in ("open", "responded"),
+            rc=rc,
             tab="today",
         )
 
@@ -675,3 +677,307 @@ def walk_photo(request: Request, mark_id: uuid.UUID):
             media_type=p["media_type"],
             headers={"Cache-Control": "private, max-age=86400"},
         )
+
+
+# Move-in punch list (decision 0024) ---------------------------------------------------------
+
+
+def _punch_or_404(d, inspection_id: uuid.UUID) -> dict:
+    p = d.row(
+        "SELECT i.id, i.due_by, i.completed_at, i.items_total, i.items_complete, i.agreement_id, "
+        "sp.code AS site, (SELECT occurs_on FROM agreement.move_event m WHERE m.agreement_id = "
+        "i.agreement_id AND m.kind = 'move_in') AS moved_in, "
+        "coalesce((SELECT string_agg(concat_ws(' ', pa.given_name, pa.family_name), ' & ' "
+        "ORDER BY ap.id) FROM agreement.agreement_party ap JOIN identity.party pa "
+        "ON pa.id = ap.party_id WHERE ap.agreement_id = i.agreement_id AND ap.role = 'lessee'), "
+        "'') AS household FROM service.inspection i JOIN inventory.space sp ON sp.id = i.space_id "
+        "WHERE i.id = :i AND i.kind = 'move_in_punch_list' AND i.property_id = ANY(:p)",
+        i=inspection_id,
+        p=d.team_properties,
+    )
+    if p is None:
+        raise HTTPException(404, "No such punch list at your community.")
+    return dict(p)
+
+
+@router.get("/punch/{inspection_id}")
+def punch_list(request: Request, inspection_id: uuid.UUID):
+    """The move-in punch list, area by area. Keys are handed over only at 100%."""
+    from upp.service import punch as ps
+
+    with team_door(request) as d:
+        ctx = _base(d, "field")
+        p = _punch_or_404(d, inspection_id)
+        rows = ps.items(d.session, inspection_id)
+        p = _punch_or_404(d, inspection_id)
+        areas: dict[str, list] = {}
+        for r in rows:
+            areas.setdefault(r["area"], []).append(r)
+        now = datetime.now(UTC)
+        left = p["due_by"] - now if p["due_by"] else None
+        tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
+        return page(
+            request,
+            "field/punch.html",
+            d,
+            **ctx,
+            tab="today",
+            tz=tz,
+            p=p,
+            areas=areas,
+            done=sum(1 for r in rows if r["done"]),
+            total=len(rows),
+            late=left is not None and left.total_seconds() < 0 and not p["completed_at"],
+            left=left,
+            move_in_on=(p["due_by"] + timedelta(hours=48)).astimezone(ZoneInfo(tz)).date()
+            if p["due_by"]
+            else None,
+        )
+
+
+@router.post("/punch/{inspection_id}/mark")
+async def punch_mark(request: Request, inspection_id: uuid.UUID):
+    from upp.service import punch as ps
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        p = _punch_or_404(d, inspection_id)
+        back = f"/field/punch/{inspection_id}"
+        if p["completed_at"]:
+            return go(back)
+        try:
+            item = uuid.UUID(form.get("item", ""))
+        except ValueError:
+            return go(back)
+        upload = form.get("photo")
+        content, media_type = None, None
+        if upload is not None and not isinstance(upload, str):
+            content = await upload.read() or None
+            media_type = (upload.content_type or "").lower()
+        if content and (len(content) > fs.MAX_PHOTO or media_type not in fs.PHOTO_TYPES):
+            return go(back, "photo_refused")
+        try:
+            at = _once(d, request)
+        except Duplicate:
+            return go(back)
+        complete = ps.mark(
+            d.session,
+            inspection_id,
+            item,
+            done=form.get("done", "1") != "0",
+            by_party=d.party_id,
+            photo=content,
+            media_type=media_type,
+            at=at,
+        )
+    return go(back, "punch_complete" if complete else "punch_marked")
+
+
+@router.post("/punch/{inspection_id}/keys")
+async def punch_keys(request: Request, inspection_id: uuid.UUID):
+    from sqlalchemy.exc import DBAPIError
+
+    from upp.service import punch as ps
+
+    with team_door(request) as d:
+        await form_of(request, d)
+        p = _punch_or_404(d, inspection_id)
+        back = f"/field/punch/{inspection_id}"
+        if p["moved_in"]:
+            return go(back)
+        if not p["completed_at"] or p["items_complete"] != p["items_total"]:
+            return go(back, "keys_refused")
+        try:
+            at = _once(d, request)
+        except Duplicate:
+            return go(back)
+        try:
+            with d.session.begin_nested():
+                ps.hand_over_keys(d.session, inspection_id, at=at)
+        except DBAPIError:
+            return go(back, "keys_refused")
+    return go(back, "keys_handed")
+
+
+@router.get("/punch/photos/{mark_id}")
+def punch_photo(request: Request, mark_id: uuid.UUID):
+    with team_door(request) as d:
+        p = d.row(
+            "SELECT m.media_type, m.photo FROM service.punch_mark m JOIN service.punch_item it "
+            "ON it.id = m.item_id JOIN service.inspection i ON i.id = it.inspection_id "
+            "WHERE m.id = :m AND i.property_id = ANY(:p) AND m.photo IS NOT NULL",
+            m=mark_id,
+            p=d.team_properties,
+        )
+        if p is None:
+            raise HTTPException(404)
+        return Response(
+            bytes(p["photo"]),
+            media_type=p["media_type"],
+            headers={"Cache-Control": "private, max-age=86400"},
+        )
+
+
+# Recovery in the field (decision 0024) ------------------------------------------------------
+
+# Field mode carries the maintenance technician's gesture guideline (FieldOperationsAudit,
+# screen 3). The guideline is shown, never enforced: above it, the judgment goes to the log.
+FIELD_AUTHORITY = "authority.maintenance_technician"
+GESTURE_KINDS = {"gift_card": "Gift card", "credit": "Credit on account", "other": "Other"}
+
+RECOVERY_SQL = """
+SELECT rc.*, concat_ws(' ', o.given_name, o.family_name) AS owner_name,
+       g.description AS gesture_description, g.amount AS gesture_amount,
+       g.over_guideline AS gesture_over, g.guideline AS gesture_guideline
+  FROM service.recovery_case rc
+  LEFT JOIN identity.party o ON o.id = rc.owner_party
+  LEFT JOIN service.gesture g ON g.id = rc.gesture_id
+ WHERE rc.issue_id = :i ORDER BY rc.opened_at DESC LIMIT 1
+"""
+
+
+def _guideline(d, prop_id) -> object:
+    return d.value(
+        "SELECT (governance.standard_at(:c, (now() AT TIME ZONE "
+        "service.property_time_zone(:p))::date)).amount",
+        c=FIELD_AUTHORITY,
+        p=prop_id,
+    )
+
+
+@router.get("/requests/{issue_id}/recovery")
+def recovery(request: Request, issue_id: uuid.UUID):
+    """The Recovery Sequence on the phone: five steps in order, the gesture guideline shown,
+    complete only on the resident's own words (D02 §06 via decision 0008)."""
+    with team_door(request) as d:
+        ctx = _base(d, "field")
+        i = _issue_or_404(d, issue_id)
+        now = datetime.now(UTC)
+        i["clock"], i["tone"] = clock_state(i, now)
+        rc = d.row(RECOVERY_SQL, i=issue_id)
+        tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
+        step = 0
+        if rc:
+            rc = dict(rc)
+            for n, col in enumerate(
+                (
+                    "acknowledged_at",
+                    "apologized_at",
+                    "acted_at",
+                    "gesture_id",
+                    "satisfaction_confirmed_at",
+                ),
+                start=1,
+            ):
+                if rc[col] is None:
+                    step = n
+                    break
+            else:
+                step = 6
+        return page(
+            request,
+            "field/recovery.html",
+            d,
+            **ctx,
+            tab="today",
+            tz=tz,
+            i=i,
+            rc=rc,
+            step=step,
+            guideline=_guideline(d, i["property_id"]),
+            kinds=GESTURE_KINDS,
+            by_default=(now + timedelta(hours=2))
+            .astimezone(ZoneInfo(tz))
+            .strftime("%Y-%m-%dT%H:%M"),
+        )
+
+
+@router.post("/requests/{issue_id}/recovery/{action}")
+async def recovery_step(request: Request, issue_id: uuid.UUID, action: str):
+    from decimal import Decimal, InvalidOperation
+
+    from upp.service import service as sv
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        i = _issue_or_404(d, issue_id)
+        back = f"/field/requests/{issue_id}/recovery"
+        rc = d.row(RECOVERY_SQL, i=issue_id)
+        tz = ZoneInfo(_base(d, "field")["prop"]["time_zone"])
+        words = (form.get("words") or "").strip()
+        if action == "open":
+            if rc:
+                return go(back)
+            try:
+                at = _once(d, request, i["reported_at"])
+            except Duplicate:
+                return go(back)
+            sv.open_recovery(d.session, issue_id, at=at)
+            return go(back, "recovery_opened")
+        if rc is None:
+            return go(back)
+        expected = {
+            "acknowledge": rc["acknowledged_at"] is None,
+            "apologize": rc["acknowledged_at"] is not None and rc["apologized_at"] is None,
+            "act": rc["apologized_at"] is not None and rc["acted_at"] is None,
+            "gesture": rc["acted_at"] is not None and rc["gesture_id"] is None,
+            "confirm": rc["gesture_id"] is not None and rc["satisfaction_confirmed_at"] is None,
+        }
+        if not expected.get(action):
+            return go(back)
+        gesture = None
+        if action == "apologize" and len(words) < 10:
+            return go(back, "recovery_incomplete")
+        if action == "confirm" and not words:
+            return go(back, "recovery_incomplete")
+        if action == "act":
+            try:
+                by = datetime.fromisoformat(form.get("by", "")).replace(tzinfo=tz)
+            except ValueError:
+                return go(back, "recovery_incomplete")
+        if action == "gesture":
+            kind = form.get("kind", "")
+            try:
+                amount = Decimal(form.get("amount") or "0").quantize(Decimal("0.01"))
+            except InvalidOperation:
+                return go(back, "recovery_incomplete")
+            judgment = (form.get("judgment") or "").strip()
+            guideline = _guideline(d, i["property_id"])
+            if (
+                kind not in GESTURE_KINDS
+                or amount < 0
+                or (kind == "other" and len(words) < 5)
+                or (guideline is not None and amount > guideline and len(judgment) < 10)
+            ):
+                return go(back, "gesture_incomplete")
+            description = GESTURE_KINDS[kind] + (f": {words}" if words else "")
+            gesture = (description, amount, judgment or None)
+        try:
+            at = _once(d, request, rc["opened_at"])
+        except Duplicate:
+            return go(back)
+        if action == "acknowledge":
+            sv.acknowledge(d.session, rc["id"], at=at)
+        elif action == "apologize":
+            sv.apologize(d.session, rc["id"], words, at=at)
+        elif action == "act":
+            sv.act(d.session, rc["id"], owner=d.party_id, by=by, at=at)
+        elif action == "gesture":
+            description, amount, judgment = gesture
+            g = sv.give_gesture(
+                d.session,
+                property_id=i["property_id"],
+                by_party=d.party_id,
+                authority_code=FIELD_AUTHORITY,
+                description=description,
+                amount=amount,
+                judgment=judgment,
+                for_party=i.get("party_id"),
+                issue_id=issue_id,
+                at=at,
+            )
+            sv.leave_something_behind(d.session, rc["id"], g)
+        elif action == "confirm":
+            sv.confirm_satisfaction(d.session, rc["id"], words, at=at)
+            return go(back, "recovery_complete")
+    return go(back, "recovery_step")

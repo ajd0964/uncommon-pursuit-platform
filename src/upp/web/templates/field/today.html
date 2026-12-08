@@ -30,7 +30,7 @@
 
 {% if punch %}<p class="lbl">Move-in punch lists</p>
 {% for p in punch %}
-<div class="task static"><span class="site">{{ p.site }}</span><span class="tx"><b>{{ p.items_complete }} of {{ p.items_total }} done</b><span class="t2">Due {{ p.due_by|clock(tz) }} · keys at 100%</span></span></div>
+<a class="task" href="/field/punch/{{ p.id }}"><span class="site">{{ p.site }}</span><span class="tx"><b>{{ p.items_complete }} of {{ p.items_total }} done</b><span class="t2">Due {{ p.due_by|clock(tz) }} · keys at 100%</span></span><span class="go" aria-hidden="true">›</span></a>
 {% endfor %}{% endif %}
 
 {% if walk_next %}<p class="lbl">Home site walk</p>

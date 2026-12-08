@@ -263,6 +263,26 @@ FLASHES: dict[str, tuple[str, str]] = {
         "A note needs its words and a photo (JPEG, PNG, WebP or HEIC, up to 15 MB), and "
         "goes to the office or becomes a request.",
     ),
+    "punch_marked": ("ok", "Saved to the punch list."),
+    "punch_complete": ("ok", "Punch list 100% complete. The keys can be handed over."),
+    "keys_handed": ("ok", "Keys handed over. The move-in is recorded."),
+    "keys_refused": (
+        "guidance",
+        "Keys are handed over only when every item on the punch list is done.",
+    ),
+    "recovery_opened": ("ok", "Recovery opened. Start by acknowledging, without defense."),
+    "recovery_step": ("ok", "Recorded. The next step is open."),
+    "recovery_complete": ("ok", "Recovery complete, confirmed in the resident's own words."),
+    "recovery_incomplete": (
+        "guidance",
+        "This step needs its words: name what went wrong, the time it will be done, or the "
+        "resident's confirmation.",
+    ),
+    "gesture_incomplete": (
+        "guidance",
+        "Choose the gesture and its amount. Above your guideline, write the judgment behind "
+        "it; it goes to the daily log.",
+    ),
     "billed": ("ok", "Rent is billed for the month."),
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),

@@ -1,0 +1,43 @@
+{% extends "field/base.html" %}
+{% block title %}Punch list {{ p.site }} · field{% endblock %}
+{% block heading %}Move-in punch list{% endblock %}
+{% block sub %}Home site {{ p.site }}{% if p.household %} · {{ p.household }}{% endif %}{% if move_in_on %} · moving in {{ move_in_on.strftime('%A, %B') }} {{ move_in_on.day }}{% endif %}{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
+{% block main %}
+<div class="clock"><div><span class="t2">Due 48 hours before move-in (D02 §06)</span><b>{{ p.due_by|clock(tz) if p.due_by else 'Not planned' }}</b></div>
+<span class="pl {{ 'ok' if p.completed_at else ('urg' if late else 'att') }}">{{ 'Complete' if p.completed_at else ('Past due' if late else 'On track') }}</span></div>
+<p class="line"><b>{{ done }} of {{ total }} done</b> <span class="quiet">· {{ (100 * done / total)|round|int if total else 0 }}%</span></p>
+<progress class="walkbar" max="{{ total }}" value="{{ done }}" aria-label="{{ done }} of {{ total }} done">{{ done }} of {{ total }}</progress>
+
+{% for area, rows in areas.items() %}
+<p class="lbl">{{ area }} · {{ rows|selectattr('done')|list|length }} of {{ rows|length }} done</p>
+<ol class="steps punch">
+  {% for r in rows %}
+  <li class="{{ 'done' if r.done else '' }}">
+    <span class="n">{{ '✓' if r.done else '·' }}</span>
+    <div class="x"><b>{{ r.label }}</b>
+      {% if r.done %}<span class="t2">Done {{ r.marked_at|clock(tz) }}</span>{% endif %}
+      {% if r.has_photo %}<span class="thumbs"><img src="/field/punch/photos/{{ r.mark_id }}" alt="{{ r.label }}" width="56" height="56"></span>{% endif %}
+      {% if not p.completed_at %}
+      <div class="seg">
+        {% if not r.done %}
+        <form method="post" action="/field/punch/{{ p.id }}/mark">{{ csrf() }}<input type="hidden" name="item" value="{{ r.id }}"><input type="hidden" name="done" value="1"><button class="btn small" type="submit">Done</button></form>
+        <form class="snap" method="post" action="/field/punch/{{ p.id }}/mark" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="item" value="{{ r.id }}"><input type="hidden" name="done" value="1"><label class="btn quiet small">Done, with a photo<input type="file" name="photo" accept="image/*" capture="environment" required></label><button class="linkbtn small" type="submit">Save</button></form>
+        {% else %}
+        <form method="post" action="/field/punch/{{ p.id }}/mark">{{ csrf() }}<input type="hidden" name="item" value="{{ r.id }}"><input type="hidden" name="done" value="0"><button class="btn quiet small" type="submit">Reopen</button></form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% endfor %}
+{% endblock %}
+{% block dock %}
+<div class="dock">
+{% if p.moved_in %}<p class="t2">Keys handed over · move-in recorded {{ p.moved_in.strftime('%B') }} {{ p.moved_in.day }}</p>
+{% elif p.completed_at %}<form method="post" action="/field/punch/{{ p.id }}/keys">{{ csrf() }}<button class="big p" type="submit">Hand over the keys</button></form>
+{% else %}<button class="big off" type="button" disabled>Hand over the keys · at 100%</button><p class="t2">Keys are handed over only when every item is done</p>{% endif %}
+</div>
+{% endblock %}
