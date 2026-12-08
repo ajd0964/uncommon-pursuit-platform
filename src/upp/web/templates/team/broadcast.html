@@ -1,0 +1,27 @@
+{% extends "team/base.html" %}
+{% block title %}Broadcast{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/broadcasts">Broadcasts</a><span>/</span><span aria-current="page">{{ b.created_at|day('short') }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Broadcast · {{ channel_words[b.channel] }} · {{ purpose_words[b.purpose] }}</p>
+    <h1 class="serif">{{ b.subject or b.audience_label }}</h1>
+    <p class="facts-line"><span>To <b>{{ b.audience_label }}</b></span><span><b>{{ rows|length }}</b> people</span><span>Sent by {{ b.created_by or 'the office' }} · {{ b.created_at|clock(prop.time_zone if prop else none) }}</span></p>
+  </div>
+</header>
+<section class="pcard"><header><h2>Message</h2></header><p class="pbody msg-body">{{ b.body }}</p></section>
+<section class="pcard flat">
+  <header><h2>Each Person</h2><span class="mini">By home site</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Home Site</th><th data-sort="text">Person</th><th class="hp">To</th><th data-sort="text">Status</th><th class="hp">Why</th></tr></thead>
+    <tbody>{% for m in rows %}<tr>
+      <td>{% if m.agreement_id %}<a href="/team/residents/{{ m.agreement_id }}">{{ m.site or 'No site' }}</a>{% else %}{{ m.site or 'No site' }}{% endif %}</td>
+      <td>{{ m.person }}</td><td class="hp">{{ m.to_value or '' }}</td>
+      <td><span class="pill {{ 'ok' if m.status in ('sent', 'delivered') else ('attn' if m.status in ('suppressed', 'failed') else '') }}">{{ status_words[m.status] }}</span></td>
+      <td class="hp wrap">{{ m.status_reason or '' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

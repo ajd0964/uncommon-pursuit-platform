@@ -21,7 +21,7 @@
 <section class="pcard flat">
   <header><h2>{{ dict(kinds)[show] if show != 'all' else 'Every Entry' }}</h2><span class="mini">{{ entries|length }} shown</span></header>
   {% if entries %}{% set activity = entries %}{% include "team/_timeline.html" %}
-  {% elif show == 'communication' %}<p class="pbody mini">Texts, calls and emails with the household are recorded here, both directions, once messaging is connected.</p>
+  {% elif show == 'communication' %}<p class="pbody mini">No texts, calls or emails with this household yet. Send one from the Overview's Messages card.</p>
   {% else %}<p class="pbody mini">Nothing of this kind recorded with this household yet.</p>{% endif %}
 </section>
 {% endblock %}

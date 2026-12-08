@@ -22,6 +22,8 @@ from upp.agreement.signing import (
     sign_lease,
     signing_packet,
 )
+from upp.comms.service import CHANNELS as COMM_CHANNELS
+from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
@@ -298,7 +300,37 @@ def account(request: Request):
                 a=ctx["home"]["agreement_id"],
             )
             carried = ctx["home"]["balance"] - totals["charged"] + totals["paid"]
-        return page(request, "resident/account.html", d, **ctx, activity=activity, carried=carried)
+        reach = preferences(d.session, [d.party_id])[d.party_id]
+        return page(
+            request,
+            "resident/account.html",
+            d,
+            **ctx,
+            activity=activity,
+            carried=carried,
+            reach=reach,
+            reach_channels=COMM_CHANNELS,
+        )
+
+
+@router.post("/account/reach")
+async def account_reach(request: Request):
+    """A resident opts in or out of one kind of message on one channel (decision 0032)."""
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        try:
+            with d.session.begin_nested():
+                set_preference(
+                    d.session,
+                    d.party_id,
+                    form.get("purpose", ""),
+                    form.get("channel", ""),
+                    form.get("allowed") == "yes",
+                    "Chose it in the resident portal",
+                )
+        except Refused:
+            return go("/account")
+    return go("/account#reach", "reach_saved")
 
 
 # The lease ------------------------------------------------------------------------------------

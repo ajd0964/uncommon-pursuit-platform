@@ -334,3 +334,21 @@
 @media (max-width: 640px) { .inst ol.timeline li { grid-template-columns: 58px 12px minmax(0, 1fr); } .inst ol.timeline .amt { grid-column: 3; } }
 .inst ol.timeline li::before, .inst ol.timeline li::after { content: none; display: none; }
 .inst ol.timeline li { position: static; margin: 0; }
+/* Messages on the household record (decision 0032). */
+.inst ul.msgs { list-style: none; margin: 0; padding: 0 var(--inset, 14px); }
+.inst ul.msgs li { padding: 10px 0; border-bottom: 1px solid #E1DED7; }
+.inst ul.msgs li:last-child { border-bottom: 0; }
+.inst ul.msgs .pill { margin-left: 6px; }
+.inst .msg-body { font-size: 13px; line-height: 1.5; margin: 4px 0 0; overflow-wrap: anywhere; }
+.inst details.prefs { margin-top: 6px; }
+.inst details.prefs table { width: 100%; table-layout: fixed; }
+.inst details.prefs td.pl { white-space: normal; overflow-wrap: normal; word-break: normal; font-size: 12px; line-height: 1.35; width: 46%; }
+.inst details.prefs thead th:first-child { width: 46%; }
+.inst details.prefs th, .inst details.prefs td { padding-left: 4px; padding-right: 4px; }
+.inst details.prefs th.c, .inst details.prefs td.c { text-align: center; }
+.inst details.prefs form { margin: 0; }
+.inst button.tog { font: inherit; font-size: 12px; line-height: 1; padding: 6px 0; width: 100%; max-width: 52px; border-radius: 6px; border: 1px solid #2A0F47; background: #2A0F47; color: #fff; cursor: pointer; min-height: 28px; }
+.inst button.tog.off { background: #fff; color: #2A0F47; border-color: #988CA9; }
+.inst button.tog:focus-visible { outline: 2px solid #C4AA6C; outline-offset: 2px; }
+.inst .bc-counts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; margin: 10px 0 0; }
+.inst .bc-counts b { font-variant-numeric: tabular-nums; }

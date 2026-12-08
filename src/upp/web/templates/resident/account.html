@@ -20,6 +20,17 @@
       {% if carried %}<li class="item"><span class="what"><span class="title">{{ 'Balance carried over' if carried > 0 else 'Credit carried over' }}</span><span class="meta">From your account before this portal</span></span><span class="end num">{{ '' if carried > 0 else '−' }}{{ carried|abs|money }}</span></li>{% endif %}</ul>
     {% else %}<p class="muted">Your charges and payments will appear here.</p>{% endif %}
   </div>
+  <div id="reach">
+    <h2 class="u-mb-6px">How We Reach You</h2>
+    <p class="muted small u-mb-12px">Choose what you'd like to hear from us, and how. Notices your lease or the law requires still reach you.</p>
+    <ul class="list flush">
+      {% for u, label in [('account', 'Your home and account'), ('community', 'Community news')] %}
+      <li class="item reach-row"><span class="what"><span class="title">{{ label }}</span><span class="meta">{{ 'Payments, service requests, inspections' if u == 'account' else 'Events, updates and reminders for everyone' }}</span></span>
+        <span class="end reach-tog">{% for k, l in reach_channels %}{% set yes = reach.grid[(u, k)] %}<form method="post" action="/account/reach"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="purpose" value="{{ u }}"><input type="hidden" name="channel" value="{{ k }}"><input type="hidden" name="allowed" value="{{ 'no' if yes else 'yes' }}"><button class="chip{{ ' on' if yes }}" type="submit" aria-pressed="{{ 'true' if yes else 'false' }}">{{ l }}</button></form>{% endfor %}</span></li>
+      {% endfor %}
+    </ul>
+    {% if reach.stopped %}<p class="muted small u-mt-6px">You replied STOP to one of our texts, so we won't text you. Reply START to any of our texts to hear from us that way again.</p>{% endif %}
+  </div>
   <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="btn quiet block" type="submit">Sign out</button></form>
 </div>
 {% endblock %}

@@ -30,6 +30,14 @@ from upp.agreement.promise import STATUS_WORDS as PROMISE_WORDS
 from upp.agreement.promise import current as current_promise
 from upp.agreement.promise import promises as promises_for
 from upp.agreement.signing import SigningRefused, record_welcome_moment, send_lease
+from upp.comms.providers import Sender, configured
+from upp.comms.service import CHANNELS as COMM_CHANNELS
+from upp.comms.service import OPTIONAL as COMM_OPTIONAL
+from upp.comms.service import PURPOSES as COMM_PURPOSES
+from upp.comms.service import STATUS_WORDS as COMM_STATUS
+from upp.comms.service import messages_for
+from upp.comms.service import preferences as comm_preferences
+from upp.comms.service import status_label as comm_status_label
 from upp.receivables.methods import ALSO_ACCEPTED as PAY_ALSO
 from upp.receivables.methods import METHODS as PAY_METHODS
 from upp.receivables.methods import PREFERRED as PAY_PREFERRED
@@ -443,6 +451,16 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             activity=timeline(d, prop, agreement_id, today_local)[:8],
             people=people,
             reach=reach(people),
+            messages=messages_for(d.session, agreement_id, 5),
+            prefs=comm_preferences(d.session, [p["id"] for p in people]),
+            comm_channels=COMM_CHANNELS,
+            comm_channel_words=dict(COMM_CHANNELS),
+            comm_purposes=COMM_PURPOSES,
+            comm_status=COMM_STATUS,
+            comm_label=comm_status_label,
+            comm_optional=COMM_OPTIONAL,
+            comm_live=type(getattr(request.app.state, "sender", None) or configured())
+            is not Sender,
             promises=promises,
             promise=current_promise(promises).get(agreement_id),
             promise_channels=PROMISE_CHANNELS,
