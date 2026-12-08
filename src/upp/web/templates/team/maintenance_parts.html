@@ -1,0 +1,179 @@
+{% extends "team/base.html" %}
+{% block title %}Parts{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team">Operate</a><span>/</span><a href="/team/maintenance">Maintenance</a><span>/</span><span aria-current="page">Parts</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Parts and Supplies</p>
+    <h1 class="serif">Parts</h1>
+    <p class="facts-line"><span><b>{{ counts.all }}</b> stock line{{ '' if counts.all == 1 else 's' }}</span><span>{{ rooms|length }} stockroom{{ '' if rooms|length == 1 else 's' }}</span><span>At weighted average cost</span></p>
+  </div>
+  <div class="actions"><a class="btn small quiet" href="#count">Record a count</a><a class="btn small" href="#add">Add part</a></div>
+</header>
+{% include "team/_maintenance_tabs.html" %}
+{% set problems = {
+  'part': 'A part needs a SKU, a name, a category, a unit and a stockroom. Levels run minimum, then reorder point, then maximum; a first count needs its cost per unit.',
+  'sku': 'That SKU is already in the catalog at this property.',
+  'stockroom': 'A stockroom needs a name and a kind.',
+  'stockroom_exists': 'There is already a stockroom by that name.',
+  'levels': 'Choose a stock line. Levels run minimum, then reorder point, then maximum.',
+  'count': 'Choose a stock line and the count. A line\'s first count needs its cost per unit; a recount needs a reason.',
+  'move': 'Choose a stock line, a quantity and another stockroom at the same property.',
+} %}
+{% if problem in problems %}<p class="note guidance u-mb-20px" role="alert">{{ problems[problem] }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Parts figures">
+  <div class="kpi"><p class="eyebrow">Stock Value</p><p class="v">{{ value|money }}</p><p class="d">Equals the parts inventory account</p></div>
+  <div class="kpi"><p class="eyebrow">To Reorder</p><p class="v">{{ counts.reorder + counts.short }}</p><p class="d">{{ counts.short }} below minimum</p></div>
+  <div class="kpi"><p class="eyebrow">Out of Stock</p><p class="v">{{ counts.out }}</p><p class="d">None on hand, ordered with the list</p></div>
+  <div class="kpi"><p class="eyebrow">Reorder Value</p><p class="v">{{ (reorder|sum(attribute='value'))|money }}</p><p class="d">Back to each maximum, at last cost</p></div>
+</section>
+
+<form class="fbar" method="get" action="/team/maintenance/parts" role="search">
+  <label><span class="k">Show</span><select name="show">
+    <option value="all" {% if show == 'all' %}selected{% endif %}>Everything ({{ counts.all }})</option>
+    <option value="reorder" {% if show == 'reorder' %}selected{% endif %}>Reorder ({{ counts.reorder }})</option>
+    <option value="short" {% if show == 'short' %}selected{% endif %}>Below minimum ({{ counts.short }})</option>
+    <option value="out" {% if show == 'out' %}selected{% endif %}>Out ({{ counts.out }})</option>
+    <option value="over" {% if show == 'over' %}selected{% endif %}>Over maximum ({{ counts.over }})</option>
+  </select></label>
+  <label><span class="k">Category</span><select name="category"><option value="">Every category</option>{% for k, l in categories %}<option value="{{ k }}" {% if category == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label><span class="k">Find</span><input type="search" name="q" value="{{ q }}" placeholder="Name, SKU or part number"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if category or q or show != 'all' %}<a class="link small" href="/team/maintenance/parts">Reset</a>{% endif %}
+</form>
+
+<section class="pcard flat">
+  <header><h2>Stock on Hand</h2><span class="mini">{{ rows|length }} shown · by category, then name</span></header>
+  {% if rows %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Part</th><th data-sort="text" class="hp">SKU</th><th data-sort="text">Stockroom</th><th class="hp">Bin</th><th class="r" data-sort="num">On Hand</th><th class="r hp">Min · Reorder · Max</th><th class="r hp">Avg Cost</th><th class="r" data-sort="num">Value</th><th data-sort="text">State</th><th class="hp">Vendor</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td class="wrap"><span class="n">{{ r.name }}</span>{% if r.make or r.part_number %}<span class="mini"> · {{ r.make or '' }} {{ r.part_number or '' }}</span>{% endif %}</td>
+        <td class="hp"><span class="code">{{ r.sku }}</span></td>
+        <td>{{ r.stockroom }}</td><td class="hp">{{ r.bin or '' }}</td>
+        <td class="r" data-v="{{ r.on_hand }}">{{ r.on_hand|qty }} <span class="mini">{{ r.unit }}</span></td>
+        <td class="r hp mini">{% if r.max_qty %}{{ r.min_qty|qty }} · {{ r.reorder_point|qty }} · {{ r.max_qty|qty }}{% else %}Not set{% endif %}</td>
+        <td class="r hp">{{ r.average_cost|money if r.average_cost else '' }}</td>
+        <td class="r" data-v="{{ r.value }}">{{ r.value|money }}</td>
+        <td><span class="pill {{ r.pill }}">{{ r.state_words }}</span>{% if r.suggest %}<span class="mini"> · order {{ r.suggest|int }}</span>{% endif %}</td>
+        <td class="hp">{{ r.vendor or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No stock matches this view.{% if not counts.all %} Add a stockroom, then add the first part with its count.{% endif %}</p>{% endif %}
+</section>
+
+<div class="cols c2">
+<section class="pcard" id="reorder">
+  <header><h2>Reorder List</h2><span class="mini">By vendor · fills each bin back to its maximum</span></header>
+  {% for v in reorder %}
+    <div class="pbody">
+      <p><b>{% if v.vendor_id %}<a href="/team/vendors/{{ v.vendor_id }}">{{ v.vendor }}</a>{% else %}No preferred vendor{% endif %}</b><span class="mini"> · {{ v.lines|length }} line{{ '' if v.lines|length == 1 else 's' }} · about {{ v.value|money }}</span></p>
+      {% if v.vendor_id %}<div class="actions u-mb-10px">{% if v.phone %}<a class="btn small quiet" href="tel:{{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="mailto:{{ v.email }}">Email</a>{% endif %}</div>{% endif %}
+      <table class="t"><tbody>
+      {% for r in v.lines %}<tr><td class="wrap">{{ r.name }} <span class="mini">{{ r.stockroom }}</span></td><td class="r">{{ r.suggest|int }} {{ r.unit }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  {% else %}<p class="pbody mini">Nothing at or below its reorder point.</p>{% endfor %}
+  <p class="pbody mini">Purchase orders from this list come with the next release; until then, order from the vendor directly and record the count when the parts arrive.</p>
+</section>
+
+<section class="pcard" id="moves">
+  <header><h2>Recent Movements</h2><span class="mini">The last 25 · every change to stock is kept</span></header>
+  {% if moves %}
+  <div class="tscroll"><table class="t">
+    <thead><tr><th>When</th><th>What</th><th>Part</th><th class="r">Qty</th><th class="r">Value</th></tr></thead>
+    <tbody>
+    {% for m in moves %}
+      <tr><td class="mini">{{ m.at|day('short') }}</td>
+        <td class="wrap">{{ m.kind_words }}{% if m.issue_id %} · <a href="/team/requests/{{ m.issue_id }}">{{ m.summary }}</a>{% elif m.reason %} · {{ m.reason }}{% endif %}</td>
+        <td class="wrap">{{ m.name }} <span class="mini">{{ m.stockroom }}</span></td>
+        <td class="r">{{ m.quantity|qty }}</td><td class="r">{{ m.value|money }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No movements yet.</p>{% endif %}
+</section>
+</div>
+
+{% set lines = all_rows %}
+<div class="cols c2">
+<section class="pcard" id="count">
+  <header><h2>Record a Count</h2><span class="mini">A recount posts the difference to inventory adjustments</span></header>
+  <form class="pbody grid-form" method="post" action="/team/maintenance/parts/count">
+    {% include "team/_csrf.html" %}
+    <label class="field span"><span class="label">Stock line</span><select class="select" name="line">{% for r in lines %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }} ({{ r.on_hand|qty }} on hand)</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Counted</span><input class="input" name="counted" inputmode="decimal" required autocomplete="off"></label>
+    <label class="field"><span class="label">Cost per unit</span><input class="input" name="unit_cost" inputmode="decimal" autocomplete="off"><span class="hint">For a line's first count only</span></label>
+    <label class="field span"><span class="label">Reason</span><input class="input" name="reason" autocomplete="off" placeholder="Monthly cycle count"><span class="hint">Needed for a recount</span></label>
+    <div class="field span"><button class="btn small" type="submit">Save count</button></div>
+  </form>
+</section>
+
+<section class="pcard" id="move">
+  <header><h2>Move Parts</h2><span class="mini">Between stockrooms of one property · nothing posts</span></header>
+  <form class="pbody grid-form" method="post" action="/team/maintenance/parts/move">
+    {% include "team/_csrf.html" %}
+    <label class="field span"><span class="label">From</span><select class="select" name="line">{% for r in lines if r.on_hand > 0 %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }} ({{ r.on_hand|qty }} on hand)</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">To</span><select class="select" name="to_stockroom">{% for s in rooms %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Quantity</span><input class="input" name="quantity" inputmode="decimal" required autocomplete="off"></label>
+    <div class="field span"><button class="btn small" type="submit">Move parts</button></div>
+  </form>
+</section>
+</div>
+
+<div class="cols c2">
+<section class="pcard" id="levels">
+  <header><h2>Set Bin Levels</h2><span class="mini">Minimum, reorder point and maximum</span></header>
+  <form class="pbody grid-form" method="post" action="/team/maintenance/parts/levels">
+    {% include "team/_csrf.html" %}
+    <label class="field span"><span class="label">Stock line</span><select class="select" name="line">{% for r in lines %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }}</option>{% endfor %}{% for s in rooms %}{% for p in catalog %}{% if not (lines|selectattr('stockroom_id', 'equalto', s.id)|selectattr('part_id', 'equalto', p.id)|list) %}<option value="{{ s.id }}:{{ p.id }}">{{ p.name }} · {{ s.name }} (new bin)</option>{% endif %}{% endfor %}{% endfor %}</select></label>
+    <label class="field"><span class="label">Bin</span><input class="input" name="bin" autocomplete="off" placeholder="A-3"></label>
+    <label class="field"><span class="label">Minimum</span><input class="input" name="min_qty" inputmode="decimal" value="0"></label>
+    <label class="field"><span class="label">Reorder point</span><input class="input" name="reorder_point" inputmode="decimal" value="0"></label>
+    <label class="field"><span class="label">Maximum</span><input class="input" name="max_qty" inputmode="decimal" value="0"></label>
+    <div class="field span"><button class="btn small" type="submit">Save levels</button></div>
+  </form>
+</section>
+
+<section class="pcard" id="rooms">
+  <header><h2>Stockrooms</h2><span class="mini">Shop, warehouse, truck or closet</span></header>
+  {% if rooms %}<table class="t"><tbody>{% for s in rooms %}<tr><td><span class="code">{{ s.shortcode }}</span> {{ s.name }}</td><td class="mini">{{ dict(room_kinds)[s.kind] }}</td><td class="r">{{ s.lines }} line{{ '' if s.lines == 1 else 's' }}</td><td class="r">{{ s.value|money }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  <form class="pbody grid-form" method="post" action="/team/maintenance/stockrooms">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Name</span><input class="input" name="name" required autocomplete="off" placeholder="Maintenance shop"></label>
+    <label class="field"><span class="label">Kind</span><select class="select" name="kind">{% for k, l in room_kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <div class="field span"><button class="btn small quiet" type="submit">Add stockroom</button></div>
+  </form>
+</section>
+</div>
+
+<section class="pcard" id="add">
+  <header><h2>Add Part</h2><span class="mini">{{ prop.name if prop else '' }} · the first count posts to the parts inventory account</span></header>
+  {% if rooms %}
+  <form class="pbody grid-form" method="post" action="/team/maintenance/parts">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">SKU</span><input class="input" name="sku" required autocomplete="off" placeholder="FLT-16251"></label>
+    <label class="field"><span class="label">Name</span><input class="input" name="name" required autocomplete="off" placeholder="Furnace filter 16x25x1"></label>
+    <label class="field"><span class="label">Category</span><select class="select" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Unit</span><select class="select" name="unit">{% for u in units %}<option value="{{ u }}">{{ u|capitalize }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Manufacturer</span><input class="input" name="make" autocomplete="off"></label>
+    <label class="field"><span class="label">Part number</span><input class="input" name="part_number" autocomplete="off"></label>
+    <label class="field"><span class="label">Fits</span><select class="select" name="fits_kind"><option value="">Any equipment</option>{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Preferred vendor</span><select class="select" name="preferred_vendor_id"><option value="">None</option>{% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Stockroom</span><select class="select" name="stockroom_id">{% for s in rooms %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Bin</span><input class="input" name="bin" autocomplete="off" placeholder="A-3"></label>
+    <label class="field"><span class="label">Minimum</span><input class="input" name="min_qty" inputmode="decimal" value="0"></label>
+    <label class="field"><span class="label">Reorder point</span><input class="input" name="reorder_point" inputmode="decimal" value="0"></label>
+    <label class="field"><span class="label">Maximum</span><input class="input" name="max_qty" inputmode="decimal" value="0"></label>
+    <label class="field"><span class="label">Counted now</span><input class="input" name="count" inputmode="decimal" value="0"></label>
+    <label class="field"><span class="label">Cost per unit</span><input class="input" name="unit_cost" inputmode="decimal" autocomplete="off"><span class="hint">What one cost, from the receipt</span></label>
+    <div class="field span"><button class="btn small" type="submit">Add part</button></div>
+  </form>
+  {% else %}<p class="pbody mini">Add a stockroom first.</p>{% endif %}
+</section>
+{% endblock %}

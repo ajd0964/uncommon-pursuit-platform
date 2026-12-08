@@ -364,6 +364,16 @@ FEATURES: tuple[Feature, ...] = (
         "/team/maintenance",
     ),
     _f(
+        "service.parts",
+        "Service And Maintenance",
+        "Parts Inventory",
+        T,
+        "F05.11",
+        "live",
+        "VAE",
+        route="/team/maintenance/parts",
+    ),
+    _f(
         "service.vendors",
         "Service And Maintenance",
         "Vendor Register",
@@ -843,6 +853,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/residents", "residents.households"),
     (r"^/team/requests/[^/]+/recovery", "service.recovery"),
     (r"^/team/requests/[^/]+/pm-skip", "service.preventive"),
+    (r"^/team/requests/[^/]+/parts", "service.parts"),
     (r"^/team/requests", "service.requests"),
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
@@ -872,6 +883,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     # Answering a poll the team was asked is open to every team member (decision 0045).
     (r"^/team/polls(?!/answer/)", "insight.polls"),
     (r"^/team/front-desk", "service.frontdesk"),
+    (r"^/team/maintenance/(parts|stockrooms)", "service.parts"),
     (r"^/team/maintenance", "service.preventive"),
     (r"^/team/amenities", "service.amenities"),
     (r"^/field", "service.field"),

@@ -32,10 +32,11 @@
     <div class="x"><b>What I found</b>{% for n in v.found %}<span class="t2">{{ n.note }}</span>{% endfor %}
     {% if open_ %}<form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="found"><textarea name="words" rows="2" required placeholder="What it was and what you did"></textarea><button class="btn small" type="submit">Save</button></form>{% endif %}</div>
   </li>
-  <li class="{{ 'done' if v.parts else '' }}">
-    <span class="n">{{ '✓' if v.parts else '4' }}</span>
-    <div class="x"><b>Parts used</b>{% for n in v.parts %}<span class="t2">{{ n.note }}</span>{% else %}<span class="t2">None recorded</span>{% endfor %}
-    {% if open_ %}<form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="parts"><input type="text" name="words" required placeholder="Part and quantity"><button class="btn small" type="submit">Add</button></form>{% endif %}</div>
+  <li id="parts" class="{{ 'done' if v.parts or parts.moved else '' }}">
+    <span class="n">{{ '✓' if v.parts or parts.moved else '4' }}</span>
+    <div class="x"><b>Parts used</b>{% for m in parts.moved %}<span class="t2">{{ 'Returned ' if m.kind == 'return' else '' }}{{ m.quantity|qty }} {{ m.unit }} {{ m.name }} · {{ m.cost|money }}</span>{% endfor %}{% for n in v.parts %}<span class="t2">{{ n.note }}</span>{% endfor %}{% if not v.parts and not parts.moved %}<span class="t2">None recorded</span>{% endif %}
+    {% if open_ and stock_choices %}<form class="partsform" method="post" action="/field/requests/{{ i.id }}/parts">{{ csrf() }}<select name="line" aria-label="Part from stock">{% for r in stock_choices %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }} ({{ r.on_hand|qty }})</option>{% endfor %}</select><input type="text" name="quantity" value="1" inputmode="decimal" aria-label="How many" required><button class="btn small" type="submit">Use from stock</button></form>{% endif %}
+    {% if open_ %}<form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="parts"><input type="text" name="words" required placeholder="{{ 'Bought on the way: part and quantity' if stock_choices else 'Part and quantity' }}"><button class="btn small quiet" type="submit">Add</button></form>{% endif %}</div>
   </li>
   {% if pmo %}
   <li class="{{ 'done' if not v.checklist_open else 'now' }}">

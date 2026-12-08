@@ -34,6 +34,10 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     "Owner distributions": Account.AccountType.EQUITY,
     "Owner equity": Account.AccountType.EQUITY,
     "Investment income": Account.AccountType.NON_OPERATING_REVENUE,
+    # Parts and supplies (decision 0046).
+    "Parts and supplies inventory": Account.AccountType.INVENTORY,
+    "Repairs and maintenance": Account.AccountType.OPERATING_EXPENSE,
+    "Inventory adjustments": Account.AccountType.OPERATING_EXPENSE,
 }
 
 
@@ -94,6 +98,23 @@ def use_books(s, entity_id: uuid.UUID) -> Books:
         if label.lower() in by_name:
             books.accounts[label] = by_name[label.lower()]
     return books
+
+
+def ensure_account(s, books: Books, label: str) -> Account:
+    """The account of the standard chart under `label`, opened now for books that were
+    opened before it joined the chart."""
+    if label in books.accounts:
+        return books.accounts[label]
+    a = Account(
+        name=label,
+        account_type=STANDARD_CHART[label],
+        currency_id=books.currency.id,
+        entity_id=books.ledger_entity.id,
+    )
+    s.add(a)
+    s.flush()
+    books.accounts[label] = a
+    return a
 
 
 def ensure_reporting_period(s, ledger_entity_id: int, when: datetime) -> None:

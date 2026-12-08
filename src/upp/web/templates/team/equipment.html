@@ -45,7 +45,7 @@
       <header><h2>Service History</h2><span class="mini">Requests and preventive work that name this piece</span></header>
       {% if history %}
       <table class="t"><thead><tr><th>Request</th><th>Reported</th><th>Status</th></tr></thead><tbody>
-      {% for r in history %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a>{% if r.category == 'preventive_maintenance' %} <span class="pill">Preventive</span>{% endif %}</td><td>{{ r.reported_at|day('short') }}</td><td>{{ r.status|replace('_', ' ')|capitalize }}{% if r.minutes %} · {{ r.minutes }} min{% endif %}</td></tr>{% endfor %}
+      {% for r in history %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a>{% if r.category == 'preventive_maintenance' %} <span class="pill">Preventive</span>{% endif %}</td><td>{{ r.reported_at|day('short') }}</td><td>{{ r.status|replace('_', ' ')|capitalize }}{% if r.minutes %} · {{ r.minutes }} min{% endif %}{% if r.parts_cost %} · parts {{ r.parts_cost|money }}{% endif %}</td></tr>{% endfor %}
       </tbody></table>
       {% else %}<p class="pbody mini">No request has named this piece yet.</p>{% endif %}
     </section>
@@ -82,6 +82,7 @@
         <div><dt>Life ends</dt><dd>{% if life_ends %}{{ life_ends|day }}{% if life_ends < today %} <span class="pill attn">Past life</span>{% endif %}{% else %}Needs an install date{% endif %}</dd></div>
         <div><dt>Replacement cost</dt><dd>{{ e.replacement_cost|money if e.replacement_cost is not none else 'Not on file' }}</dd></div>
         <div><dt>Preventive time</dt><dd>{{ pm_done.minutes }} minutes on record</dd></div>
+        <div><dt>Parts to date</dt><dd>{{ (history|sum(attribute='parts_cost', start=0))|money }} at average cost</dd></div>
       </dl>
       {% if not e.retired_at %}
       <details class="pbody"><summary class="link small">Edit lifecycle, shut-off and vendor</summary>

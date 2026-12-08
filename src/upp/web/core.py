@@ -93,7 +93,14 @@ def dial(number: str) -> str:
     return f"+1{digits}" if len(digits) == 10 else digits
 
 
+def qty(value) -> str:
+    """A stock quantity without trailing zeros: 12, 2.5, 0.125."""
+    v = Decimal(value or 0)
+    return f"{v.quantize(Decimal('0.001')).normalize():,f}" if v else "0"
+
+
 templates.env.filters.update(
+    qty=qty,
     money=money,
     day=day,
     clock=clock,
@@ -340,6 +347,16 @@ FLASHES: dict[str, tuple[str, str]] = {
     "plan_filed": ("ok", "Site plan filed. Place each home site on it with a tap."),
     "site_placed": ("ok", "Placed on the site map."),
     "vendor_added": ("ok", "Vendor added to the register."),
+    "part_added": ("ok", "The part is in the catalog."),
+    "stockroom_added": ("ok", "The stockroom is added."),
+    "levels_saved": ("ok", "The bin's levels are saved."),
+    "count_saved": ("ok", "The count is recorded and the books follow it."),
+    "count_matches": ("ok", "The count matches what is on hand. Nothing changed."),
+    "parts_moved": ("ok", "The parts are moved."),
+    "parts_issued": ("ok", "The parts are on the request and costed to it."),
+    "parts_returned": ("ok", "The parts are back in stock."),
+    "parts_short": ("guidance", "There are not that many on hand. Nothing was taken."),
+    "parts_return_refused": ("guidance", "No more can come back than went out to this request."),
     "pm_generated": ("ok", "Preventive work that has come due is open in the Service queue."),
     "pm_none_due": ("ok", "Nothing new has come due. Open work stays where it is."),
     "pm_template_added": ("ok", "Template saved. Apply it from any piece of that kind."),

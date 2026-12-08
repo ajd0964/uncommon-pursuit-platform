@@ -17,6 +17,7 @@ from sqlalchemy.exc import DBAPIError
 from upp.service import field as fs
 from upp.service import pm
 from upp.service.service import next_standard_of_the_day
+from upp.web import team_parts
 from upp.web.core import form_of, go, page
 from upp.web.team import REQUEST_SQL, SERVICE_SQL, _base, clock_state, team_door
 
@@ -184,12 +185,19 @@ def request_on_site(request: Request, issue_id: uuid.UUID):
         tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
         rc = d.row(RECOVERY_SQL, i=issue_id)
         pmo = pm.occurrence_for_issue(d.session, issue_id)
+        kind = d.value(
+            "SELECT kind::text FROM inventory.equipment WHERE id = :q", q=i.get("equipment_id")
+        )
         return page(
             request,
             "field/request.html",
             d,
             **ctx,
             pmo=pmo,
+            parts=team_parts.request_parts(d, issue_id),
+            stock_choices=team_parts.choices(d, i["property_id"], kind)
+            if i["status"] in ("open", "responded")
+            else [],
             checks=pm.checklist(d.session, pmo["id"]) if pmo else [],
             i=i,
             v=v,
@@ -233,6 +241,29 @@ async def add_note(request: Request, issue_id: uuid.UUID):
             return go(f"/field/requests/{issue_id}")
         fs.note(d.session, issue_id, kind, words, by_party=d.party_id, at=at)
     return go(f"/field/requests/{issue_id}", "noted")
+
+
+@router.post("/requests/{issue_id}/parts")
+async def use_parts(request: Request, issue_id: uuid.UUID):
+    """Parts from stock to this request, costed to it (decision 0041)."""
+    back = f"/field/requests/{issue_id}"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        i = _issue_or_404(d, issue_id)
+        line = team_parts.stock_line(d, form.get("line"))
+        qty = team_parts.quantity(form.get("quantity"))
+        if not line or not qty or line[2] != i["property_id"]:
+            return go(back + "#parts")
+        if i["status"] not in ("open", "responded"):
+            return go(back)
+        try:
+            _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go(back + "#parts")
+    done = team_parts.post_issue(
+        request, line=line, qty=qty, issue_id=issue_id, party_id=d.party_id
+    )
+    return go(back + "#parts", done)
 
 
 @router.post("/requests/{issue_id}/photo")
