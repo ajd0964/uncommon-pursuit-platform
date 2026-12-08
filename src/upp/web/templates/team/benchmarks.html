@@ -1,0 +1,83 @@
+{% extends "team/base.html" %}
+{% block title %}Benchmarks · {{ v.profile.name }}{% endblock %}
+{% block main %}
+{% set pr = v.profile %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ pr.name }}</a><span>/</span><span aria-current="page">Benchmarks</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Insight · Benchmarks</p>
+    <h1 class="serif">Benchmarks</h1>
+    <p class="facts-line"><span>{{ class_words[pr.asset_class] }}</span><span>{{ pr.region }}</span><span>{{ v.units }} units · {{ size_words[v.band] }}</span><span><b>{{ v.readings_on_file }}</b> industry figures on file for this class and region</span></p>
+  </div>
+  <div class="actions"><a class="btn quiet small" href="/team/benchmarks">Sources and Portfolio</a><a class="btn small" href="/team/community/benchmarks.csv">Export CSV</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+{% set priced = gaps|selectattr('impact')|list %}
+{% set annual = priced|selectattr('impact.kind', 'equalto', 'annual')|list %}
+<section class="kpis k4" aria-label="Benchmark position">
+  <div class="kpi"><p class="eyebrow">Gaps to Close</p><p class="v">{{ gaps|length }}</p><p class="d">Metrics trailing industry, peers or market</p></div>
+  <div class="kpi"><p class="eyebrow">Largest Annual Gap</p>{% if annual %}<p class="v">{{ dollars(annual[0].impact.amount) }}</p><p class="d">{{ annual[0].metric.label }} · vs {{ annual[0].against }}</p>{% else %}<p class="v nym">None priced</p><p class="d">No priced gap today</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Ahead of Benchmark</p><p class="v">{{ v.lines|selectattr('vs_industry')|selectattr('vs_industry.favorable')|list|length }} <span class="of">/ {{ v.lines|selectattr('vs_industry')|list|length }}</span></p><p class="d">Metrics at or better than the industry figure</p></div>
+  <div class="kpi"><p class="eyebrow">Suggestions Decided</p><p class="v">{{ v.suggestions|selectattr('decision')|list|length }} <span class="of">/ {{ v.suggestions|length }}</span></p><p class="d">A person decides each one</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Variance by Metric</h2><span class="mini">Ours against industry, top quartile, peer cohort and local market</span></header>
+  <div class="tscroll">
+  <table class="t bt">
+    <thead><tr><th data-sort="text">Metric</th><th class="r" data-sort="num">Ours</th><th class="r" data-sort="num">Industry</th><th class="hp">Source</th><th class="r" data-sort="num">Gap</th><th class="r hp" data-sort="num">Top Quartile</th><th class="r" data-sort="num">Peers</th><th class="r" data-sort="num">Gap</th><th class="r hp" data-sort="num">Market</th><th class="r hp" data-sort="num">Gap</th><th class="r" data-sort="num">Worth</th></tr></thead>
+    <tbody>
+    {% for g in groups %}{% set rows = v.lines|selectattr('metric.group', 'equalto', g)|list %}{% if rows %}
+      <tr class="grp"><td colspan="11">{{ g }}</td></tr>
+      {% for l in rows if l.ours is not none or l.industry or l.top or not l.metric.key.startswith('opex_') %}{% set m = l.metric %}
+      <tr>
+        <td>{{ m.label }}<span class="mini block">{{ l.waiting or l.basis }}</span></td>
+        <td class="r num">{{ show(m, l.ours) }}</td>
+        <td class="r num">{% if l.industry %}{{ show(m, l.industry.value) }}<span class="mini block">{{ stat_words[l.industry.statistic] }}</span>{% else %}<span class="mini">None on file</span>{% endif %}</td>
+        <td class="hp">{% if l.industry %}{{ l.industry.source_name }}<span class="mini block">{{ l.industry.period_end.strftime('%b %Y') }} · <span class="pill {{ 'attn' if l.industry.confidence == 'synthetic' else '' }}">{{ conf_words[l.industry.confidence] }}</span></span>{% endif %}</td>
+        <td class="r num {{ '' if not l.vs_industry else ('pos' if l.vs_industry.favorable else 'neg') }}">{{ show_gap(m, l.vs_industry) }}</td>
+        <td class="r num hp">{{ show(m, l.top.value) if l.top else '' }}</td>
+        <td class="r num">{% if l.peer is not none %}{{ show(m, l.peer) }}<span class="mini block">Median of {{ l.peer_n }}</span>{% else %}<span class="mini">{{ l.peer_n }} of {{ min_peers }} peers</span>{% endif %}</td>
+        <td class="r num {{ '' if not l.vs_peer else ('pos' if l.vs_peer.favorable else 'neg') }}">{{ show_gap(m, l.vs_peer) }}</td>
+        <td class="r num hp">{% if l.market is not none %}{{ show(m, l.market) }}<span class="mini block">{{ l.market_n }} comps</span>{% endif %}</td>
+        <td class="r num hp {{ '' if not l.vs_market else ('pos' if l.vs_market.favorable else 'neg') }}">{{ show_gap(m, l.vs_market) }}</td>
+        <td class="r num">{% if l.impact %}{{ dollars(l.impact.amount) }}<span class="mini block">{{ 'a year' if l.impact.kind == 'annual' else 'cash, once' }}</span>{% elif l.vs_industry or l.vs_peer or l.vs_market %}{% if (l.vs_industry and not l.vs_industry.favorable) or (l.vs_peer and not l.vs_peer.favorable) or (l.vs_market and not l.vs_market.favorable) %}<span class="mini">Not priced</span>{% endif %}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <footer class="tf">Industry figures are matched by asset class, then region, then size band; a figure whose period ended more than two years ago is not compared. Peers are the other {{ class_words[pr.asset_class]|lower }} properties in the portfolio, shown from {{ min_peers }}. Market is this property's comp set (Market tab). Expense lines appear once the property has posted operating expense or a figure is on file for the line. Worth is priced on the largest unfavorable gap from the property's own figures; gaps overlap, so they are ranked, never added.</footer>
+</section>
+
+<section class="pcard flat" id="suggestions">
+  <header><h2>Suggested Improvements</h2><span class="mini">Ranked by what the gap is worth · advisory; a person decides</span></header>
+  {% if v.suggestions %}
+  <ol class="suggest">
+    {% for s in v.suggestions %}{% set m = s.metric %}
+    <li class="{{ 'declined' if s.decision and s.decision.decision == 'decline' else '' }}">
+      <div class="sg-head">
+        <b>{{ s.action.title }}</b>
+        {% if s.impact %}<span class="worth">{{ dollars(s.impact.amount) }} <span class="mini">{{ 'a year' if s.impact.kind == 'annual' else 'cash, once' }}</span></span>{% else %}<span class="mini">Not priced</span>{% endif %}
+      </div>
+      <p>{{ s.action.why }}</p>
+      <p class="mini">{{ m.label }}: ours {{ show(m, s.ours) }} against {{ show(m, s.theirs) }} ({% if s.against == 'industry' %}{{ s.reading.source_name }}, {{ stat_words[s.reading.statistic]|lower }}, period ending {{ s.reading.period_end.strftime('%b %Y') }}, {{ conf_words[s.reading.confidence]|lower }}{% elif s.against == 'peer' %}peer median of {{ s.peer_n }} properties, derived{% else %}local market from comps{% endif %}).{% if s.impact %} {{ s.impact.how }}.{% endif %}
+        {% if s.canon %}Canon: {{ s.canon.document }} {{ s.canon.version }} {{ s.canon.section }}.{% else %}No canon standard on file for this action.{% endif %}</p>
+      {% if s.decision %}<p class="mini"><span class="pill {{ 'dark' if s.decision.decision == 'accept' else '' }}">{{ decision_words[s.decision.decision] }}</span> {{ s.decision.decided_at|day('short') }}{% if s.decision.note %} · {{ s.decision.note }}{% endif %}</p>{% endif %}
+      <form method="post" action="/team/community/benchmarks/decide" class="sg-form">
+        {% include "team/_csrf.html" %}
+        <input type="hidden" name="metric" value="{{ m.key }}"><input type="hidden" name="action_key" value="{{ s.action.key }}"><input type="hidden" name="back" value="/team/community/benchmarks">
+        <label class="sr-only" for="n-{{ loop.index }}">Note</label><input class="input" id="n-{{ loop.index }}" name="note" maxlength="300" placeholder="Note (optional)" autocomplete="off">
+        {% for k, l in decisions %}<button class="btn {{ '' if k == 'accept' else 'quiet' }} small" type="submit" name="decision" value="{{ k }}">{{ l }}</button>{% endfor %}
+      </form>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="pbody">No suggestions: on every metric with a benchmark, this property is at or ahead of it.</p>
+  {% endif %}
+</section>
+{% endblock %}
