@@ -1,4 +1,4 @@
-"""Industry and cohort benchmarks (decision 0042).
+"""Industry and cohort benchmarks (decision 0043).
 
 Every benchmark figure the platform compares against is a dated reading that names its
 source, the period the publisher measured, the day it was published, the asset class,
@@ -11,15 +11,15 @@ they carry no row-level policy. benchmark.decision records what a person decided
 suggested improvement at one property and is scoped to the team's properties like every
 other property record.
 
-Revision ID: 0038
-Revises: 0037
+Revision ID: 0039
+Revises: 0038
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0038"
-down_revision = "0037"
+revision = "0039"
+down_revision = "0038"
 branch_labels = None
 depends_on = None
 

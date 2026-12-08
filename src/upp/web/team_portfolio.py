@@ -72,6 +72,7 @@ SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name,
        (SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs
            JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = e.id
            AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly'
+           AND cs.code NOT LIKE 'amenity\\_%'
            AND cs.effective @> current_date) AS monthly_charges,
        (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = e.id
            AND a.status IN ('draft', 'pending_signature')) AS unsigned,

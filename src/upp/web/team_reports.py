@@ -262,7 +262,7 @@ def aging_by_household(d: Door, scope: dict, month: date | None = None) -> dict:
 RENT_ROLL_SQL = """
 SELECT cs.agreement_id, coalesce(sum(cs.amount), 0) AS monthly
   FROM agreement.charge_schedule cs
- WHERE cs.agreement_id = ANY(:ids) AND cs.frequency = 'monthly'
+ WHERE cs.agreement_id = ANY(:ids) AND cs.frequency = 'monthly' AND cs.code NOT LIKE 'amenity\\_%'
    AND cs.effective @> current_date
  GROUP BY cs.agreement_id
 """
@@ -383,7 +383,7 @@ def response_clock(d: Door, scope: dict, month: date | None = None) -> dict:
 
 
 def benchmark_variance(d: Door, scope: dict, month: date | None = None) -> dict:
-    """Every gap to benchmark in scope (decision 0042), one line per property and metric,
+    """Every gap to benchmark in scope (decision 0043), one line per property and metric,
     ranked by what closing it is worth, with the benchmark's source, period and confidence."""
     from upp.benchmark import service as bench
     from upp.web.team_benchmarks import show

@@ -1,0 +1,89 @@
+{% extends "team/base.html" %}
+{% from "team/_amenity.html" import reach, deposit_pill %}
+{% block title %}{{ b.reference }} · {{ b.amenity }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/amenities">Amenities</a><span>/</span><a href="/team/amenities/{{ b.amenity_id }}">{{ b.amenity }}</a><span>/</span><span aria-current="page">{{ b.reference }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ 'Rental' if b.kind == 'rental' else 'Booking' }} · {{ b.amenity }}</p>
+    <h1 class="serif">{{ b.holder }} <span class="code big">{{ b.reference }}</span></h1>
+    <p class="facts-line">{% if b.status == 'cancelled' %}<span class="pill">Cancelled {{ b.cancelled_at|day('short') }}</span>{% elif b.status == 'ended' %}<span class="pill">Ended {{ b.ended_on|day('short') }}</span>{% elif b.kind == 'rental' %}<span class="pill ok">Rented</span>{% else %}<span class="pill ok">Confirmed</span>{% endif %}<span>{{ b.when }}</span><span>Unit <b>{{ b.unit_code }}</b></span>{% if b.home_site %}<span>Home site <b>{{ b.home_site }}</b></span>{% endif %}<span>Booked {{ 'in the portal' if b.channel == 'portal' else 'by the team' }} {{ b.booked_at|day('short') }}</span></p>
+  </div>
+  <div class="actions no-print">{{ reach(b) }}<a class="btn quiet small" href="/team/residents/{{ b.agreement_id }}">Household</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Details</h2></header>
+      <dl class="kv wide">
+        <div><dt>When</dt><dd>{{ b.when }}</dd></div>
+        <div><dt>Length</dt><dd>{{ b.length }}</dd></div>
+        <div><dt>Rate</dt><dd>{{ b.rate|money }} per {{ b.unit }}</dd></div>
+        <div><dt>{{ 'Monthly' if b.kind == 'rental' else 'Fee' }}</dt><dd>{{ b.fee_total|money }}{% if b.fee_credited %} · {{ b.fee_credited|money }} credited{% endif %}</dd></div>
+        <div><dt>Deposit</dt><dd>{% if b.deposit %}{{ b.deposit|money }} {{ deposit_pill(b) }}{% else %}None{% endif %}</dd></div>
+        {% if b.guests %}<div><dt>Guests</dt><dd>{{ b.guests }}</dd></div>{% endif %}
+        {% if b.purpose %}<div><dt>Occasion</dt><dd>{{ b.purpose }}</dd></div>{% endif %}
+        <div><dt>Waiver</dt><dd>{% if b.waiver_accepted_at %}{{ b.waiver_title }} · accepted {{ b.waiver_accepted_at|day('short') }} <span class="mono mini" title="Fingerprint of the words accepted">{{ b.waiver_sha256.hex()[:12] }}</span>{% else %}None needed{% endif %}</dd></div>
+        <div><dt>Booked By</dt><dd>{{ b.booked_by }}</dd></div>
+        {% if b.status == 'cancelled' %}<div><dt>Cancelled</dt><dd>{{ b.cancelled_at|day('short') }} · {{ b.cancel_why }} · {{ b.cancelled_by }}</dd></div>{% endif %}
+        {% if b.deposit_note %}<div><dt>Deposit Note</dt><dd>{{ b.deposit_note }}</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section class="pcard flat">
+      <header><h2>Charges</h2><span class="mini">On the household's account · credits shown beside each</span><span class="sp"></span><a class="link small" href="/team/residents/{{ b.agreement_id }}/statement">Statement</a></header>
+      {% if charges %}
+      <table class="t">
+        <thead><tr><th>Charge</th><th>Due</th><th class="r">Amount</th><th class="r">Credited</th><th class="r">Open</th></tr></thead>
+        <tbody>{% for c in charges %}<tr><td class="wrap">{{ c.description }}</td><td>{{ c.due_on|day('short') }}</td><td class="r">{{ c.amount|money }}</td><td class="r">{{ c.credited|money if c.credited else '' }}</td><td class="r">{{ c.open_amount|money if c.open_amount else 'Settled' }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p class="pbody mini">No charges: this booking is free{% if b.kind == 'rental' %}, or its first month is billed by the next rent run{% endif %}.</p>{% endif %}
+    </section>
+  </div>
+
+  <aside class="colstack">
+    {% if b.status == 'confirmed' and not started %}
+    <section class="pcard">
+      <header><h2>Cancel</h2></header>
+      <div class="pbody">
+        <p class="mini">{% if in_time %}Cancelled now, the fee{% if b.deposit %} and deposit{% endif %} are credited in full.{% else %}This is inside the {{ b.cancel_hours }}-hour window: the fee stands unless you credit it, with the reason.{% if b.deposit %} The deposit is credited either way.{% endif %}{% endif %}</p>
+        <form class="u-mt-10px" method="post" action="/team/amenities/bookings/{{ b.id }}/cancel">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Why</span><input class="input" name="why" maxlength="200" autocomplete="off" {% if not in_time %}placeholder="Needed to credit the fee"{% endif %}></label>
+          {% if not in_time and b.fee_total %}<label class="field check"><input type="checkbox" name="credit_fee" value="yes"> <span>Credit the {{ b.fee_total|money }} fee anyway</span></label>{% endif %}
+          <div class="field"><button class="btn small quiet" type="submit">Cancel booking</button></div>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if b.kind == 'rental' and b.status == 'confirmed' and started %}
+    <section class="pcard">
+      <header><h2>End the Rental</h2></header>
+      <form class="pbody" method="post" action="/team/amenities/bookings/{{ b.id }}/end">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Last Day</span><input class="input" type="date" name="last_day" min="{{ b.start.date().isoformat() }}" value="{{ today.isoformat() }}" required><span class="hint">The lease line stops after this day; any month billed past it is credited for the days unused.</span></label>
+        <div class="field"><button class="btn small quiet" type="submit">End rental</button></div>
+      </form>
+    </section>
+    {% endif %}
+
+    {% if b.deposit_status == 'held' %}
+    <section class="pcard">
+      <header><h2>Settle the Deposit</h2></header>
+      {% if over %}
+      <form class="pbody" method="post" action="/team/amenities/bookings/{{ b.id }}/deposit">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Keep</span><input class="input num" name="keep" value="0" inputmode="decimal" autocomplete="off"><span class="hint">Of the {{ b.deposit|money }} deposit. The rest returns as a credit on the household's account.</span></label>
+        <label class="field"><span class="label">Reason</span><input class="input" name="note" maxlength="240" placeholder="Needed if any is kept" autocomplete="off"></label>
+        <div class="field"><button class="btn small" type="submit">Settle deposit</button></div>
+      </form>
+      {% else %}<p class="pbody mini">Settled once the booking is over and the amenity has been checked.</p>{% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

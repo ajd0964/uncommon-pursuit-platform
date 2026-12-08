@@ -76,6 +76,7 @@ WIDGETS: tuple[Widget, ...] = (
     _w("k.vendor_coi", "Vendor Insurance", "service.vendors", "E", "kpi", (D,), 25),
     _w("k.settled", "Card Settled", "pay.card", "V", "kpi", PD, 26),
     _w("k.audience", "Resident Score", "portfolio.audience_scores", "V", "kpi", PD, 27),
+    _w("k.amenity_today", "Amenity Bookings Today", "service.amenities", "V", "kpi", (D,), 28),
     # Portfolio cards ----------------------------------------------------------------------
     _w("c.watch", "Watch List", "portfolio.watch", "V", "card", (P, R), 30),
     _w("c.noi", "Net Operating Income", "acct.gl", "V", "card", (P,), 31, 8),
@@ -122,6 +123,17 @@ WIDGETS: tuple[Widget, ...] = (
     _w("c.renewals", "Renewals Due · 90 Days", "leasing.renewals", "E", "card", (D,), 50),
     _w("c.moves", "Move-Ins And Move-Outs", "leasing.moves", "V", "card", (D,), 51),
     _w("c.violations", "Open Violations", "residents.violations", "E", "card", (D,), 52),
+    _w(
+        "c.amenities",
+        "Amenity Bookings",
+        "service.amenities",
+        "V",
+        "card",
+        (D,),
+        58,
+        4,
+        ("service.amenities", "A", "New Booking"),
+    ),
     _w("c.messages", "Messages Waiting", "comms.messages", "A", "card", (D,), 53),
     _w(
         "c.broadcasts",

@@ -425,6 +425,17 @@ FEATURES: tuple[Feature, ...] = (
         "VAE",
         route="/team/housekeeping",
     ),
+    _f(
+        "service.amenities",
+        "Service And Maintenance",
+        "Amenities",
+        T,
+        "F06.09",
+        "live",
+        "VAED",
+        "an amenity is retired, a booking is cancelled or a rental ended",
+        route="/team/amenities",
+    ),
     # Communications -----------------------------------------------------------------------
     _f(
         "comms.messages",
@@ -703,8 +714,8 @@ FEATURES: tuple[Feature, ...] = (
         "Resident Door",
         "Packages And Amenities",
         R,
-        "F06.09",
-        "planned",
+        "F06.09 F03.04",
+        "live",
         "VA",
     ),
     # Guest door ---------------------------------------------------------------------------
@@ -854,6 +865,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/reports", "insight.reports"),
     (r"^/team/surveys", "insight.surveys"),
     (r"^/team/front-desk", "service.frontdesk"),
+    (r"^/team/amenities", "service.amenities"),
     (r"^/field", "service.field"),
 )
 
