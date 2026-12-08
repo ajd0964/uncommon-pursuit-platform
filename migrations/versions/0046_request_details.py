@@ -1,4 +1,4 @@
-"""Request details: entry permission, best times and the resident's own photos (decision 0050).
+"""Request details: entry permission, best times and the resident's own photos (decision 0051).
 
 - `service.issue_access`: how the resident wants us to come in (we may enter, call first, or
   they will be home), the times that suit them, pets in the home, and a note for the
@@ -11,15 +11,15 @@
   transcription engine or typed by a team member; append-only, the latest is shown beside
   the recording, so what was said and what was understood are both on the record.
 
-Revision ID: 0045
-Revises: 0044
+Revision ID: 0046
+Revises: 0045
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0045"
-down_revision = "0044"
+revision = "0046"
+down_revision = "0045"
 branch_labels = None
 depends_on = None
 

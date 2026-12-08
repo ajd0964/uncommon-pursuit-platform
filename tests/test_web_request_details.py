@@ -1,4 +1,4 @@
-"""Request details (decision 0050): entry permission, best times, pets and a note, and the
+"""Request details (decision 0051): entry permission, best times, pets and a note, and the
 resident's own photos, set by the resident and read by the team and the field phone; the
 rating on a closed job is the service survey, linked from the request. Synthetic only."""
 
@@ -199,7 +199,7 @@ def test_a_closed_job_links_to_its_rating(world):
         s.rollback()
 
 
-# Voice notes and transcripts (decision 0050) ------------------------------------------------
+# Voice notes and transcripts (decision 0051) ------------------------------------------------
 
 
 class _Ear:

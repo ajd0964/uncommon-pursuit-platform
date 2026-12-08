@@ -1,4 +1,4 @@
-# 0050. Request details: coming in, best times, photos, voice notes with transcripts, and the rating link
+# 0051. Request details: coming in, best times, photos, voice notes with transcripts, and the rating link
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: register F06.04 (resident service requests) and F11.11 (satisfaction); D1
 
 ## Decision
 
-1. **`service.issue_access`** (migration 0045): entry (`may_enter`, `call_first`, `be_home`), best times (weekday mornings, afternoons, evenings; Saturday mornings), pets, and a note for the technician. Append-only; the latest row is in force (`service.issue_access_now`), so the record shows what the resident had told us when the technician arrived. The resident who reported the request adds rows while it is open or in progress; the team reads it in scope.
+1. **`service.issue_access`** (migration 0046): entry (`may_enter`, `call_first`, `be_home`), best times (weekday mornings, afternoons, evenings; Saturday mornings), pets, and a note for the technician. Append-only; the latest row is in force (`service.issue_access_now`), so the record shows what the resident had told us when the technician arrived. The resident who reported the request adds rows while it is open or in progress; the team reads it in scope.
 2. **The resident's own photos**: up to three "before" photos on their own open request, through new reporter policies on `service.issue_photo`. They are shown apart from the visit's own before photos, so the technician's photo step still stands (decision 0021).
 3. **Where it shows**: the resident's request form and request page (with "Change" while open), the team request (a Coming In card first in the side column) and the field phone (above the steps).
 4. **Voice notes with transcripts** (owner, 2026-12-08: "service issues should include pictures, voice recordings, transcriptions so there is no miscommunications"). `service.issue_voice` keeps each recording as made (WebM, Ogg, MP4, M4A, AAC, MP3 or WAV; up to 25 MB and ten minutes); `service.voice_transcript` keeps its words, by the engine or typed by a team member, append-only with the latest shown beside the recording. The resident records with the request or adds one while it is open (and may speak instead of typing); the team adds notes and before or after photos from the console; the technician records on the field phone. The browser records in place where it can (MediaRecorder; `microphone=(self)` and `media-src 'self' blob:` in the headers), and takes a recording file elsewhere.

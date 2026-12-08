@@ -110,7 +110,7 @@ def visit(session: Session, issue_id: uuid.UUID) -> Visit:
         ),
         {"i": issue_id},
     ).mappings():
-        # The resident's own photos (decision 0050) are what they sent, not the visit's
+        # The resident's own photos (decision 0051) are what they sent, not the visit's
         # before photo: the technician still takes their own.
         if p["theirs"]:
             v.sent.append(dict(p))
