@@ -3,7 +3,8 @@ first, from the records that hold it. Charges, payments and credits from the led
 (eviction steps, promises to pay); service requests and what happened on them; the lease
 (signatures, moves, renewals, welcome moments); documents filed; and every recorded change
 to the household's records, who made it and why; and every text, call and email, in either
-direction, including the ones not sent and why (decision 0032)."""
+direction, including the ones not sent and why (decision 0032); and survey answers and
+the follow-ups they opened (decision 0039)."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from upp.agreement.promise import promises as promises_for
 from upp.comms.service import messages_for
 from upp.comms.service import status_label as comm_label
 from upp.receivables.methods import words as method_words
+from upp.survey.service import OUTCOME_WORDS as SURVEY_OUTCOMES
 
 KINDS = (
     ("all", "Everything"),
@@ -23,6 +25,7 @@ KINDS = (
     ("communication", "Communications"),
     ("notice", "Notices"),
     ("service", "Service"),
+    ("survey", "Surveys"),
     ("lease", "Lease"),
     ("document", "Documents"),
     ("change", "Changes"),
@@ -322,6 +325,56 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
         out.append(
             _entry(m["created_at"], "communication", what, detail, href, who=m["created_by"], tz=tz)
         )
+
+    # Survey answers and the follow-ups they opened (decision 0039).
+    for r in d.rows(
+        "SELECT r.id, r.submitted_at, s.name, concat_ws(' ', p.given_name, p.family_name) "
+        "AS person, (SELECT a.score FROM survey.answer a JOIN survey.question q ON q.id = "
+        "a.question_id WHERE a.response_id = r.id AND q.kind = 'nps') AS nps, "
+        "(SELECT string_agg(a.words, ' / ') FROM survey.answer a WHERE a.response_id = r.id "
+        "AND a.words IS NOT NULL) AS words FROM survey.response r JOIN survey.survey s "
+        "ON s.id = r.survey_id JOIN identity.party p ON p.id = r.party_id "
+        "WHERE r.agreement_id = :a",
+        a=agreement_id,
+    ):
+        detail = " · ".join(
+            x
+            for x in (
+                f"Likely to recommend {r['nps']} of 10" if r["nps"] is not None else None,
+                f"“{r['words'][:140]}”" if r["words"] else None,
+            )
+            if x
+        )
+        out.append(
+            _entry(
+                r["submitted_at"],
+                "survey",
+                f"Survey answered · {r['name']}",
+                f"{r['person']}" + (f" · {detail}" if detail else ""),
+                f"/team/survey-responses/{r['id']}",
+                tz=tz,
+            )
+        )
+    for f in d.rows(
+        "SELECT f.response_id, f.kind, f.reason, f.created_at, f.closed_at, f.closed_by, "
+        "f.outcome, f.note FROM survey.follow_up f WHERE f.agreement_id = :a",
+        a=agreement_id,
+    ):
+        href = f"/team/survey-responses/{f['response_id']}"
+        what = {"recovery": "Follow-up owed", "review_invite": "Ready to invite a review"}
+        out.append(_entry(f["created_at"], "survey", what[f["kind"]], f["reason"], href, tz=tz))
+        if f["closed_at"]:
+            out.append(
+                _entry(
+                    f["closed_at"],
+                    "survey",
+                    f"Follow-up closed · {SURVEY_OUTCOMES.get(f['outcome'], f['outcome'])}",
+                    f["note"],
+                    href,
+                    who=f["closed_by"],
+                    tz=tz,
+                )
+            )
 
     out.sort(key=lambda e: e["at"], reverse=True)
     return out

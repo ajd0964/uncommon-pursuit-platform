@@ -25,8 +25,8 @@
     <h2 class="u-mb-6px">How We Reach You</h2>
     <p class="muted small u-mb-12px">Choose what you'd like to hear from us, and how. Notices your lease or the law requires still reach you.</p>
     <ul class="list flush">
-      {% for u, label in [('account', 'Your home and account'), ('community', 'Community news')] %}
-      <li class="item reach-row"><span class="what"><span class="title">{{ label }}</span><span class="meta">{{ 'Payments, service requests, inspections' if u == 'account' else 'Events, updates and reminders for everyone' }}</span></span>
+      {% for u, label in [('account', 'Your home and account'), ('community', 'Community news'), ('survey', 'Surveys')] %}
+      <li class="item reach-row"><span class="what"><span class="title">{{ label }}</span><span class="meta">{{ {'account': 'Payments, service requests, inspections', 'community': 'Events, updates and reminders for everyone', 'survey': 'A few questions now and then; they also wait for you here'}[u] }}</span></span>
         <span class="end reach-tog">{% for k, l in reach_channels %}{% set yes = reach.grid[(u, k)] %}<form method="post" action="/account/reach"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="purpose" value="{{ u }}"><input type="hidden" name="channel" value="{{ k }}"><input type="hidden" name="allowed" value="{{ 'no' if yes else 'yes' }}"><button class="chip{{ ' on' if yes }}" type="submit" aria-pressed="{{ 'true' if yes else 'false' }}">{{ l }}</button></form>{% endfor %}</span></li>
       {% endfor %}
     </ul>

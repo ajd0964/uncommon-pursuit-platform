@@ -1,0 +1,125 @@
+{% extends "team/base.html" %}
+{% block title %}Surveys · {{ prop.name if prop else '' }}{% endblock %}
+{% macro pct(v) %}{{ '%.0f'|format(v) }}<span class="of">%</span>{% endmacro %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Surveys</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Insight · Resident Voice</p>
+    <h1 class="serif">Surveys</h1>
+    <p class="facts-line"><span><b>{{ s.invited }}</b> invited and <b>{{ s.responses }}</b> answered in the last {{ s.days }} days</span><span>Answers go to the team with the person's name, so every one can be followed up</span></p>
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if run %}<p class="note u-mb-20px" role="status">{% if run.sent or run.portal_only %}{{ run.sent }} sent{% if run.portal_only %}, {{ run.portal_only }} waiting in the portal only (no channel they allow){% endif %}.{% else %}Nothing is owed right now.{% endif %}{% if run.waiting %} {{ run.waiting }} more {{ 'is' if run.waiting == 1 else 'are' }} owed but surveyed in the last {{ rules.GAP_DAYS }} days; they go on a later run.{% endif %}</p>{% endif %}
+
+<section class="kpis k6" aria-label="Survey figures, last {{ s.days }} days">
+  <div class="kpi"><p class="eyebrow">Net Promoter Score</p>{% if s.nps is not none %}<p class="v">{{ '%+d'|format(s.nps) }}</p><p class="d">{{ s.nps_n }} answers · target 40+ in year one</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ s.nps_n }} answer{{ '' if s.nps_n == 1 else 's' }}; shown from {{ min_nps }}</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Resolved to Their Satisfaction</p>{% if s.confirmed is not none %}<p class="v">{{ pct(s.confirmed) }}</p><p class="d">{{ s.confirmed_n }} service surveys · standard 95%</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ s.confirmed_n }} service survey{{ '' if s.confirmed_n == 1 else 's' }}; shown from {{ min_ratings }}</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Rated 4 or 5</p>{% if s.csat is not none %}<p class="v">{{ pct(s.csat) }}</p><p class="d">{{ s.csat_n }} ratings</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ s.csat_n }} rating{{ '' if s.csat_n == 1 else 's' }}; shown from {{ min_ratings }}</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Response Rate</p>{% if s.rate is not none %}<p class="v">{{ pct(s.rate) }}</p><p class="d">Of {{ s.invited }} invited</p>{% else %}<p class="v nym">None sent</p><p class="d">In the last {{ s.days }} days</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Follow-Ups Owed</p><p class="v">{{ s.open_recovery }}</p><p class="d">{% if s.late_recovery %}<span class="pill urgent">{{ s.late_recovery }} past 24 hours</span>{% else %}None past 24 hours{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Ready to Invite a Review</p><p class="v">{{ s.ready_to_invite }}</p><p class="d">In person or by phone, never automated</p></div>
+</section>
+
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard flat" id="follow-ups">
+      <header><h2>Follow-Ups</h2><span class="mini">Below the standard first, oldest due first</span></header>
+      {% if follow %}
+      <div class="tscroll">
+      <table class="t">
+        <thead><tr><th data-sort="text">Due</th><th data-sort="text">Household</th><th>Why</th><th class="hp">Survey</th><th class="hp">For</th><th></th></tr></thead>
+        <tbody>{% for f in follow %}<tr id="f-{{ f.id }}">
+          <td data-v="{{ f.due_at.isoformat() }}">{{ f.due_at|clock(prop.time_zone) }}{% if f.late %} <span class="pill urgent">Late</span>{% endif %}</td>
+          <td>{% if f.agreement_id %}<a class="n" href="/team/residents/{{ f.agreement_id }}">{{ f.person }}</a>{% else %}{{ f.person }}{% endif %}{% if f.site %} <span class="mini">Site {{ f.site }}</span>{% endif %}</td>
+          <td class="wrap"><span class="pill {{ 'urgent' if f.kind == 'recovery' else 'ok' }}">{{ follow_words[f.kind] }}</span> {{ f.reason|truncate(110) }}</td>
+          <td class="hp"><a href="/team/survey-responses/{{ f.response_id }}">{{ reason_words[f.survey_reason] }}</a></td>
+          <td class="hp">{{ f.helper or 'General Manager' }}</td>
+          <td><details class="rform"><summary>Close</summary>
+            <form method="post" action="/team/surveys/follow-ups/{{ f.id }}/close">
+              {% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team/surveys#follow-ups">
+              <label class="field"><span class="label">What happened</span><select class="input" name="outcome">{% for k, l in outcomes[f.kind] %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+              <label class="field"><span class="label">Note</span><textarea class="textarea" name="note" rows="2" maxlength="2000" {% if f.kind == 'recovery' %}required{% endif %}></textarea><span class="hint">{% if f.kind == 'recovery' %}Confirm satisfaction with them in person or by phone before you mark it resolved.{% else %}"If you ever have a moment to share your experience on Google, it means a great deal to the team."{% endif %}</span></label>
+              <div class="field"><button class="btn small" type="submit">Close follow-up</button></div>
+            </form></details></td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      {% else %}<p class="pbody mini">Nothing owed. Every answer below the standard has been followed up.</p>{% endif %}
+    </section>
+
+    <section class="pcard flat">
+      <header><h2>Latest Responses</h2><span class="mini">In their own words, newest first</span></header>
+      {% if recent %}
+      <div class="tscroll">
+      <table class="t">
+        <thead><tr><th data-sort="text">When</th><th data-sort="text">Household</th><th class="hp">Survey</th><th class="r" data-sort="num">Recommend</th><th class="r hp" data-sort="num">Rating</th><th>Their Words</th></tr></thead>
+        <tbody>{% for r in recent %}<tr>
+          <td><a href="/team/survey-responses/{{ r.id }}">{{ r.submitted_at|clock(prop.time_zone) }}</a></td>
+          <td>{{ r.person }}{% if r.site %} <span class="mini">Site {{ r.site }}</span>{% endif %}</td>
+          <td class="hp">{{ reason_words[r.reason] }}</td>
+          <td class="r num">{{ r.nps if r.nps is not none else '' }}</td>
+          <td class="r num hp">{{ r.rating if r.rating is not none else '' }}</td>
+          <td class="wrap">{% if r.follow_up == 'recovery' %}<span class="pill urgent">Below</span> {% elif r.follow_up == 'review_invite' %}<span class="pill ok">Delighted</span> {% endif %}{{ (r.words or '')|truncate(120) }}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      {% else %}<p class="pbody mini">No responses yet.</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Survey Set</h2><span class="mini">One live survey of each kind</span></header>
+      {% if items %}
+      <table class="t compact">
+        <thead><tr><th>Survey</th><th class="r">Sent</th><th class="r">Answered</th></tr></thead>
+        <tbody>{% for x in items %}<tr>
+          <td><a class="n" href="/team/surveys/{{ x.id }}">{{ x.name }}</a><br><span class="mini">{{ kinds[x.kind] }} · {{ x.question_count }} question{{ '' if x.question_count == 1 else 's' }}</span>
+            {% if x.status == 'draft' %}<span class="pill attn">Draft</span>{% endif %}{% if x.draft_revision %} <span class="pill attn">Revision in draft</span>{% endif %}
+            {% if x.kind == 'stay' %}<br><span class="mini">Waits on guest stays: the platform holds no reservations yet</span>{% endif %}</td>
+          <td class="r">{{ x.sent }}</td><td class="r">{{ x.answered }}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
+      <div class="pbody">
+        {% if not items %}
+        <p class="mini">No surveys yet. The standard set asks after move-in, after a service request, before renewal, each quarter and once a year, and after a guest stay, in questions drawn from the Seven Standards.</p>
+        <form method="post" action="/team/surveys/standard" class="u-mt-6px">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Put the Standard Set Live</button></form>
+        {% else %}
+        <form method="post" action="/team/surveys/run">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send Surveys Owed Today</button></form>
+        <p class="mini u-mt-6px">The server also sends them on its own schedule. Run as often as you like; no one is asked twice for the same reason.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="pcard">
+      <header><h2>When They Go</h2></header>
+      <div class="pbody">
+        <ul class="rules mini">
+          <li><b>After move-in:</b> day {{ rules.MOVE_IN_DAY }}, through day {{ rules.MOVE_IN_LAST_DAY }}.</li>
+          <li><b>After a service request:</b> within {{ rules.SERVICE_WITHIN_HOURS }} hours of it being resolved.</li>
+          <li><b>Before renewal:</b> {{ rules.RENEWAL_DAYS_BEFORE }} to {{ rules.RENEWAL_LAST_DAY }} days before the lease ends, so anything outstanding is put right before the Renewal Conversation.</li>
+          <li><b>Each quarter:</b> from the quarter's second month; the first quarter's is the annual survey.</li>
+          <li><b>After a guest stay:</b> {{ rules.STAY_AFTER_HOURS }} hours after departure, apart from the note of thanks.</li>
+          <li>No one gets more than one survey in {{ rules.GAP_DAYS }} days ({{ rules.GAP_DAYS_SERVICE }} for a service follow-up). Links stay open {{ rules.OPEN_DAYS }} days ({{ rules.OPEN_DAYS_SERVICE }} for service).</li>
+          <li>Below the standard (0 to 6 of 10, 1 or 2 of 5, or a No) opens a follow-up for the General Manager, due within 24 hours.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="pcard">
+      <header><h2>New Survey of Your Own</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/surveys/new">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="120" placeholder="Pool Hours This Summer" required autocomplete="off"></label>
+          <div class="field"><button class="btn quiet small" type="submit">Start a Draft</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

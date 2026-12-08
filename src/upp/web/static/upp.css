@@ -589,3 +589,18 @@ form:has(input[name=method][value=ach]:checked) .cardbox { display: none; }
 .savedcard { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule, #E1DED7); }
 .cardbox .row2 > .field + .field { margin-top: 0; }
 .cardbox .newcard .field + .row2 { margin-top: 18px; }
+
+/* Survey answers (decision 0039): a scale of tap targets, 44px on a phone. */
+.sv-q { border: 0; padding: 0; margin: 0; }
+.sv-q .label { margin-bottom: 10px; font-size: 16px; line-height: 1.4; }
+.sv-scale { display: grid; gap: 6px; }
+.sv-scale.n11 { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+.sv-scale.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sv-scale label { position: relative; }
+.sv-scale input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.sv-scale span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--limestone); border-radius: 6px; background: #fff; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; }
+.sv-scale input:checked + span { background: var(--plum); border-color: var(--plum); color: #fff; }
+.sv-scale input:focus-visible + span { outline: 2px solid var(--plum); outline-offset: 2px; }
+.sv-ends { display: flex; justify-content: space-between; margin-top: 6px; }
+@media (max-width: 420px) { .sv-scale.n11 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.sv-form .sv-q { margin-bottom: 28px; }
