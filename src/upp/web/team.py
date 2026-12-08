@@ -178,7 +178,9 @@ SELECT
       AND (v.home_property_id = ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp
            WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors,
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
-      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups
+      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
+  (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
+      AND k.property_id = ANY(:p)) AS packages
 """
 
 
