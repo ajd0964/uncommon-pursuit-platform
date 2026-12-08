@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block door %}portal{% endblock %}
+{% block title %}{{ sv.name if sv else 'Survey' }}{% endblock %}
+{% block body %}
+<header class="topbar"><span class="mark"><b>{{ sv.community if sv else 'The Uncommon Pursuit' }}</b><span>The Uncommon Pursuit</span></span></header>
+<div class="shell">
+  <main id="main" class="page">
+    {% if not sv %}
+    <div class="card quiet"><p>This survey link is not one we recognize. If you followed it from a message, the community office can help.</p></div>
+    {% elif thanks or sv.answered %}
+    <header class="u-mb-24px"><h1 class="serif">Thank you{% if sv.given_name %}, {{ sv.given_name }}{% endif %}.</h1>
+      <p class="muted u-mt-8px">Your answers reached the {{ sv.community }} team. If anything needs putting right, someone will be in touch.</p></header>
+    {% elif sv.expired %}
+    <div class="card quiet"><p>This survey closed on {{ sv.expires_on|day }}. Thank you all the same. You can always tell the {{ sv.community }} team how we're doing.</p></div>
+    {% else %}
+    <header class="u-mb-24px">
+      <p class="eyebrow">{{ sv.community }}</p>
+      <h1 class="serif u-mt-8px">{{ sv.name }}</h1>
+      {% if sv.intro %}<p class="muted u-mt-8px">{{ sv.intro }}</p>{% endif %}
+    </header>
+    {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+    {% with action=action, questions=sv.questions, community=sv.community, csrf=none %}{% include "survey/_form.html" %}{% endwith %}
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

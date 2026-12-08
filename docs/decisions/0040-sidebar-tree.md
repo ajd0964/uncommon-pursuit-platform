@@ -1,4 +1,4 @@
-# 0039. The console sidebar is a tree
+# 0040. The console sidebar is a tree
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -21,5 +21,5 @@ Trace: the owner's direction of 2026-12-08. No cohort comparison was run for thi
 ## Rulings held for the owner's veto
 
 - Defaults: every section open, every page's sub-pages closed.
-- The hierarchy as built: Service carries Unit Inspections; Community carries Site Map, Reviews and Market; General Ledger carries Trial Balance; Card Payments carries Onboarding; Units owns the unit type pages. Unit Inspections moves from a top-level Operate entry to under Service.
+- The hierarchy as built: Service carries Unit Inspections; Community carries Site Map, Reviews and Market; General Ledger carries Trial Balance; Card Payments carries Onboarding; Units owns the unit type pages; Surveys (decision 0039) sits under Insight with its follow-up count. Unit Inspections moves from a top-level Operate entry to under Service.
 - The fold state follows the browser, not the person, as in decision 0038.

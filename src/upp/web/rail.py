@@ -1,4 +1,4 @@
-"""The console sidebar as a tree (decision 0039): sections that fold, pages that carry their
+"""The console sidebar as a tree (decision 0040): sections that fold, pages that carry their
 own sub-pages, and the branch holding the page in view always open.
 
 The rail is data, not markup, so the template draws every level the same way and the role
@@ -28,6 +28,7 @@ class Entry:
     rail_only: bool = True  # False = also a tab on the phone tab bar
     paths: tuple[str, ...] = ()  # extra paths that belong to this entry
     children: tuple[Entry, ...] = ()
+    hide_zero: bool = False  # a count shown only when there is something to do
 
 
 @dataclass(frozen=True)
@@ -117,7 +118,14 @@ TREE: tuple[Section, ...] = (
             ),
         ),
     ),
-    Section("insight", "Insight", (Entry("reports", "Reports", "/team/reports", "reports"),)),
+    Section(
+        "insight",
+        "Insight",
+        (
+            Entry("reports", "Reports", "/team/reports", "reports"),
+            Entry("surveys", "Surveys", "/team/surveys", "surveys", "follow_ups", hide_zero=True),
+        ),
+    ),
 )
 
 SECTION_KEYS = frozenset(s.key for s in TREE)
@@ -151,7 +159,8 @@ def _count(entry: Entry, nc: dict, assets: list) -> Any:
         if nc.get("equipment") is None:
             return None
         return (nc.get("homes") or 0) + nc["equipment"]
-    return nc.get(entry.count) if entry.count else None
+    value = nc.get(entry.count) if entry.count else None
+    return None if entry.hide_zero and not value else value
 
 
 def build(
