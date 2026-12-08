@@ -57,13 +57,15 @@ def csrf(page: str) -> str:
 
 def _fresh(world, n: int = 0, *, never_invited: bool = False) -> dict:
     """A current household that has not answered a survey (or never been invited one)."""
-    table = "survey.invitation" if never_invited else "survey.response"
+    # Polls (decision 0045) are not surveys here.
+    answered = "" if never_invited else " JOIN survey.response r ON r.invitation_id = i.id"
     with Session(world["plain"]) as s:
         r = (
             s.execute(
                 text(
-                    sv.LESSEES + f" AND NOT EXISTS (SELECT 1 FROM {table} i "
-                    "WHERE i.party_id = ap.party_id) ORDER BY a.reference DESC, ap.id "
+                    sv.LESSEES + f" AND NOT EXISTS (SELECT 1 FROM survey.invitation i{answered} "
+                    "WHERE i.party_id = ap.party_id AND i.reason <> 'poll') "
+                    "ORDER BY a.reference DESC, ap.id "
                     "OFFSET :n LIMIT 1"
                 ),
                 {"p": world["prop"], "n": n},
@@ -431,7 +433,10 @@ def test_resident_answers_in_the_portal_and_sees_only_their_own(world):
     c = client(world, login)
     page = c.get("/").text
     assert "Quarterly Resident Survey" in page and "Two minutes, when you have them" in page
-    inv = re.search(r'href="/surveys/([0-9a-f-]{36})"', page).group(1)
+    inv = re.search(
+        r'href="/surveys/([0-9a-f-]{36})">\s*<span class="what"><span class="eyebrow">Two minutes',
+        page,
+    ).group(1)
     form = c.get(f"/surveys/{inv}").text
     assert "How likely are you to recommend Kingsbrook Estates" in form
     qs = _questions(world, inv)

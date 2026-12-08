@@ -149,6 +149,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("pay.methods", "V"),
         ("insight.*", "V"),
         ("insight.surveys", "VAED"),
+        ("insight.polls", "VAED"),
         focus=(
             "Service And Maintenance",
             "Residents And Leasing",
@@ -195,6 +196,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("comms.messages", "VA"),
         ("comms.chat", "VA"),
         ("portfolio.reviews", "V"),
+        ("insight.polls", "VA"),
         ("pay.methods", "V"),
         focus=(
             "Service And Maintenance",

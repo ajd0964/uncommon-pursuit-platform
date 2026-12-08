@@ -49,10 +49,11 @@
   {% if me.can('acct.gl') %}<a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General Ledger</a>{% endif %}
   {% if me.can('acct.trial_balance') %}<a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial Balance</a>{% endif %}
   {% if me.can('pay.card') %}<a class="rail-only" href="/team/card-payments" {% if nav == 'card_payments' %}aria-current="page"{% endif %}>Card Payments</a>{% endif %}
-  {% if me.can('insight.reports') or me.can('insight.surveys') or me.can('portfolio.benchmarks') %}<span class="section">Insight</span>{% endif %}
+  {% if me.can('insight.reports') or me.can('insight.surveys') or me.can('insight.polls') or me.can('portfolio.benchmarks') %}<span class="section">Insight</span>{% endif %}
   {% if me.can('insight.reports') %}<a class="rail-only" href="/team/reports" {% if nav == 'reports' %}aria-current="page"{% endif %}>Reports</a>{% endif %}
   {% if me.can('portfolio.benchmarks') %}<a class="rail-only" href="/team/benchmarks" {% if nav == 'benchmarks' %}aria-current="page"{% endif %}>Benchmarks</a>{% endif %}
   {% if me.can('insight.surveys') %}<a class="rail-only" href="/team/surveys" {% if nav == 'surveys' %}aria-current="page"{% endif %}>Surveys{% if nc.get('follow_ups') %}<span class="count">{{ nc.follow_ups }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('insight.polls') %}<a class="rail-only" href="/team/polls" {% if nav == 'polls' %}aria-current="page"{% endif %}>Polls{% if nc.get('polls') %}<span class="count">{{ nc.polls }}</span>{% endif %}</a>{% endif %}
   {% if me.can('admin.roles') %}<span class="section">Administration</span>
   <a class="rail-only" href="/team/admin/roles" {% if nav == 'roles' %}aria-current="page"{% endif %}>Roles And Permissions</a>{% endif %}
   <div class="foot">

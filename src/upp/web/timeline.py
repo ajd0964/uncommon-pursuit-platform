@@ -394,15 +394,32 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
 
     # Survey answers and the follow-ups they opened (decision 0039).
     for r in d.rows(
-        "SELECT r.id, r.submitted_at, s.name, concat_ws(' ', p.given_name, p.family_name) "
+        "SELECT r.id, r.submitted_at, s.name, s.kind, s.id AS survey_id, r.via, "
+        "concat_ws(' ', p.given_name, p.family_name) "
         "AS person, (SELECT a.score FROM survey.answer a JOIN survey.question q ON q.id = "
         "a.question_id WHERE a.response_id = r.id AND q.kind = 'nps') AS nps, "
         "(SELECT string_agg(a.words, ' / ') FROM survey.answer a WHERE a.response_id = r.id "
-        "AND a.words IS NOT NULL) AS words FROM survey.response r JOIN survey.survey s "
+        "AND a.words IS NOT NULL) AS words, (SELECT coalesce(a.choice, CASE WHEN a.yes "
+        "THEN 'Yes' WHEN NOT a.yes THEN 'No' END) FROM survey.answer a "
+        "WHERE a.response_id = r.id LIMIT 1) AS pick "
+        "FROM survey.response r JOIN survey.survey s "
         "ON s.id = r.survey_id JOIN identity.party p ON p.id = r.party_id "
         "WHERE r.agreement_id = :a",
         a=agreement_id,
     ):
+        if r["kind"] == "poll":
+            by_text = " · by text reply" if r["via"] == "text" else ""
+            out.append(
+                _entry(
+                    r["submitted_at"],
+                    "survey",
+                    f"Poll answered · {r['name']}",
+                    f"{r['person']} · {r['pick']}{by_text}",
+                    f"/team/polls/{r['survey_id']}",
+                    tz=tz,
+                )
+            )
+            continue
         detail = " · ".join(
             x
             for x in (
