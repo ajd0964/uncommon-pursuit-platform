@@ -1,0 +1,26 @@
+{# One survey's questions, for the link page and the portal (decision 0039). #}
+<form method="post" action="{{ action }}" class="stack-lg sv-form">
+  {% if csrf %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}
+  {% for q in questions %}
+  {% set name = 'q_' ~ q.id %}
+  {% set had = (given or {}).get(name, '') %}
+  <fieldset class="sv-q">
+    <legend class="label">{{ q.prompt }}{% if not q.required %} <span class="muted small">(optional)</span>{% endif %}</legend>
+    {% if q.hint %}<p class="muted small u-mb-8px">{{ q.hint }}</p>{% endif %}
+    {% if q.kind == 'nps' %}
+    <div class="sv-scale n11" role="radiogroup">{% for n in range(11) %}<label><input type="radio" name="{{ name }}" value="{{ n }}" {% if q.required %}required{% endif %} {% if had == n|string %}checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</div>
+    <p class="sv-ends small muted"><span>Not likely</span><span>Very likely</span></p>
+    {% elif q.kind == 'csat' %}
+    <div class="choices">{% for n, words in [(5, 'Excellent'), (4, 'Good'), (3, 'Fair'), (2, 'Poor'), (1, 'Very poor')] %}<label class="choice"><input type="radio" name="{{ name }}" value="{{ n }}" {% if q.required %}required{% endif %} {% if had == n|string %}checked{% endif %}><span><b>{{ n }} of 5</b><small>{{ words }}</small></span></label>{% endfor %}</div>
+    {% elif q.kind == 'confirm' %}
+    <div class="sv-scale n2" role="radiogroup">{% for v, l in [('yes', 'Yes'), ('no', 'No')] %}<label><input type="radio" name="{{ name }}" value="{{ v }}" {% if q.required %}required{% endif %} {% if had == v %}checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+    {% elif q.kind == 'choice' %}
+    <div class="choices">{% for c in q.choices %}<label class="choice"><input type="radio" name="{{ name }}" value="{{ c }}" {% if q.required %}required{% endif %} {% if had == c %}checked{% endif %}><span><b>{{ c }}</b></span></label>{% endfor %}</div>
+    {% else %}
+    <textarea class="textarea" name="{{ name }}" maxlength="4000" {% if q.required %}required{% endif %}>{{ had }}</textarea>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+  <button class="btn block" type="submit">Send My Answers</button>
+  <p class="muted small">Your answers go to the {{ community }} team with your name, so they can follow up with you.</p>
+</form>
