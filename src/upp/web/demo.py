@@ -847,6 +847,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         for issue, (_, category, _, _) in zip(reported, asks, strict=True):
             if category == "routine_maintenance":
                 assign(s, issue.id, jordan)
+        _request_details(s, reported, asks)
         # A household moving in next week, with its punch list planned (D02 §06).
         plan_punch_list(
             s, logins[1][1].id, move_in_on=(now + timedelta(days=4)).date(), items_total=22
@@ -2201,6 +2202,68 @@ def build_companions(plain: Engine, ledger: Engine, seed: int = 11) -> list:
         _account(s, avery, ASSET_MANAGER, "team_member", made[0])
         s.commit()
     return made
+
+
+def _demo_photo(w: int = 240, h: int = 180) -> bytes:
+    """A plain synthetic PNG (a soft gradient), standing in for a resident's phone photo."""
+    import struct
+    import zlib
+
+    rows = b"".join(
+        b"\x00" + bytes(c for x in range(w) for c in (120 + x // 4, 140 + y // 3, 150))
+        for y in range(h)
+    )
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        )
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows, 9))
+        + chunk(b"IEND", b"")
+    )
+
+
+def _request_details(s: Session, reported, asks) -> None:
+    """How the residents asked us to come in (decision 0048). Synthetic only."""
+    by_words = {
+        words.split(".")[0][:24]: (issue.id, h.party_id)
+        for issue, (h, _, words, _) in zip(reported, asks, strict=True)
+    }
+    spigot = by_words.get("The outdoor spigot by th")
+    light = by_words.get("The streetlight in front")
+    if spigot is not None:
+        s.execute(
+            text(
+                "INSERT INTO service.issue_access (issue_id, entry, windows, pets, note, "
+                "by_party) VALUES (:i, 'may_enter', ARRAY['weekday_morning', "
+                "'saturday_morning'], NULL, 'The spigot is on the driveway side; no need to "
+                "come inside.', :b)"
+            ),
+            {"i": spigot[0], "b": spigot[1]},
+        )
+        s.execute(
+            text(
+                "INSERT INTO service.issue_photo (issue_id, stage, media_type, content, "
+                "by_party) VALUES (:i, 'before', 'image/png', :c, :b)"
+            ),
+            {"i": spigot[0], "c": _demo_photo(), "b": spigot[1]},
+        )
+    if light is not None:
+        s.execute(
+            text(
+                "INSERT INTO service.issue_access (issue_id, entry, windows, pets, note, "
+                "by_party) VALUES (:i, 'call_first', ARRAY['weekday_evening'], "
+                "'A friendly beagle named Rosie', NULL, :b)"
+            ),
+            {"i": light[0], "b": light[1]},
+        )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -144,3 +144,8 @@ body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
 .field .steps .partsform { display: grid; grid-template-columns: 72px 1fr; gap: 8px; margin-top: 8px; }
 .field .steps .partsform select { grid-column: 1 / -1; min-height: 44px; font: inherit; padding: 8px; border: 1px solid var(--limestone); border-radius: 8px; background: #fff; }
 .field .steps .partsform input[type="text"] { flex: none; width: 100%; text-align: center; }
+/* How the resident wants us to come in (decision 0048). */
+.field .access { border: 1px solid var(--limestone); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; }
+.field .access .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.field .access .row .pl { margin-top: 0; }
+.field .access .t2 { display: block; margin-top: 4px; }

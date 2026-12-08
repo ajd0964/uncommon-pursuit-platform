@@ -67,6 +67,16 @@
   </section>
   <aside class="stack">
     <div class="card">
+      <p class="eyebrow">Coming In</p>
+      {% if acc %}<p class="u-mt-6px"><span class="pill {{ acc.tone }}">{{ acc.entry_short }}</span> <span class="small">{{ acc.entry_words }}</span></p>
+      {% if acc.window_words %}<p class="small u-mt-6px">{{ acc.window_words|join('; ') }}</p>{% endif %}
+      {% if acc.pets %}<p class="small u-mt-6px">Pets: {{ acc.pets }}</p>{% endif %}
+      {% if acc.note %}<p class="small u-mt-6px">“{{ acc.note }}”</p>{% endif %}
+      <p class="muted small u-mt-6px">From the resident, {{ acc.created_at|clock(tz) }}.</p>
+      {% else %}<p class="muted small u-mt-6px">The resident gave no entry permission. Call before you go.</p>{% endif %}
+      {% if sent %}<div class="thumbs u-mt-10px">{% for p in sent %}<a href="/field/photos/{{ p.id }}"><img src="/field/photos/{{ p.id }}" alt="Sent by the resident" width="72" height="72" loading="lazy"></a>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="card">
       <p class="eyebrow">The clocks</p>
       <ul class="list flush u-mt-6px">
         {% if i.response_due %}<li class="item"><span class="what">Response</span><span class="end small">{% if i.responded_at %}{{ 'Late' if i.response_late else 'Met' }}, {{ i.responded_at|clock(tz) }}{% else %}{{ 'Overdue since' if i.response_late else 'By' }} {{ i.response_due|clock(tz) }}{% endif %}</span></li>{% endif %}

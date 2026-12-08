@@ -2,7 +2,7 @@
 {% block title %}Request Service{% endblock %}
 {% block main %}
 <header class="u-mb-24px"><h1>How Can We Help?</h1></header>
-<form method="post" action="/requests/new" class="stack-lg">
+<form method="post" action="/requests/new" class="stack-lg" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ me.csrf }}">
   <fieldset class="u-bd-0 u-p-0 u-m-0">
     <legend class="sr-only">What is it about</legend>
@@ -15,6 +15,9 @@
   <label class="field"><span class="label">Tell us what's happening</span>
     <textarea class="textarea" name="their_words" required placeholder="The kitchen faucet has been dripping since this morning."></textarea>
     {% if problem == 'words' %}<span class="note guidance u-d-block u-mt-10px" role="alert">A few words help us bring the right tools the first time.</span>{% endif %}</label>
+  <label class="field"><span class="label">Photos, if they help <small class="muted">(up to three)</small></span>
+    <input class="input" type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/heic" multiple capture="environment"></label>
+  {% include "resident/_access_fields.html" %}
   <p class="muted small">If anyone is in danger, call 911 first.</p>
   <button class="btn block" type="submit">Send request</button>
 </form>

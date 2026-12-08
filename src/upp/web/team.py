@@ -836,6 +836,8 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             e=i["equipment_id"],
         )
         from upp.service import pm
+        from upp.service.access import access_now
+        from upp.service.field import visit as fs_visit
         from upp.web import team_parts
         from upp.web.team_assets import KIND_WORDS
 
@@ -866,6 +868,8 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             tz=tz,
             gear=gear,
             kind_words=KIND_WORDS,
+            acc=access_now(d.session, issue_id),
+            sent=fs_visit(d.session, issue_id).sent,
         )
 
 

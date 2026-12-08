@@ -37,6 +37,7 @@ class Visit:
     found: list[dict] = field(default_factory=list)
     parts: list[dict] = field(default_factory=list)
     before: list[dict] = field(default_factory=list)
+    sent: list[dict] = field(default_factory=list)  # photos the resident sent with the request
     after: list[dict] = field(default_factory=list)
     signed: dict | None = None
     note_left: dict | None = None
@@ -102,12 +103,19 @@ def visit(session: Session, issue_id: uuid.UUID) -> Visit:
             v.note_left = row
     for p in session.execute(
         text(
-            "SELECT id, stage, taken_at FROM service.issue_photo WHERE issue_id = :i "
-            "ORDER BY taken_at, id"
+            "SELECT ph.id, ph.stage, ph.taken_at, (ph.by_party IS NOT DISTINCT FROM i.party_id "
+            "AND i.party_id IS NOT NULL) AS theirs FROM service.issue_photo ph JOIN "
+            "service.service_issue i ON i.id = ph.issue_id WHERE ph.issue_id = :i "
+            "ORDER BY ph.taken_at, ph.id"
         ),
         {"i": issue_id},
     ).mappings():
-        (v.before if p["stage"] == "before" else v.after).append(dict(p))
+        # The resident's own photos (decision 0048) are what they sent, not the visit's
+        # before photo: the technician still takes their own.
+        if p["theirs"]:
+            v.sent.append(dict(p))
+        else:
+            (v.before if p["stage"] == "before" else v.after).append(dict(p))
     return v
 
 

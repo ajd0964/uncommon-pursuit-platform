@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import text
 
 from upp.agreement.signing import (
@@ -29,6 +29,16 @@ from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
 from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
+from upp.service.access import (
+    ENTRY,
+    WINDOWS,
+    AccessRefused,
+    access_now,
+    add_resident_photo,
+    rating_link,
+    set_access,
+)
+from upp.service.access import photos as issue_photos
 from upp.service.service import report_issue
 from upp.survey.service import my_open as open_surveys
 from upp.web.core import Door, door, form_of, go, page
@@ -298,6 +308,9 @@ def new_request(request: Request, kind: str = "routine_maintenance"):
             **_ctx(d, "requests"),
             asks=ASKS,
             kind=kind if kind in {a[0] for a in ASKS} else "routine_maintenance",
+            entry_words=ENTRY,
+            window_words=WINDOWS,
+            acc=None,
         )
 
 
@@ -319,6 +332,9 @@ async def new_request_submit(request: Request):
                 asks=ASKS,
                 kind=kind,
                 problem="words",
+                entry_words=ENTRY,
+                window_words=WINDOWS,
+                acc=None,
             )
         first = words.splitlines()[0].strip()
         issue = report_issue(
@@ -332,7 +348,35 @@ async def new_request_submit(request: Request):
             agreement_id=home_["agreement_id"],
             actor=f"party:{d.party_id}",
         )
-    return go(f"/requests/{issue.id}", "reported")
+        # How to come in and when, and any photos (decision 0048). A refused photo never
+        # loses the request: it is already recorded, and the resident is told on its page.
+        raw = await request.form()
+        flash = "reported"
+        try:
+            if form.get("entry"):
+                set_access(
+                    d.session,
+                    issue.id,
+                    entry=form["entry"],
+                    windows=raw.getlist("windows"),
+                    pets=form.get("pets"),
+                    note=form.get("note"),
+                    by_party=d.party_id,
+                )
+            for up in raw.getlist("photos"):
+                if isinstance(up, str) or not up.filename:
+                    continue
+                with d.session.begin_nested():
+                    add_resident_photo(
+                        d.session,
+                        issue.id,
+                        content=await up.read(),
+                        media_type=(up.content_type or "").lower(),
+                        by_party=d.party_id,
+                    )
+        except AccessRefused:
+            flash = "reported_some"
+    return go(f"/requests/{issue.id}", flash)
 
 
 @router.get("/requests/{issue_id}")
@@ -342,14 +386,91 @@ def request_detail(request: Request, issue_id: uuid.UUID):
         if r is None:
             raise HTTPException(404)
         full = d.row("SELECT their_words FROM service.service_issue WHERE id = :i", i=issue_id)
+        ctx = _ctx(d, "requests")
+        today = datetime.now(ZoneInfo(ctx["tz"])).date()
         return page(
             request,
             "resident/request.html",
             d,
-            **_ctx(d, "requests"),
+            **ctx,
             r=r,
             words=full["their_words"] if full else None,
             status=STATUS,
+            acc=access_now(d.session, issue_id),
+            pics=[p for p in issue_photos(d.session, issue_id) if p["by_party"] == d.party_id],
+            rate=rating_link(d.session, issue_id, d.party_id, today),
+        )
+
+
+@router.get("/requests/{issue_id}/details")
+def request_details(request: Request, issue_id: uuid.UUID):
+    with resident_door(request) as d:
+        r = next((x for x in my_requests(d, 200) if x["id"] == issue_id), None)
+        if r is None or r["status"] not in ("open", "responded"):
+            raise HTTPException(404)
+        return page(
+            request,
+            "resident/request_details.html",
+            d,
+            **_ctx(d, "requests"),
+            r=r,
+            acc=access_now(d.session, issue_id),
+            entry_words=ENTRY,
+            window_words=WINDOWS,
+        )
+
+
+@router.post("/requests/{issue_id}/details")
+async def request_details_save(request: Request, issue_id: uuid.UUID):
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        r = next((x for x in my_requests(d, 200) if x["id"] == issue_id), None)
+        if r is None or r["status"] not in ("open", "responded"):
+            raise HTTPException(404)
+        raw = await request.form()
+        try:
+            set_access(
+                d.session,
+                issue_id,
+                entry=form.get("entry", ""),
+                windows=raw.getlist("windows"),
+                pets=form.get("pets"),
+                note=form.get("note"),
+                by_party=d.party_id,
+            )
+        except AccessRefused as e:
+            resp = page(
+                request,
+                "resident/request_details.html",
+                d,
+                **_ctx(d, "requests"),
+                r=r,
+                acc=access_now(d.session, issue_id),
+                entry_words=ENTRY,
+                window_words=WINDOWS,
+                problem=str(e),
+            )
+            resp.status_code = 422
+            return resp
+    return go(f"/requests/{issue_id}", "details_saved")
+
+
+@router.get("/request-photos/{photo_id}")
+def my_photo(request: Request, photo_id: uuid.UUID):
+    with resident_door(request) as d:
+        p = d.row(
+            "SELECT ph.media_type, ph.content FROM service.issue_photo ph "
+            "JOIN service.service_issue i ON i.id = ph.issue_id "
+            "WHERE ph.id = :ph AND i.party_id = :p AND ph.by_party = :p",
+            ph=photo_id,
+            p=d.party_id,
+        )
+        if p is None:
+            raise HTTPException(404)
+        return Response(
+            bytes(p["content"]),
+            media_type=p["media_type"],
+            headers={"Cache-Control": "private, max-age=86400"},
         )
 
 

@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError
 
 from upp.service import field as fs
 from upp.service import pm
+from upp.service.access import access_now
 from upp.service.service import next_standard_of_the_day
 from upp.web import team_parts
 from upp.web.core import form_of, go, page
@@ -206,6 +207,7 @@ def request_on_site(request: Request, issue_id: uuid.UUID):
             open_=i["status"] in ("open", "responded"),
             rc=rc,
             tab="today",
+            acc=access_now(d.session, issue_id),
         )
 
 

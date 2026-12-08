@@ -5,6 +5,12 @@
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
 {% block main %}
 {% if i.their_words %}<blockquote class="quote">“{{ i.their_words }}”<span>In the resident's own words</span></blockquote>{% endif %}
+{% if acc or v.sent %}<div class="access"><div class="row"><b>Coming in</b>{% if acc %}<span class="pl {{ 'ok' if acc.tone == 'ok' else 'att' }}">{{ acc.entry_short }}</span>{% endif %}</div>
+{% if acc and acc.window_short %}<span class="t2">Best: {{ acc.window_short|join(' · ') }}</span>{% endif %}
+{% if acc and acc.pets %}<span class="t2">Pets: {{ acc.pets }}</span>{% endif %}
+{% if acc and acc.note %}<span class="t2">“{{ acc.note }}”</span>{% endif %}
+{% if v.sent %}<span class="thumbs">{% for p in v.sent %}<img src="/field/photos/{{ p.id }}" alt="Sent by the resident, {{ p.taken_at|clock(tz) }}" width="56" height="56">{% endfor %}</span><span class="t2">{{ v.sent|length }} {{ 'photo' if v.sent|length == 1 else 'photos' }} from the resident</span>{% endif %}
+</div>{% endif %}
 {% if pmo %}
 {% set late = open_ and pmo.due_on < now.date() %}
 <div class="clock"><div><span class="t2">Preventive work, due on its schedule</span><b>Due {{ pmo.due_on|day('short') }}</b></div>
