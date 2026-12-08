@@ -68,3 +68,33 @@
     form.submit();
   });
 })();
+
+// 3. The sidebar folds away and back (decision 0038): the button beside the wordmark, or
+//    the [ key when no field has focus. The choice is kept in a cookie so every page
+//    opens the same way; without script the button is a link that does the same.
+(function () {
+  "use strict";
+  var tog = document.querySelector(".railtog");
+  if (!tog) return;
+  function set(closed) {
+    document.body.classList.toggle("rail-closed", closed);
+    tog.setAttribute("aria-expanded", closed ? "false" : "true");
+    var words = (closed ? "Show" : "Hide") + " the sidebar";
+    tog.setAttribute("title", words + " ( [ )");
+    var sr = tog.querySelector(".sr-only");
+    if (sr) sr.textContent = words;
+    document.cookie =
+      "upp_rail=" + (closed ? "closed" : "open") +
+      "; path=/team; max-age=31536000; samesite=lax" +
+      (location.protocol === "https:" ? "; secure" : "");
+  }
+  function flip() { set(!document.body.classList.contains("rail-closed")); }
+  tog.addEventListener("click", function (e) { e.preventDefault(); flip(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    flip();
+  });
+})();
