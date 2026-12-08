@@ -20,12 +20,14 @@ from upp.ledger import ledger_engine
 from upp.web import (
     field,
     resident,
+    resident_frontdesk,
     resident_reviews,
     team,
     team_assets,
     team_collections,
     team_comms,
     team_detail,
+    team_frontdesk,
     team_ledger,
     team_legal,
     team_market,
@@ -151,8 +153,10 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_payments.router)
     app.include_router(team_market.router)
     app.include_router(team_reviews.router)
+    app.include_router(team_frontdesk.router)
     app.include_router(team_unit_types.router)
     app.include_router(resident_reviews.router)
+    app.include_router(resident_frontdesk.router)
     app.include_router(field.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)

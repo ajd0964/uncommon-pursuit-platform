@@ -175,7 +175,9 @@ SELECT
       AND q.property_id = ANY(:p)) AS equipment,
   (SELECT count(*) FROM service.vendor v WHERE v.retired_at IS NULL
       AND (v.home_property_id = ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp
-           WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors
+           WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors,
+  (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
+      AND k.property_id = ANY(:p)) AS packages
 """
 
 
