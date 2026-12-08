@@ -93,6 +93,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("acct.owner_statements", "VE"),
         ("pay.card", "V"),
         ("insight.*", "V"),
+        ("ai.review", "V"),
+        ("admin.ai", "V"),
     ),
     _r(
         "district_manager",
@@ -117,6 +119,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("pay.card", "V"),
         ("insight.*", "V"),
         ("admin.people", "V"),
+        ("ai.review", "VAE"),
+        ("admin.ai", "VE"),  # can switch AI off or stop it; switching on is the Principal's
         focus=("Portfolio",),
     ),
     _r(
@@ -153,6 +157,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("insight.*", "V"),
         ("insight.surveys", "VAED"),
         ("insight.polls", "VAED"),
+        ("ai.review", "VAE"),
+        ("admin.ai", "VE"),  # can switch AI off or stop it; switching on is the Principal's
         focus=(
             "Service And Maintenance",
             "Residents And Leasing",

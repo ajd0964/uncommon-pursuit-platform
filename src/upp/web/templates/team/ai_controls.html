@@ -1,0 +1,63 @@
+{% extends "team/base.html" %}
+{% block title %}AI Controls · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/ai">AI Drafts</a><span>/</span><span aria-current="page">AI Controls</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration · AI</p>
+    <h1 class="serif">AI Controls And Register</h1>
+    <p class="facts-line"><span>Every feature starts off</span><span>Prohibited features never switch on</span><span>Every switch is recorded with its reason</span></p>
+  </div>
+</header>
+
+<section class="kpis k4" aria-label="The register">
+  <div class="kpi"><p class="eyebrow">Insight</p><p class="v">{{ counts.L0 }}</p><p class="d">Reads and flags, sends nothing</p></div>
+  <div class="kpi"><p class="eyebrow">Draft</p><p class="v">{{ counts.L1 }}</p><p class="d">A person approves every draft</p></div>
+  <div class="kpi"><p class="eyebrow">Bounded Action</p><p class="v">{{ counts.L2 }}</p><p class="d">Within limits the property sets</p></div>
+  <div class="kpi"><p class="eyebrow">Prohibited</p><p class="v">{{ counts.prohibited }}</p><p class="d">The canon or the law gives it to a person</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Stop All AI</h2>{% if sw.stopped %}<span class="pill urgent">Stopped</span>{% else %}<span class="pill ok">Running where switched on</span>{% endif %}</header>
+  <div class="pbody">
+    {% if sw.stopped %}<p class="mini">Stopped {{ sw.stopped.set_at|day('short') }} at {{ sw.stopped.set_at|clock(tz) }} by {{ sw.stopped.set_by }}{% if sw.stopped.property_id is none %}, at every property{% endif %}: {{ sw.stopped.reason }}</p>{% endif %}
+    {% if me.can('admin.ai', 'A' if sw.stopped else 'E') %}
+    <form method="post" action="/team/ai/controls/switch">
+      {% include "team/_csrf.html" %}
+      <input type="hidden" name="state" value="{{ 'on' if sw.stopped else 'off' }}">
+      <div class="row2">
+        <label class="field"><span class="label">Where</span><select class="input" name="where"><option value="here">{{ prop.name }}</option>{% if me.can('admin.ai', 'A') %}<option value="everywhere">Every property</option>{% endif %}</select></label>
+        <label class="field"><span class="label">Reason</span><input class="input" name="reason" required maxlength="300"></label>
+      </div>
+      <div class="field"><button class="btn small" type="submit">{{ 'Lift The Stop' if sw.stopped else 'Stop All AI' }}</button></div>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>The AI Strategy Register</h2><span class="mini">{{ register|length }} features · v01, 2026-12-08</span></header>
+  <div class="tscroll"><table class="t compact sortable">
+    <thead><tr><th>No.</th><th>Feature</th><th>Module</th><th>Level</th><th>Built By</th><th>{{ prop.name }}</th><th>Every Property</th><th>Canon</th>{% if me.can('admin.ai', 'E') %}<th>Switch</th>{% endif %}</tr></thead>
+    <tbody>{% for f in register %}{% set s = sw.features.get(f.code, {}) %}<tr>
+      <td>{{ f.code }}</td>
+      <td>{{ f.name }}</td>
+      <td>{{ f.module }}</td>
+      <td>{% if f.level == 'prohibited' %}<span class="pill urgent">Prohibited</span>{% else %}{{ level_words[f.level] }}{% endif %}</td>
+      <td>{{ f.pr }}</td>
+      <td>{% if s.here %}<span class="pill {{ 'ok' if s.here.state == 'on' else '' }}">{{ s.here.state|title }}</span>{% else %}<span class="mini">Not set</span>{% endif %}</td>
+      <td>{% if s.everywhere %}<span class="pill {{ 'ok' if s.everywhere.state == 'on' else '' }}">{{ s.everywhere.state|title }}</span>{% else %}<span class="mini">Off</span>{% endif %}</td>
+      <td class="mini">{{ f.canon }}</td>
+      {% if me.can('admin.ai', 'E') %}<td>{% if f.level != 'prohibited' and (me.can('admin.ai', 'A') or (s.here and s.here.state == 'on')) %}
+        <form method="post" action="/team/ai/controls/switch" class="inline">
+          {% include "team/_csrf.html" %}
+          <input type="hidden" name="feature" value="{{ f.code }}"><input type="hidden" name="where" value="here">
+          <input type="hidden" name="state" value="{{ 'off' if s.here and s.here.state == 'on' else 'on' }}">
+          <input class="input" name="reason" placeholder="Reason" required maxlength="300" aria-label="Reason for {{ f.name }}">
+          <button class="linkbtn small" type="submit">{{ 'Turn Off' if s.here and s.here.state == 'on' else 'Turn On' }}</button>
+        </form>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="pbody mini">Turning a feature on here runs it only at {{ prop.name }}, and only once its PR is built. Activation on real resident data waits for the data processing agreement (D07 §14), the written D16 §03 evaluation and the Principal's authorization (D16 §11).</p>
+</section>
+{% endblock %}

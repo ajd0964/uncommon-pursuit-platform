@@ -201,7 +201,9 @@ SELECT
   (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
       AND k.property_id = ANY(:p)) AS packages,
   (SELECT count(*) FROM payables.bill b WHERE b.property_id = ANY(:p)
-      AND b.status = 'received') AS ap_waiting
+      AND b.status = 'received') AS ap_waiting,
+  (SELECT count(*) FROM ai.action x WHERE x.property_id = ANY(:p) AND x.status = 'drafted'
+      AND NOT EXISTS (SELECT 1 FROM ai.review r WHERE r.action_id = x.id)) AS ai_drafts
 """
 
 
