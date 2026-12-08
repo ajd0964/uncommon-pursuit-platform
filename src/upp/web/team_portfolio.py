@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from upp.config import is_production
+from upp.market import service as market
 from upp.web import compare
 from upp.web.core import SCOPE_COOKIE, Door, page
 from upp.web.team import _base, team_door
@@ -308,6 +309,24 @@ def spark(values: list, width: int = 56, height: int = 18) -> dict | None:
     }
 
 
+def _market_lines(d: Door, data: dict) -> dict:
+    """The market comparison for every asset in view, from each one's own comps."""
+    conn, today = d.session.connection(), date.today()
+    assets = []
+    for g in data["groups"]:
+        for a in g["assets"]:
+            subj = market.subject(conn, a["id"], UNIT_TYPES)
+            assets.append(
+                {
+                    "units": a["units"],
+                    "occupied": a["occupied"],
+                    "subject": subj,
+                    "market": market.market_of(market.comps(conn, a["id"], today)),
+                }
+            )
+    return compare.market_lines(assets)
+
+
 @router.get("/portfolio")
 def portfolio_page(request: Request, vs: str | None = None):
     basis = compare.basis_of(vs or request.cookies.get(compare.COOKIE))
@@ -332,6 +351,7 @@ def portfolio_page(request: Request, vs: str | None = None):
                 basis,
                 first_month_end=first,
                 year=data["totals"]["year"],
+                market=_market_lines(d, data) if basis == "market" else None,
             ),
         )
     if vs:

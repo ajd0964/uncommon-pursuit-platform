@@ -46,7 +46,8 @@ def test_bases_and_their_waiting_words():
     assert ly["occupancy"]["words"] == "From Nov 30, 2027"
     market = comparisons("market", first_month_end=None, year=2026)
     assert market["cash"]["state"] == "not_compared"
-    assert market["occupancy"]["words"] == "No market source connected yet"
+    assert market["occupancy"]["words"] == "No comps recorded yet"
+    assert market["owed"]["state"] == "not_compared"
     assert comparisons("budget", first_month_end=None, year=2026)["income"]["words"] == (
         "No 2026 budget loaded yet"
     )
@@ -64,4 +65,4 @@ def test_every_tile_carries_the_chosen_comparison_and_it_is_remembered(world):
     again = c.get("/team/portfolio").text  # the cookie keeps the choice
     assert 'aria-current="true">vs LY<' in again
     market = c.get("/team/portfolio?vs=market").text
-    assert market.count("Not compared on this basis") == 5
+    assert market.count("Not compared on this basis") == 6

@@ -1,0 +1,128 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import pct %}
+{% block title %}Market Comparables · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+{% set s = subject %}{% set m = market %}{% set pos = position %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><span aria-current="page">Market</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Market</p>
+    <h1 class="serif">Market Comparables</h1>
+    <p class="facts-line"><span><b>{{ m.total }}</b> comp{{ '' if m.total == 1 else 's' }} in the set</span><span><b>{{ m.fresh }}</b> observed in the last {{ fresh_days }} days</span><span>Market figures use fresh readings only, from {{ min_comps }} comps; nothing is estimated</span></p>
+  </div>
+  <div class="actions"><a class="btn" href="/team/community/market.csv">Export CSV</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Market position">
+  <div class="kpi"><p class="eyebrow">Your rent</p><p class="v">{{ s.rent|money if s.rent is not none else '—' }}</p><p class="d">Average base rent on current leases</p>
+    <p class="cmp {{ 'shown' if m.rent else 'waiting' }}"><span class="k">vs Market</span>{% if m.rent %}{{ m.rent|money }} average · {{ '%+.1f'|format(pos.rent_index - 100) }}%{% else %}{{ m.rent_n }} of {{ min_comps }} fresh rents needed{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Your occupancy</p><p class="v">{{ pct(s.occupancy) }}</p><p class="d">{{ s.occupied }} of {{ s.units }} occupied today</p>
+    <p class="cmp {{ 'shown' if m.occupancy is not none else 'waiting' }}"><span class="k">vs Market</span>{% if m.occupancy is not none %}{{ pct(m.occupancy) }} average · {{ '%+.1f'|format(pos.occupancy_gap) }} pts{% else %}{{ m.occupancy_n }} of {{ min_comps }} fresh occupancies needed{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Market rent range</p>{% if m.rent %}<p class="v">{{ m.rent_low|money }} <span class="of">to {{ m.rent_high|money }}</span></p><p class="d">Median {{ m.rent_median|money }} · {{ m.rent_n }} comps</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">Shown from {{ min_comps }} fresh rents</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Freshness</p><p class="v">{{ m.fresh }} <span class="of">/ {{ m.total }}</span></p><p class="d">{% if m.oldest_days is not none %}Oldest fresh reading {{ m.oldest_days }} day{{ '' if m.oldest_days == 1 else 's' }} old{% else %}No fresh readings{% endif %}{% if m.stale %} · <span class="pill urgent">{{ m.stale }} stale</span>{% endif %}</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Comp Set</h2><span class="mini">Latest reading of each; stale readings are shown and left out of the market</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Property</th><th class="hp" data-sort="text">Operator</th><th class="r" data-sort="num">Miles</th><th class="r hp" data-sort="num">Sites</th><th class="r hp" data-sort="num">Built</th><th class="r" data-sort="num">Rent</th><th class="r" data-sort="num">Our gap</th><th class="r" data-sort="num">Occupancy</th><th data-sort="text">Observed</th><th class="hp">Source</th><th></th></tr></thead>
+    <tbody>
+      <tr class="tot"><td>{{ prop.name }} <span class="mini">this property</span></td><td class="hp"></td><td class="r">0.0</td><td class="r hp">{{ s.units }}</td><td class="r hp"></td><td class="r num">{{ s.rent|money if s.rent is not none else '—' }}</td><td class="r"></td><td class="r">{{ pct(s.occupancy) }}</td><td>Today</td><td class="hp">The ledger and leases</td><td></td></tr>
+      {% for c in comps %}
+      <tr>
+        <td>{{ c.name }}{% if c.locality %} <span class="mini">{{ c.locality }}{% if c.region %}, {{ c.region }}{% endif %}</span>{% endif %}</td>
+        <td class="hp">{{ c.operator or '' }}</td>
+        <td class="r">{{ '%.1f'|format(c.distance_mi) if c.distance_mi is not none else '' }}</td>
+        <td class="r hp">{{ c.units or '' }}</td>
+        <td class="r hp">{{ c.year_built or '' }}</td>
+        <td class="r num">{% if c.rent is not none %}{{ c.rent|money }}{% if not c.rent_fresh %} <span class="mini">stale</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="r num">{% if c.rent is not none and s.rent is not none %}{{ '%+.0f'|format(s.rent - c.rent) }}{% endif %}</td>
+        <td class="r">{% if c.occupancy_pct is not none %}{{ pct(c.occupancy_pct) }}{% if not c.occupancy_fresh %} <span class="mini">stale</span>{% endif %}{% else %}—{% endif %}</td>
+        <td>{% if c.observed_on %}{{ c.observed_on|day('short') }}{% if c.stale %} <span class="pill urgent">Stale</span>{% endif %}{% else %}<span class="pill attn">No reading yet</span>{% endif %}</td>
+        <td class="hp">{{ source_words.get(c.rent_source or c.occupancy_source, '') }}</td>
+        <td class="r"><form method="post" action="/team/community/market/comps/{{ c.id }}/remove">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit" aria-label="Take {{ c.name }} out of the set">Remove</button></form></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="11" class="mini">No comps yet. Add the properties a prospect would weigh against this one.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <footer class="tf">A reading is fresh for {{ fresh_days }} days. Our gap is our average rent less the comp's: positive means we charge more. Your rent is home site or apartment rent on current leases, without fees, so it is read on the same terms as a comp's asking rent.</footer>
+</section>
+
+<div class="cols c2">
+  <section class="pcard">
+    <header><h2>Record a Reading</h2><span class="mini">From a call, a visit, a website or a listing</span></header>
+    <div class="pbody">
+      {% if comps %}
+      <form method="post" action="/team/community/market/readings">
+        {% include "team/_csrf.html" %}
+        <div class="row2">
+          <label class="field"><span class="label">Comp</span><select class="input" name="comp_id" required>{% for c in comps %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Day observed</span><input class="input" type="date" name="observed_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">Monthly rent</span><input class="input num" name="rent" inputmode="decimal" autocomplete="off"><span class="hint">Base rent asked, without fees.</span></label>
+          <label class="field"><span class="label">Occupancy %</span><input class="input num" name="occupancy" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">Source</span><select class="input" name="source">{% for k, l in sources %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Note</span><input class="input" name="source_note" maxlength="300" autocomplete="off" placeholder="Who answered, or the link"></label>
+        </div>
+        <div class="field"><button class="btn small" type="submit">Record reading</button></div>
+      </form>
+      {% else %}<p class="mini">Add a comp first.</p>{% endif %}
+    </div>
+  </section>
+  <section class="pcard">
+    <header><h2>Add a Comp</h2><span class="mini">A property a prospect would weigh against this one</span></header>
+    <div class="pbody">
+      <form method="post" action="/team/community/market/comps">
+        {% include "team/_csrf.html" %}
+        <div class="row2">
+          <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="120" required autocomplete="off"></label>
+          <label class="field"><span class="label">Operator</span><input class="input" name="operator" maxlength="120" autocomplete="off"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">City</span><input class="input" name="locality" maxlength="120" autocomplete="off"></label>
+          <label class="field"><span class="label">Miles away</span><input class="input num" name="distance_mi" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">Sites or units</span><input class="input num" name="units" inputmode="numeric" autocomplete="off"></label>
+          <label class="field"><span class="label">Year built</span><input class="input num" name="year_built" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+        </div>
+        <div class="field"><button class="btn small" type="submit">Add comp</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div class="cols c2">
+  <section class="pcard">
+    <header><h2>Load a Market Report</h2><span class="mini">Many readings at once; new comps are added to the set</span></header>
+    <div class="pbody">
+      <form method="post" action="/team/community/market/import" enctype="multipart/form-data">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">File</span><input class="input" type="file" name="file" accept=".csv,text/csv"><span class="hint">Columns: {{ columns|join(', ') }}. Source is one of {{ sources|map('first')|join(', ') }}. Dates are YYYY-MM-DD.</span></label>
+        <label class="field"><span class="label">Or paste its rows</span><textarea class="textarea" name="rows" rows="4" placeholder="{{ columns|join(',') }}"></textarea></label>
+        <div class="field"><button class="btn small" type="submit">Load readings</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="pcard flat">
+    <header><h2>Recent Readings</h2><span class="mini">Newest first; readings are never changed, a new one is added</span></header>
+    {% if recent %}
+    <div class="tscroll">
+    <table class="t compact">
+      <thead><tr><th>Observed</th><th>Comp</th><th class="r">Rent</th><th class="r">Occupancy</th><th class="hp">Source</th></tr></thead>
+      <tbody>{% for r in recent %}<tr><td>{{ r.observed_on|day('short') }}</td><td>{{ r.name }}</td><td class="r num">{{ r.rent|money if r.rent is not none else '' }}</td><td class="r">{{ pct(r.occupancy_pct) if r.occupancy_pct is not none else '' }}</td><td class="hp">{{ source_words[r.source] }}{% if r.source_note %} <span class="mini">{{ r.source_note }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    {% else %}<p class="pbody mini">No readings yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}
