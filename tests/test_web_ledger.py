@@ -157,7 +157,8 @@ def test_the_household_record_shows_its_ledger_balance_and_age(world):
     a = q(
         world,
         "SELECT agreement_id FROM ledger.journal_line WHERE account_type = 'RECEIVABLE' "
-        "AND entity_id = :p GROUP BY agreement_id HAVING sum(signed_amount) > 0 LIMIT 1",
+        "AND entity_id = :p AND agreement_id NOT IN (SELECT agreement_id FROM amenity.booking) "
+        "GROUP BY agreement_id HAVING sum(signed_amount) > 0 LIMIT 1",
         p=kbx(world),
     )
     owed = q(
