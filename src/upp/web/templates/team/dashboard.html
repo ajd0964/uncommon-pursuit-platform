@@ -1,0 +1,105 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import pct, whole, bar %}
+{% block title %}My Dashboard{% endblock %}
+{% macro reach(r, who) -%}
+<span class="reach" role="group" aria-label="Reach {{ who }}">
+{%- for key, label, scheme in [('call', 'Call', 'tel:'), ('text', 'Text', 'sms:'), ('email', 'Email', 'mailto:')] %}{% set v = r.get(key) %}
+{%- if v %}<a class="btn quiet small" href="{{ scheme }}{{ v if key == 'email' else v|dial }}" title="{{ label }} {{ who }}">{{ label }}</a>
+{%- else %}<span class="btn quiet small is-off" aria-disabled="true" title="{{ {'call': 'No phone number on file', 'text': 'No mobile number on file', 'email': 'No email on file'}[key] }}">{{ label }}</span>{% endif %}
+{%- endfor %}</span>
+{%- endmacro %}
+{% block main %}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ scope_words[dscope] }}{% if dscope == 'property' and prop %} · {{ prop.name }}{% elif dscope in ('portfolio', 'district') %} · {{ assets|length }} {{ 'property' if assets|length == 1 else 'properties' }}{% endif %}</p>
+    <h1 class="serif">My Dashboard</h1>
+    <p class="facts-line">{% for r in roles %}<span><b>{{ r.name }}</b></span>{% endfor %}<span>As of <b>{{ as_of|day }}</b></span><span>Assembled from your role's rights</span></p>
+  </div>
+  {% if actions %}<div class="actions">{% for k, a in actions.items() %}<a class="btn small{{ ' quiet' if not loop.first else '' }}" href="{{ a[1] }}">{{ a[0] }}</a>{% endfor %}</div>{% endif %}
+</header>
+
+{% if strip %}
+<section class="kpis k8 dash-strip" aria-label="Figures">
+  {% for t in strip %}
+  <div class="kpi{{ ' frame' if t.state == 'frame' else '' }}">
+    <p class="eyebrow">{{ t.w.title }}</p>
+    {% if t.state == 'live' %}
+      {% if t.href %}<a class="kv" href="{{ t.href }}">{% endif %}<p class="v{{ ' nym' if 'Not yet' in t.value else '' }}">{{ t.value }}</p>{% if t.href %}</a>{% endif %}
+      <p class="d">{{ t.detail }}</p>
+    {% elif t.state == 'link' %}
+      <p class="v nym">{% if t.route %}<a href="{{ t.route }}">{{ t.feature.name }}</a>{% else %}{{ t.feature.name }}{% endif %}</p>
+      <p class="d">Figure not on the dashboard yet</p>
+    {% else %}
+      <p class="v nym">Not built</p>
+      <p class="d">Waits on {{ t.functions }}</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="dash-grid">
+{% for t in cards %}{% set w = t.w %}{% set c = t.data %}
+  <section class="pcard span{{ w.span }}{{ ' frame' if t.state == 'frame' else '' }}" id="w-{{ w.key|replace('.', '-') }}">
+    <header><h2>{{ w.title }}</h2><span class="sp"></span>
+      {% if w.key in actions %}<a class="btn small" href="{{ actions[w.key][1] }}">{{ actions[w.key][0] }}</a>{% endif %}
+      {% if t.route and t.state != 'frame' %}<a class="mini" href="{{ t.route }}">Open</a>{% endif %}
+    </header>
+    {% if t.state == 'frame' %}
+      <div class="pbody"><p class="nym-note">Not built yet. This card fills once {{ t.feature.name }} is built (register {{ t.functions }}).</p></div>
+    {% elif t.state == 'link' %}
+      <div class="pbody"><p class="mini">{{ t.feature.name }} is {{ 'live' if t.feature.status == 'live' else 'partly built' }}; its figures are not on the dashboard yet.{% if t.route %} <a href="{{ t.route }}">Open {{ t.feature.name }}</a>.{% endif %}</p></div>
+    {% elif w.key == 'c.watch' %}
+      {% if c.rows %}<ul class="signals">{% for x in c.rows %}<li><span class="pill {{ 'urgent' if x.kind == 'risk' else 'attn' }}">{{ x.tag }}</span><a href="/team/scope/{{ x.asset.id }}?next={{ x.href|urlencode }}"><b>{{ x.what }}</b><span class="mini">{{ x.why }}</span></a><span class="code">{{ x.asset.shortcode }}</span></li>{% endfor %}</ul>
+      {% if c.more %}<p class="pbody mini">{{ c.more }} more on the portfolio overview.</p>{% endif %}
+      {% else %}<p class="pbody">Nothing on the watch list. Every rule is clear today.</p>{% endif %}
+    {% elif w.key in ('c.assets', 'c.properties') %}
+      <div class="tscroll"><table class="t compact"><thead><tr><th>Property</th><th class="r">Occ.</th><th class="r">Open balance</th><th class="r">Service</th></tr></thead><tbody>
+      {% for a in c.rows %}<tr><td><a href="/team/scope/{{ a.id }}?next=/team/dashboard">{{ a.name }}</a> <span class="code">{{ a.shortcode }}</span></td><td class="r">{{ pct(a.occupancy) }}</td><td class="r">{{ whole(a.owed) }}</td><td class="r">{{ a.open }}{% if a.late %} <span class="pill urgent">{{ a.late }} late</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% elif w.key == 'c.occupancy_class' %}
+      <div class="pbody">{% for g in c.rows %}<div class="classrow"><span><i class="swatch {{ g.code }}"></i>{{ g.words }}</span>{{ bar(g.occupied, g.units, 'cls-' ~ g.code) }}<b class="r">{{ pct((100 * g.occupied / g.units) if g.units else none) }}</b><span class="mini r">{{ g.occupied }} / {{ g.units }}</span></div>{% endfor %}
+      {% if c.rows|length < 4 %}<p class="mini">{{ 4 - c.rows|length }} of the four asset classes have no assets here yet.</p>{% endif %}</div>
+    {% elif w.key in ('c.service_queue', 'c.past_clock') %}
+      {% if c.rows %}<ul class="signals">{% for r in c.rows %}<li><span class="pill {{ r.clock[1] }}">{{ r.site or '—' }}</span><a href="/team/requests/{{ r.id }}"><b>{{ r.summary }}</b><span class="mini">{{ r.clock[0] }}{% if r.status == 'open' and r.response_due and not r.response_late %} {{ r.response_due|clock(prop.time_zone if prop else none) }}{% endif %}</span></a><span></span></li>{% endfor %}</ul>
+      {% else %}<p class="pbody">{{ 'Nothing past the clock.' if w.key == 'c.past_clock' else 'No open requests.' }}</p>{% endif %}
+    {% elif w.key == 'c.aging' %}
+      <p class="pbody mini">{{ c.count }} households owe {{ c.total|money }}. Largest first.</p>
+      {% if c.rows %}<ul class="contacts">{% for r in c.rows %}<li><a href="/team/residents/{{ r.id }}"><b>{{ r.names or r.reference }}</b><span class="mini">{% if r.site %}Site {{ r.site }} · {% endif %}{{ r.balance|money }}{% if r.legal_stage %} · legal{% endif %}</span></a>{{ reach(r.reach, r.names or r.reference) }}</li>{% endfor %}</ul>{% endif %}
+    {% elif w.key == 'c.promises' %}
+      {% if c.rows %}<table class="t compact"><tbody>{% for r in c.rows %}<tr><td><a href="/team/residents/{{ r.agreement_id }}">{{ 'Site ' ~ r.site if r.site else r.reference }}</a></td><td class="r">{{ r.amount|money }}</td><td class="r">{% if r.promised_on < today_local %}<span class="pill urgent">Was due {{ r.promised_on|day('short') }}</span>{% else %}by {{ r.promised_on|day('short') }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<p class="pbody">No promises to pay due this week.</p>{% endif %}
+    {% elif w.key == 'c.leases' %}
+      {% if c.rows %}<table class="t compact"><tbody>{% for r in c.rows %}<tr><td><a href="/team/residents/{{ r.id }}">{{ r.names or r.reference }}</a></td><td>{{ 'Site ' ~ r.site if r.site else '' }}</td><td class="r"><span class="pill attn">{{ 'Not yet sent' if r.status == 'draft' else 'Awaiting signature' }}</span></td></tr>{% endfor %}</tbody></table>
+      {% else %}<p class="pbody">Every lease is signed.</p>{% endif %}
+    {% elif w.key == 'c.broadcasts' %}
+      {% if c.rows %}<table class="t compact"><tbody>{% for r in c.rows %}<tr><td><a href="/team/broadcasts/{{ r.id }}">{{ r.subject or r.audience_label }}</a></td><td>{{ r.channel|upper if r.channel == 'sms' else r.channel|title }}</td><td class="r">{{ r.created_at|day('short') }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<p class="pbody">No broadcasts sent yet.</p>{% endif %}
+    {% elif w.key == 'c.roles' %}
+      <table class="t compact"><thead><tr><th>Role</th><th>Scope</th><th class="r">Holders</th></tr></thead><tbody>{% for r in c.rows %}<tr><td><a href="/team/admin/roles/{{ r.key }}">{{ r.name }}</a></td><td>{{ r.scope|title }}</td><td class="r">{{ r.holders }}</td></tr>{% endfor %}</tbody></table>
+    {% elif w.key == 'c.legal' %}
+      {% if c.rows %}<table class="t compact"><tbody>{% for r in c.rows %}<tr><td><a href="/team/residents/{{ r.id }}#legal">{{ r.names or r.reference }}</a></td><td>{{ 'Site ' ~ r.site if r.site else '' }}</td><td><span class="pill urgent">{{ stage_words.get(r.legal_stage, r.legal_stage) }}</span></td><td class="r">{{ r.balance|money }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}<p class="pbody">No eviction matters open.</p>{% endif %}
+    {% elif w.key == 'c.noi' %}
+      {% if not c.t.expense %}<p class="pbody nym-note">NOI is not yet meaningful: no expenses are posted for {{ c.t.year }}. Income is shown as posted.</p>{% endif %}
+      <div class="tscroll"><table class="t compact"><thead><tr><th>Property</th><th class="r">Income {{ c.t.year }}</th><th class="r">Expense</th><th class="r">NOI</th><th class="r">Charges / month</th></tr></thead><tbody>
+      {% for a in c.rows %}<tr><td>{{ a.name }} <span class="code">{{ a.shortcode }}</span></td><td class="r">{{ whole(a.income) }}</td><td class="r">{{ whole(a.expense) }}</td><td class="r">{{ whole(a.income - a.expense) if c.t.expense else '—' }}</td><td class="r">{{ whole(a.monthly_charges) }}</td></tr>{% endfor %}
+      <tr class="grp"><td>Total</td><td class="r">{{ whole(c.t.income) }}</td><td class="r">{{ whole(c.t.expense) }}</td><td class="r">{{ whole(c.t.income - c.t.expense) if c.t.expense else '—' }}</td><td class="r">{{ whole(c.t.monthly_charges) }}</td></tr>
+      </tbody></table></div>
+    {% elif w.key == 'c.deposits' %}
+      <table class="t compact"><thead><tr><th>Property</th><th class="r">Held in trust</th></tr></thead><tbody>{% for a in c.rows %}<tr><td>{{ a.name }} <span class="code">{{ a.shortcode }}</span></td><td class="r">{{ a.deposits|money }}</td></tr>{% endfor %}{% if c.rows|length > 1 %}<tr class="grp"><td>Total</td><td class="r">{{ c.total|money }}</td></tr>{% endif %}</tbody></table>
+    {% elif w.key == 'c.recovery' %}
+      {% if c.rows %}<ul class="signals">{% for r in c.rows %}<li><span class="pill attn">Open</span><a href="/team/requests/{{ r.issue_id }}"><b>{{ r.summary }}</b><span class="mini">Recovery opened {{ r.opened_at|day('short') }}; satisfaction not yet confirmed</span></a><span></span></li>{% endfor %}</ul>
+      {% else %}<p class="pbody">No recovery open.</p>{% endif %}
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+
+{% if more %}
+<details class="pcard flat more-widgets">
+  <summary class="pbody"><b>More Widgets</b> <span class="mini">{{ more|length }} more your role may add</span></summary>
+  <ul class="pbody gaps">{% for w in more %}<li>{{ w.title }} <span class="mini">· {{ 'figure' if w.kind == 'kpi' else 'card' }}</span></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}
