@@ -1,13 +1,13 @@
 {% extends "team/base.html" %}
 {% from "team/_ui.html" import pct, whole %}
-{% block title %}Open balance{% endblock %}
+{% block title %}Open Balance{% endblock %}
 {% block main %}
 {% set ag = ob.aged %}
 <nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Open balance</span></nav>
 <header class="ph">
   <div>
     <p class="eyebrow">Receivables · residents</p>
-    <h1 class="serif">Open balance</h1>
+    <h1 class="serif">Open Balance</h1>
     <p class="facts-line"><span>Owed by <b>{{ count }}</b> household{{ '' if count == 1 else 's' }}, largest first</span><span>Ties to resident receivables: <span class="pill {{ 'ok' if ob.unassigned == 0 else 'attn' }}">{{ ob.unassigned|money }} difference</span></span><span>The first conversation is a call, not a notice</span></p>
   </div>
   <div class="actions no-print"><a class="btn small" href="/team/balances.csv?show={{ show }}{% if q %}&q={{ q|urlencode }}{% endif %}">Export CSV</a></div>
@@ -31,7 +31,7 @@
 
 <div class="cols c3">
   <section class="pcard">
-    <header><h2>Open balance by age</h2><span class="mini">Days past due · today</span></header>
+    <header><h2>Open Balance by Age</h2><span class="mini">Days past due · today</span></header>
     <div class="pbody">
       {% if ag.owed > 0 %}
       <svg class="stack" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Open balance by age">{% set ns = namespace(x=0) %}{% for r in ag.rows if r.amount > 0 %}{% set w = (100 * r.amount / ag.owed)|float %}<rect class="age-{{ r.key }}" x="{{ '%.2f'|format(ns.x) }}" y="0" height="8" width="{{ '%.2f'|format([w - 0.4, 0.4]|max) }}"/>{% set ns.x = ns.x + w %}{% endfor %}</svg>
@@ -45,7 +45,7 @@
   </section>
 
   <section class="pcard">
-    <header><h2>How it adds up</h2><span class="mini">Households to the ledger</span></header>
+    <header><h2>How It Adds Up</h2><span class="mini">Households to the ledger</span></header>
     <table class="t compact"><tbody>
       <tr><td>Owed by {{ count - ob.former|length }} current household{{ '' if count - ob.former|length == 1 else 's' }}</td><td class="r">{{ (owed - ob.former_owed)|money }}</td></tr>
       <tr><td>Owed by {{ ob.former|length }} former resident{{ '' if ob.former|length == 1 else 's' }}</td><td class="r">{{ ob.former_owed|money }}</td></tr>
@@ -56,7 +56,7 @@
   </section>
 
   <section class="pcard">
-    <header><h2>Next steps</h2><span class="mini">Rules applied to today's balances</span></header>
+    <header><h2>Next Steps</h2><span class="mini">Rules applied to today's balances</span></header>
     <table class="t compact"><tbody>
       {% for label, n, href in ob.steps %}<tr><td class="wrap">{% if href and n %}<a href="{{ href }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="r">{{ n }}</td></tr>{% endfor %}
     </tbody></table>

@@ -1,10 +1,10 @@
 {% extends "team/base.html" %}
-{% block title %}Trial balance · {{ prop.name if prop else '' }}{% endblock %}
+{% block title %}Trial Balance · {{ prop.name if prop else '' }}{% endblock %}
 {% block main %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/team/community">{{ prop.name if prop else 'Community' }}</a></nav>
 <header class="record-head">
   <p class="eyebrow">The books</p>
-  <h1>Trial balance</h1>
+  <h1>Trial Balance</h1>
   <p class="sub"><span>{{ accounts }} accounts with a balance, from the journal as it stands</span></p>
 </header>
 

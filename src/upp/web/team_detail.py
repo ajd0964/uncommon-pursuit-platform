@@ -1048,6 +1048,12 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
         )
 
 
+def equipment_at(d, props, today, *, space_id):
+    from upp.web.team_assets import equipment
+
+    return equipment(d, props, today, space_id=space_id)
+
+
 @router.get("/sites/{space_id}")
 def site_detail(request: Request, space_id: uuid.UUID):
     with team_door(request) as d:
@@ -1120,6 +1126,7 @@ def site_detail(request: Request, space_id: uuid.UUID):
             home=home,
             history=history,
             requests=requests,
+            equipment=equipment_at(d, d.team_properties, _today_at(prop), space_id=space_id),
             prev=neighbors[at - 1] if at > 0 else None,
             next=neighbors[at + 1] if at + 1 < len(neighbors) else None,
             status_words=STATUS_WORDS,

@@ -66,7 +66,7 @@ def test_the_asset_manager_sees_every_asset_and_totals_that_add_up(world):
     body = text_of(page.text)
     for name in ("Kingsbrook Estates", "Cedar Hollow", "Willow Bend"):
         assert name in body
-    assert "Portfolio · 3 assets" in body
+    assert "Portfolio · 3 properties" in body
     units = q(
         world,
         "SELECT count(*) FROM inventory.space s JOIN entity.entity e ON e.id = s.property_id "
@@ -129,7 +129,7 @@ def test_a_single_community_team_member_sees_only_their_own(world):
     body = text_of(team.get("/team/portfolio").text)
     assert "Kingsbrook Estates" in body
     assert "Cedar Hollow" not in body and "Willow Bend" not in body
-    assert "Portfolio · 1 asset" in body
+    assert "Portfolio · 1 property" in body
 
 
 def test_the_scope_narrows_the_asset_screens_to_the_chosen_asset(world):
@@ -177,6 +177,6 @@ def test_search_spans_the_portfolio_and_respects_access(world):
 def test_the_watch_list_names_its_rule(world):
     am = client(world, ASSET_MANAGER)
     body = text_of(am.get("/team/portfolio").text)
-    assert "Watch list" in body
+    assert "Watch List" in body
     assert "leases not yet signed on the platform" in body
     assert "rule:" in body

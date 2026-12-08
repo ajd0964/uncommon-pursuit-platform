@@ -78,7 +78,7 @@ def test_the_operating_statement_agrees_with_the_journal(world):
     )
     assert income > 0
     assert f"Total income {money(income)}" in body
-    assert "Operating statement" in body and "never estimated" in body
+    assert "Operating Statement" in body and "never estimated" in body
 
 
 def test_the_statement_export_is_filed_under_the_shortcode_and_adds_up(world):
@@ -97,7 +97,7 @@ def test_the_statement_export_is_filed_under_the_shortcode_and_adds_up(world):
 
 def test_the_rent_roll_by_site_type_adds_up_to_the_home_sites(world):
     html = client(world, TEAM).get("/team/community").text
-    roll = html.split("Rent roll by site type", 1)[1].split("Open balance by age", 1)[0]
+    roll = html.split("Rent Roll by Site Type", 1)[1].split("Open Balance by Age", 1)[0]
     total = re.search(
         r'<tr class="tot"><td>Total</td><td class="r">(\d+)</td>'
         r'<td class="r">(\d+)</td>',
@@ -124,7 +124,7 @@ def test_the_open_balance_by_age_adds_up_to_what_households_owe(world):
         "GROUP BY agreement_id) x WHERE b > 0",
         p=kbx(world),
     )
-    aged = body.split("Open balance by age", 1)[1]
+    aged = body.split("Open Balance by Age", 1)[1]
     assert f"Open balance {money(owed)} 100.0%" in aged
     # Opening balances carry no due date: shown on their own line, never guessed into a bucket.
     assert "Carried in at conversion" in aged

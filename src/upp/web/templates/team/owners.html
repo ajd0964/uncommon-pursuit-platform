@@ -1,0 +1,26 @@
+{% extends "team/base.html" %}
+{% block title %}Owners{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Owners</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Portfolio · ownership</p>
+    <h1 class="serif">Owners</h1>
+    <p class="facts-line"><span><b>{{ owners|length }}</b> owning {{ 'entity' if owners|length == 1 else 'entities' }}</span><span><b>{{ properties_count }}</b> {{ 'property' if properties_count == 1 else 'properties' }} under your access</span><span><b>{{ '{:,}'.format(resident_homes) }}</b> homes owned by residents</span></p>
+  </div>
+</header>
+{% if owners %}
+{% for o in owners %}
+<section class="pcard" id="o-{{ o.id }}">
+  <header><h2>{{ o.name }}</h2><span class="code">{{ o.shortcode }}</span><span class="mini">{{ o.kind|replace('_', ' ')|upper if o.kind|length <= 4 else o.kind|replace('_', ' ')|capitalize }}{% if o.legal_name != o.name %} · {{ o.legal_name }}{% endif %}</span></header>
+  <table class="t compact">
+    <thead><tr><th>Property</th><th>Code</th><th class="r">Share</th><th class="r">Since</th></tr></thead>
+    <tbody>{% for h in o.holds %}<tr><td><a class="n" href="/team/scope/{{ h.property_id }}?next=/team/community">{{ h.property }}</a></td><td><span class="code">{{ h.property_code }}</span></td><td class="r">{{ '%g'|format(h.percentage|float) }}%</td><td class="r">{{ h.since|day }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endfor %}
+{% else %}
+<p class="nym-note">No owner is on the ownership register for these properties yet.</p>
+{% endif %}
+<p class="mini">Owners are the entities on the ownership register today. Homes owned by residents are counted from the home register; each home's owner is on its home site.</p>
+{% endblock %}

@@ -15,9 +15,9 @@
 
 <nav class="rtabs" aria-label="{{ p.display_name or p.legal_name }}">
   <a href="/team/community" aria-current="page">Overview</a>
-  <a href="/team/sites">Home sites <span>{{ c.total }}</span></a>
+  <a href="/team/sites">Home Sites <span>{{ c.total }}</span></a>
   <a href="/team/residents">Households <span>{{ nc.get('residents', 0) }}</span></a>
-  <a href="/team/balances">Open balance <span>{{ owing_count }}</span></a>
+  <a href="/team/balances">Open Balance <span>{{ owing_count }}</span></a>
   <a href="/team/requests">Service <span>{{ c.service.open }}</span></a>
   <a href="/team/community/books">Books</a>
   <a href="#documents">Documents <span>{{ c.document_count }}</span></a>
@@ -37,7 +37,7 @@
 
 <div class="cols c75">
   <section class="pcard">
-    <header><h2>Operating statement</h2><span class="mini">{{ st.year }} to date · accrual · from the journal</span><span class="sp"></span><a class="link small" href="/team/community/books">Trial balance</a><a class="btn small" href="/team/community/statement.csv">Export CSV</a></header>
+    <header><h2>Operating Statement</h2><span class="mini">{{ st.year }} to date · accrual · from the journal</span><span class="sp"></span><a class="link small" href="/team/community/books">Trial balance</a><a class="btn small" href="/team/community/statement.csv">Export CSV</a></header>
     <div class="tscroll">
     <table class="t">
       <thead><tr><th>Account</th><th class="r">Actual YTD</th><th class="r hp">Per site</th><th class="r hp">Of income</th></tr></thead>
@@ -56,7 +56,7 @@
   </section>
 
   <section class="pcard">
-    <header><h2>Rent roll by site type</h2><span class="mini">Today</span><span class="sp"></span><a class="link small" href="/team/sites">All {{ roll.sites }}</a></header>
+    <header><h2>Rent Roll by Site Type</h2><span class="mini">Today</span><span class="sp"></span><a class="link small" href="/team/sites">All {{ roll.sites }}</a></header>
     <div class="tscroll">
     <table class="t">
       <thead><tr><th>Site type</th><th class="r">Sites</th><th class="r">Occ.</th><th class="r hp">Occ. %</th><th class="r hp">Avg / mo</th><th class="r">Monthly</th></tr></thead>
@@ -67,7 +67,7 @@
     </table>
     </div>
     <div class="pbody">
-      <p class="eyebrow">Open balance by age</p>
+      <p class="eyebrow">Open Balance by Age</p>
       {% set ag = aging %}
       {% if ag.owed > 0 %}
       <svg class="stack" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Open balance by age">{% set ns = namespace(x=0) %}{% for r in ag.rows if r.amount > 0 %}{% set w = (100 * r.amount / ag.owed)|float %}<rect class="age-{{ r.key }}" x="{{ '%.2f'|format(ns.x) }}" y="0" height="8" width="{{ '%.2f'|format([w - 0.4, 0.4]|max) }}"/>{% set ns.x = ns.x + w %}{% endfor %}</svg>
@@ -86,7 +86,7 @@
 
 <div class="cols c3">
   <section class="pcard">
-    <header><h2>Largest open balances</h2><span class="sp"></span><a class="link small" href="/team/balances">All {{ owing_count }}</a></header>
+    <header><h2>Largest Open Balances</h2><span class="sp"></span><a class="link small" href="/team/balances">All {{ owing_count }}</a></header>
     {% if top_owing %}
     <table class="t compact"><tbody>
       {% for r in top_owing %}<tr><td><a class="n" href="/team/residents/{{ r.id }}/statement">{{ r.names or r.reference }}</a> <span class="mini">{% if r.site %}Home site {{ r.site }}{% else %}Former resident{% endif %}</span></td><td class="r">{{ r.balance|money }}</td></tr>{% endfor %}
@@ -120,7 +120,7 @@
   </section>
 
   <section class="pcard">
-    <header><h2>Utilities and amenities</h2><span class="sp"></span><a class="link small" href="/team/community/edit">Edit</a></header>
+    <header><h2>Utilities and Amenities</h2><span class="sp"></span><a class="link small" href="/team/community/edit">Edit</a></header>
     <dl class="kv">
       {% for key, label, v in c.utilities %}<div><dt>{{ label }}</dt><dd{% if not v %} class="muted"{% endif %}>{{ c.utility_words[v] if v else 'Not on file' }}</dd></div>{% endfor %}
     </dl>
@@ -136,7 +136,7 @@
 <div class="cols c2">
   <div class="colstack">
   <section class="pcard">
-    <header><h2>Home sites</h2><span class="mini">Site order · open a site to see it</span><span class="sp"></span><a class="link small" href="/team/sites">All {{ c.total }}</a></header>
+    <header><h2>Home Sites</h2><span class="mini">Site order · open a site to see it</span><span class="sp"></span><a class="link small" href="/team/sites">All {{ c.total }}</a></header>
     <div class="pbody">
       <nav class="sitemap dense" aria-label="Every home site">
         {% for s in c.site_map %}<a class="{{ 'owes' if s.balance > 0 else ('occupied' if s.agreement_id else 'open') }}" href="/team/sites/{{ s.id }}" title="Home site {{ s.code }}{% if s.agreement_id %}, {{ s.names or s.reference }}{% else %}, open{% endif %}"><span>{{ s.code|int if s.code.isdigit() else s.code }}</span></a>{% endfor %}

@@ -51,14 +51,14 @@
 
 <div class="cols c2">
   <section class="pcard">
-    <header><h2>By category</h2><span class="mini">Open now · on time over 30 days</span></header>
+    <header><h2>By Category</h2><span class="mini">Open now · on time over 30 days</span></header>
     <table class="t compact"><thead><tr><th>Category</th><th class="r">Open</th><th class="r">Late</th><th class="r">On time</th><th class="hp"></th></tr></thead><tbody>
       {% for c in categories_seen %}<tr><td><a href="/team/requests?show=all&category={{ c.code }}">{{ c.name }}</a></td><td class="r">{{ c.open }}</td><td class="r">{{ c.late }}</td><td class="r">{% if c.clocked >= 10 %}{{ pct(100 * c.met / c.clocked) }}{% else %}<span class="mini">{{ c.met }} of {{ c.clocked }}</span>{% endif %}</td><td class="hp">{{ bar(c.met, c.clocked, 'cls-manufactured_housing') if c.clocked else '' }}</td></tr>{% else %}<tr><td colspan="5" class="mini">No requests yet.</td></tr>{% endfor %}
     </tbody></table>
     <footer class="tf">A rate appears once a category has ten clocked requests; until then the count is shown.</footer>
   </section>
   <section class="pcard">
-    <header><h2>By asset</h2></header>
+    <header><h2>By Asset</h2></header>
     <table class="t compact"><thead><tr><th>Asset</th><th class="r">Open</th><th class="r">Late</th><th class="r">On time · 30 days</th></tr></thead><tbody>
       {% for a in by_asset %}<tr><td><span class="code">{{ a.code }}</span></td><td class="r">{{ a.open }}</td><td class="r">{{ a.late }}</td><td class="r">{% if a.clocked >= 10 %}{{ pct(100 * a.met / a.clocked) }}{% else %}<span class="mini">{{ a.met }} of {{ a.clocked }}</span>{% endif %}</td></tr>{% else %}<tr><td colspan="4" class="mini">No requests yet.</td></tr>{% endfor %}
     </tbody></table>

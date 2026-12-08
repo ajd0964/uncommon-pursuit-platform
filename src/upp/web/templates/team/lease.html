@@ -22,7 +22,7 @@
     </div>
 
     <div>
-      <h2 class="u-mb-6px">On the lease</h2>
+      <h2 class="u-mb-6px">On the Lease</h2>
       {% if signers %}
       <ul class="list flush">
         {% for s in signers %}<li class="item"><span class="what"><span class="title">{{ s.name }}</span><span class="meta">Resident since {{ s.since|day }}</span></span><span class="end small {{ '' if s.signed_at else 'muted' }}">{% if s.signed_at %}Signed {{ s.signed_at|clock(tz) }}{% elif a.status in ('draft', 'pending_signature') %}Not yet signed{% else %}Carried over at conversion{% endif %}</span></li>{% endfor %}
@@ -49,7 +49,7 @@
 
     {% if moves or renewals %}
     <div>
-      <h2 class="u-mb-10px">Moves and renewals</h2>
+      <h2 class="u-mb-10px">Moves and Renewals</h2>
       <ol class="timeline">
         {% for m in moves %}<li><span class="title">{{ move_words[m.kind] }}</span><span class="meta">{{ m.occurs_on|day }}{% if m.departure_type %} · {{ m.departure_type|replace('_', ' ')|capitalize }}{% endif %}{% if m.note %} · {{ m.note }}{% endif %}</span></li>{% endfor %}
         {% for r in renewals %}<li><span class="title">Renewal for the term ending {{ r.expires_on|day }}</span><span class="meta">{% if r.decision %}{{ r.decision|replace('_', ' ')|capitalize }}{% elif r.offered_on %}Offered {{ r.offered_on|day }}, decision by {{ r.decision_due|day }}{% else %}Outreach by {{ r.outreach_due|day }}{% endif %}</span></li>{% endfor %}

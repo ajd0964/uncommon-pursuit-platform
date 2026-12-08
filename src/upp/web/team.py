@@ -156,12 +156,21 @@ SELECT
       AND i.status IN ('open', 'responded')) AS requests,
   (SELECT count(*) FROM (SELECT agreement_id FROM ledger.journal_line
       WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:p) AND agreement_id IS NOT NULL
-      GROUP BY agreement_id HAVING sum(signed_amount) > 0) x) AS owing
+      GROUP BY agreement_id HAVING sum(signed_amount) > 0) x) AS owing,
+  (SELECT count(DISTINCT o.parent_id) FROM entity.ownership o WHERE o.child_id = ANY(:all)
+      AND o.valid @> current_date) AS owners,
+  (SELECT count(*) FROM inventory.home_placement hp JOIN inventory.space s ON s.id = hp.lot_id
+      WHERE hp.valid @> current_date AND s.property_id = ANY(:p)) AS homes,
+  (SELECT count(*) FROM inventory.equipment q WHERE q.retired_at IS NULL
+      AND q.property_id = ANY(:p)) AS equipment,
+  (SELECT count(*) FROM service.vendor v WHERE v.retired_at IS NULL
+      AND (v.home_property_id = ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp
+           WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors
 """
 
 
 def nav_counts(d: Door) -> dict:
-    row = d.row(NAV_COUNTS_SQL, p=d.team_properties)
+    row = d.row(NAV_COUNTS_SQL, p=d.team_properties, all=d.all_properties)
     return dict(row) if row else {}
 
 
@@ -764,7 +773,34 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             i=issue_id,
         )
         tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
-        return page(request, "team/request.html", d, **ctx, i=i, events=events, tz=tz)
+        site_id = i["space_id"] or d.value(
+            "SELECT space_id FROM agreement.agreement_space WHERE agreement_id = :a LIMIT 1",
+            a=i["agreement_id"],
+        )
+        gear = d.rows(
+            "SELECT q.id, q.kind::text AS kind, q.label, q.place, sp.code AS site, "
+            "(q.space_id IS NOT DISTINCT FROM :s) AS here FROM inventory.equipment q "
+            "LEFT JOIN inventory.space sp ON sp.id = q.space_id WHERE q.property_id = :p "
+            "AND (q.retired_at IS NULL OR q.id = :e) "
+            "ORDER BY (q.space_id IS NOT DISTINCT FROM :s) DESC, q.place NULLS LAST, "
+            "sp.code, q.kind",
+            s=site_id,
+            p=i["property_id"],
+            e=i["equipment_id"],
+        )
+        from upp.web.team_assets import KIND_WORDS
+
+        return page(
+            request,
+            "team/request.html",
+            d,
+            **ctx,
+            i=i,
+            events=events,
+            tz=tz,
+            gear=gear,
+            kind_words=KIND_WORDS,
+        )
 
 
 @router.post("/requests/{issue_id}/{act}")

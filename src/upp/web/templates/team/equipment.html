@@ -1,0 +1,50 @@
+{% extends "team/base.html" %}
+{% block title %}{{ e.kind_words }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/assets">Assets</a><span>/</span><span aria-current="page">{{ e.kind_words }}{% if e.label %} · {{ e.label }}{% endif %}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Equipment · {{ 'community' if e.owned_by == 'community' else 'resident' }} owned</p>
+    <h1 class="serif">{{ e.kind_words }}{% if e.label %} · {{ e.label }}{% endif %}</h1>
+    <p class="facts-line">{% if e.retired_at %}<span class="pill">Retired {{ e.retired_at|day('short') }}</span>{% endif %}<span>{% if e.site %}<a href="/team/sites/{{ e.space_id }}"><b>Home site {{ e.site }}</b></a>{% else %}<b>{{ e.place }}</b>{% endif %}</span><span><span class="code">{{ e.shortcode }}</span></span>{% if e.make or e.model %}<span><b>{{ e.make or '' }} {{ e.model or '' }}</b></span>{% endif %}</p>
+  </div>
+</header>
+{% if problem == 'retire' %}<p class="note guidance u-mb-20px" role="alert">Say why it is retired.</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Service History</h2><span class="mini">Requests that name this piece</span></header>
+      {% if history %}
+      <table class="t"><thead><tr><th>Request</th><th>Reported</th><th>Status</th></tr></thead><tbody>
+      {% for r in history %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a></td><td>{{ r.reported_at|day('short') }}</td><td>{{ r.status|replace('_', ' ')|capitalize }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="pbody mini">No request has named this piece yet.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Details</h2></header>
+      <dl class="kv">
+        <div><dt>What</dt><dd>{{ e.kind_words }}</dd></div>
+        <div><dt>Where</dt><dd>{% if e.site %}<a href="/team/sites/{{ e.space_id }}">Home site {{ e.site }}</a>{% else %}{{ e.place }}{% endif %}</dd></div>
+        <div><dt>Owned by</dt><dd>{{ 'Community' if e.owned_by == 'community' else 'Resident' }}</dd></div>
+        <div><dt>Make</dt><dd>{{ e.make or 'Not on file' }}</dd></div>
+        <div><dt>Model</dt><dd>{{ e.model or 'Not on file' }}</dd></div>
+        <div><dt>Serial</dt><dd class="mono">{{ e.serial_number or 'Not on file' }}</dd></div>
+        <div><dt>Installed</dt><dd>{{ e.installed_on|day if e.installed_on else 'Not on file' }}</dd></div>
+        <div><dt>Warranty</dt><dd>{% if e.warranty == 'none' %}Not on file{% else %}{{ {'covered': 'Covered to', 'soon': 'Ends', 'expired': 'Ended'}[e.warranty] }} {{ e.warranty_until|day }}{% endif %}</dd></div>
+        <div><dt>Added</dt><dd>{{ e.created_at|day('short') }}</dd></div>
+        {% if e.retired_at %}<div><dt>Retired</dt><dd>{{ e.retired_at|day('short') }} · {{ e.retired_why }}</dd></div>{% endif %}
+      </dl>
+      {% if not e.retired_at %}
+      <details class="pbody"><summary class="link small">Retire this piece</summary>
+        <form class="u-mt-10px" method="post" action="/team/assets/equipment/{{ e.id }}/retire">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"><span class="hint">Replaced, removed or sold. It stays on the register as retired.</span></label>
+          <div class="field"><button class="btn small quiet" type="submit">Retire</button></div>
+        </form>
+      </details>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

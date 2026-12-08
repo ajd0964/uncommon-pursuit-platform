@@ -62,6 +62,7 @@
 @media (min-width: 1024px) {
   .inst .kpis.k8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .inst .kpis.k6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .inst .kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .inst .kpis .kpi { border-bottom: 0; }
   .inst .kpis .kpi:last-child { border-right: 0; }
 }
@@ -289,3 +290,8 @@
 .inst .kpi .cmp .k { display: block; font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; color: #7A6850; margin-bottom: 1px; }
 .inst .kpi .cmp.not_compared { font-style: italic; }
 .inst .kpis .kpi { border-top: 0; border-left: 0; border-radius: 0; }  /* one frame per strip, not a box inside a box */
+/* Equipment register (decision 0028) */
+.inst form.grid-form { display: grid; gap: 12px 16px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .inst form.grid-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.inst form.grid-form .field + .field { margin-top: 0; }
+.inst form.grid-form .span { grid-column: 1 / -1; }
