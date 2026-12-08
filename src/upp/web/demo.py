@@ -37,6 +37,7 @@ from upp.ledger import ledger_engine
 from upp.ledger.books import use_books
 from upp.ledger.engine import unit_of_work
 from upp.market import service as market
+from upp.reputation import service as reputation
 from upp.service.service import assign, plan_punch_list, report_issue
 from upp.web.core import transaction
 
@@ -850,8 +851,104 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _vendors(s, prop, now)
         _site_plan(s, prop)
         _comps(s, prop, now.date())
+        _reviews(s, prop, now.date(), logins)
         s.commit()
     return {"property": prop, "logins": logins}
+
+
+# Invented reviews and site ratings (decision 0036). Reviewer names are initials only.
+SITE_RATINGS = [
+    # platform, days ago, rating, review count
+    ("google", 120, 4.0, 121),
+    ("google", 9, 4.2, 138),
+    ("facebook", 30, 4.4, 41),
+    ("yelp", 200, 3.6, 9),
+]
+ONLINE_REVIEWS = [
+    # site, days ago, stars, name as shown, words, reply
+    (
+        "google",
+        4,
+        2,
+        "M. R.",
+        "Took three calls to get the water shutoff looked at. The office "
+        "staff were kind about it but it should not take that long.",
+        None,
+    ),
+    (
+        "google",
+        16,
+        5,
+        "D. K.",
+        "Clean streets, friendly neighbors and the manager knows "
+        "everyone by name. We have lived here six years.",
+        "Thank you. Six years with us means a great deal to the whole team.",
+    ),
+    (
+        "facebook",
+        27,
+        4,
+        "L. P.",
+        "Nice community and the new playground is great. Wish the laundry room had one more dryer.",
+        None,
+    ),
+]
+RESIDENT_REVIEWS = [
+    # resident index, days ago, stars, title, words, reply
+    (2, 6, 5, "Repairs done fast", "The faucet was fixed the same afternoon I asked.", None),
+    (3, 22, 3, "Speeding on the back street", "Cars cut through too fast near the park.",
+     "Thank you for telling us. Speed bumps go in on the back street next month."),
+    (4, 40, 4, "Good place to live", None, None),
+]  # fmt: skip
+
+
+def _reviews(s: Session, prop, today: date, logins) -> None:
+    for platform, ago, rating, count in SITE_RATINGS:
+        reputation.record_rating(
+            s.connection(),
+            prop,
+            platform=platform,
+            rating=rating,
+            review_count=count,
+            observed_on=today - timedelta(days=ago),
+            today=today,
+            source_note="Invented for the demonstration",
+        )
+    for site, ago, stars, name, words, answer in ONLINE_REVIEWS:
+        rid = reputation.add_online_review(
+            s.connection(),
+            prop,
+            source=site,
+            rating=stars,
+            reviewed_on=today - timedelta(days=ago),
+            today=today,
+            reviewer=name,
+            body=words,
+        )
+        if answer:
+            reputation.reply(s.connection(), prop, rid, answer)
+    for i, ago, stars, title, words, answer in RESIDENT_REVIEWS:
+        if i >= len(logins):
+            continue
+        h = logins[i][1]
+        rid = s.execute(
+            text(
+                "INSERT INTO reputation.review (property_id, source, rating, title, body, "
+                "party_id, agreement_id, reviewed_on) VALUES (:p, 'resident', :r, :t, :b, "
+                ":me, :a, :d) RETURNING id"
+            ),
+            {
+                "p": prop,
+                "r": stars,
+                "t": title,
+                "b": words,
+                "me": h.party_id,
+                "a": h.id,
+                "d": today - timedelta(days=ago),
+            },  # fmt: skip
+        ).scalar_one()
+        if answer:
+            reputation.reply(s.connection(), prop, rid, answer)
 
 
 # Invented comparable communities (decision 0035): name, operator, city, miles, sites, built,

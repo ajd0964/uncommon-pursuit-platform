@@ -290,6 +290,9 @@ def community(request: Request):
             activity=activity(d, prop),
             status_words=STATUS_WORDS,
             sm=_site_map(d, prop, c["site_map"]),
+            review_count=d.value(
+                "SELECT count(*) FROM reputation.review WHERE property_id = :p", p=prop["id"]
+            ),
             comp_count=d.value(
                 "SELECT count(*) FROM market.comp WHERE property_id = :p AND removed_at IS NULL",
                 p=prop["id"],
