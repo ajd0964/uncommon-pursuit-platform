@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from upp.config import is_production
+from upp.web import compare
 from upp.web.core import SCOPE_COOKIE, Door, page
 from upp.web.team import _base, team_door
 
@@ -308,19 +309,41 @@ def spark(values: list, width: int = 56, height: int = 18) -> dict | None:
 
 
 @router.get("/portfolio")
-def portfolio_page(request: Request):
+def portfolio_page(request: Request, vs: str | None = None):
+    basis = compare.basis_of(vs or request.cookies.get(compare.COOKIE))
     with team_door(request) as d:
         ctx = _base(d, "portfolio")
         data = portfolio(d)
         series = [r["receivable"] for r in data["trend"]]
-        return page(
+        first = data["trend"][0]["m"] if data["trend"] else None  # the first month held
+        if first is not None:  # its month end: the last day of that month
+            first = (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        response = page(
             request,
             "team/portfolio.html",
             d,
             **{**ctx, "scope": None},
             **data,
             receivable_spark=spark(series),
+            vs=basis,
+            bases=compare.BASES,
+            basis_words=compare.BASIS_WORDS,
+            cmp=compare.comparisons(
+                basis,
+                first_month_end=first,
+                year=data["totals"]["year"],
+            ),
         )
+    if vs:
+        response.set_cookie(
+            compare.COOKIE,
+            basis,
+            max_age=365 * 86400,
+            httponly=True,
+            samesite="lax",
+            secure=is_production(),
+        )
+    return response
 
 
 CSV_COLUMNS = [
