@@ -83,6 +83,7 @@ TREE: tuple[Section, ...] = (
                 "maintenance",
                 "pm_overdue",
                 hide_zero=True,
+                children=(Entry("parts", "Parts", "/team/maintenance/parts"),),
             ),
             Entry(
                 "frontdesk",
@@ -169,6 +170,7 @@ FEATURES = {
     "requests": "service.requests",
     "walks": "service.inspections",
     "maintenance": "service.preventive",
+    "parts": "service.parts",
     "frontdesk": "service.frontdesk",
     "broadcasts": "comms.broadcasts",
     "billing": "acct.billing",

@@ -864,6 +864,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _floor_plans(s, prop)
         frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
         s.commit()
+    _parts(plain, ledger, prop)
     _amenities(plain, ledger, prop, homes, logins)
     return {"property": prop, "logins": logins}
 
@@ -1140,6 +1141,138 @@ AMENITIES = [
 ]
 
 
+# Invented parts (decision 0046): sku, name, category, unit, fits, vendor, bin, min, reorder,
+# max, counted, cost per unit. Costs and counts are invented for demonstration.
+PARTS = [
+    (
+        "FLT-16251",
+        "Furnace filter 16x25x1",
+        "filters",
+        "each",
+        "furnace",
+        "Demo Heating & Cooling",
+        "A-1",
+        4,
+        6,
+        24,
+        18,
+        "6.40",
+    ),
+    (
+        "FLT-20201",
+        "Return filter 20x20x1",
+        "filters",
+        "each",
+        "air_conditioner",
+        "Demo Heating & Cooling",
+        "A-2",
+        2,
+        4,
+        12,
+        3,
+        "7.15",
+    ),
+    (
+        "IGN-HSI-41",
+        "Hot surface igniter",
+        "hvac",
+        "each",
+        "furnace",
+        "Demo Heating & Cooling",
+        "B-1",
+        1,
+        1,
+        3,
+        2,
+        "38.00",
+    ),
+    (
+        "PLB-WAX-3",
+        "Wax ring with flange",
+        "plumbing",
+        "each",
+        None,
+        "Demo Plumbing Co.",
+        "C-4",
+        2,
+        3,
+        10,
+        7,
+        "4.85",
+    ),
+    (
+        "PLB-FLP-2",
+        "Toilet flapper, 2 inch",
+        "plumbing",
+        "each",
+        None,
+        "Demo Plumbing Co.",
+        "C-5",
+        3,
+        4,
+        12,
+        2,
+        "6.25",
+    ),
+    (
+        "ELC-GFCI-20",
+        "GFCI receptacle, 20 amp",
+        "electrical",
+        "each",
+        None,
+        "Demo Electric LLC",
+        "D-2",
+        2,
+        3,
+        8,
+        5,
+        "21.50",
+    ),
+    (
+        "DRY-VENT-4",
+        "Dryer vent hose, 4 inch, 8 feet",
+        "appliance",
+        "each",
+        "dryer",
+        "Demo Appliance Service",
+        "E-1",
+        1,
+        2,
+        6,
+        0,
+        "14.90",
+    ),
+    (
+        "PMP-PSW-4060",
+        "Pressure switch 40/60",
+        "plumbing",
+        "each",
+        "well_pump",
+        "Demo Plumbing Co.",
+        "F-1",
+        1,
+        1,
+        2,
+        1,
+        "32.75",
+    ),
+    (
+        "GEN-OF-57",
+        "Generator oil filter",
+        "other",
+        "each",
+        "generator",
+        "Demo Electric LLC",
+        "F-3",
+        1,
+        2,
+        4,
+        3,
+        "11.20",
+    ),
+]
+
+
 def _amenities(plain: Engine, ledger: Engine, prop, homes, logins) -> None:
     from zoneinfo import ZoneInfo
 
@@ -1267,6 +1400,88 @@ def _amenities(plain: Engine, ledger: Engine, prop, homes, logins) -> None:
             )
         except am.AmenityRefused:
             continue  # a demonstration household whose lease is not in force
+
+
+def _parts(plain: Engine, ledger: Engine, prop) -> None:
+    """A shop and a truck, a parts catalog with bins and levels, opening counts posted to
+    the books, filters used on the fall furnace service and a vent hose out of stock."""
+    from decimal import Decimal
+
+    from upp.supply import stock
+
+    with Session(plain) as s:
+        s.execute(text("SELECT set_config('upp.actor', '', true)"))
+        shop = stock.add_stockroom(s, property_id=prop, name="Maintenance Shop")
+        truck = stock.add_stockroom(s, property_id=prop, name="Truck 1", kind="truck")
+        vendors = dict(
+            s.execute(
+                text(
+                    "SELECT p.organization_name, v.id FROM service.vendor v JOIN identity.party p "
+                    "ON p.id = v.party_id WHERE v.home_property_id = :p"
+                ),
+                {"p": prop},
+            ).all()
+        )
+        lines = []
+        for sku, name, cat, unit, fits, vendor, label, mn, rp, mx, count, cost in PARTS:
+            part = stock.add_part(
+                s,
+                property_id=prop,
+                sku=sku,
+                name=name,
+                category=cat,
+                unit=unit,
+                fits_kind=fits,
+                preferred_vendor_id=vendors.get(vendor),
+            )
+            stock.set_bin(
+                s,
+                stockroom_id=shop,
+                part_id=part,
+                label=label,
+                min_qty=Decimal(mn),
+                reorder_point=Decimal(rp),
+                max_qty=Decimal(mx),
+            )
+            lines.append((part, sku, count, Decimal(cost)))
+        fall = s.execute(
+            text(
+                "SELECT o.issue_id FROM service.pm_occurrence o JOIN inventory.equipment q "
+                "ON q.id = o.equipment_id WHERE q.property_id = :p AND q.kind = 'furnace' "
+                "AND o.completed_at IS NOT NULL LIMIT 1"
+            ),
+            {"p": prop},
+        ).scalar()
+        s.commit()
+    by_sku = {}
+    for part, sku, count, cost in lines:
+        by_sku[sku] = part
+        if count:
+            stock.opening(
+                ledger,
+                stockroom_id=shop,
+                part_id=part,
+                quantity=Decimal(count),
+                unit_cost=cost,
+                actor="",
+            )
+    if fall:
+        stock.issue(
+            ledger,
+            stockroom_id=shop,
+            part_id=by_sku["FLT-16251"],
+            quantity=Decimal(2),
+            issue_id=fall,
+            actor="",
+        )
+    stock.transfer(
+        ledger,
+        from_stockroom=shop,
+        to_stockroom=truck,
+        part_id=by_sku["FLT-16251"],
+        quantity=Decimal(4),
+        actor="",
+    )
 
 
 # Invented reviews and site ratings (decision 0036). Reviewer names are initials only.

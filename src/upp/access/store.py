@@ -94,6 +94,33 @@ def seed_roles(conn: Connection) -> None:
             )
 
 
+def grant_new_feature(conn: Connection, key: str) -> None:
+    """Give a feature added after the roles were seeded to each seeded role whose starting
+    rights include it, where the role holds no grant for it yet. A role's other grants, and
+    any role an administrator made, are left as they are."""
+    for r in ROLES:
+        rights = r.rights().get(key)
+        if not rights:
+            continue
+        conn.execute(
+            text(
+                "INSERT INTO access.grant (role_id, feature_key, enabled, can_view, can_add, "
+                "can_edit, can_delete) SELECT ro.id, :k, true, :v, :a, :e, :d "
+                "FROM access.role ro WHERE ro.key = :role AND ro.seeded "
+                "AND NOT EXISTS (SELECT 1 FROM access.grant g WHERE g.role_id = ro.id "
+                "AND g.feature_key = :k)"
+            ),
+            {
+                "k": key,
+                "role": r.key,
+                "v": "V" in rights,
+                "a": "A" in rights,
+                "e": "E" in rights,
+                "d": "D" in rights,
+            },
+        )
+
+
 @dataclass(frozen=True)
 class Held:
     """What the acting person holds: rights by feature, and the roles behind them."""

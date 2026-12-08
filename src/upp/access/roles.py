@@ -234,6 +234,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("service.inspections", "VAE"),
         ("service.punch", "VAE"),
         ("service.preventive", "VE"),
+        ("service.parts", "VA"),
         ("service.lineup", "V"),
         ("service.incidents", "VA"),
         ("units.sites", "V"),
