@@ -12,15 +12,20 @@
   <div class="actions"><a class="btn" href="/team/portfolio.csv">Export CSV</a></div>
 </header>
 
+<nav class="vs" aria-label="Compare figures">
+  <span class="k">Compare</span>{% for k, l in bases %}<a href="/team/portfolio?vs={{ k }}" {% if vs == k %}aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}
+  <span class="mini">Shown on each figure once its data exists; nothing is estimated.</span>
+</nav>
+{% macro vsline(metric) %}{% set c = cmp[metric] %}<p class="cmp {{ c.state }}"><span class="k">{{ basis_words[vs] }}</span> {{ c.words }}</p>{% endmacro %}
 <section class="kpis k8" aria-label="Portfolio figures">
-  <div class="kpi"><p class="eyebrow">Occupancy</p><p class="v">{{ pct(t.occupancy) }}</p><p class="d">{{ '{:,}'.format(t.occupied) }} of {{ '{:,}'.format(t.units) }} occupied</p></div>
-  <div class="kpi"><p class="eyebrow">Charges / month</p><p class="v">{{ whole(t.monthly_charges) }}</p><p class="d">Scheduled on current leases</p></div>
-  <div class="kpi"><p class="eyebrow">Income · {{ t.year }}</p><p class="v">{{ whole(t.income) }}</p><p class="d">{% if t.expense %}NOI {{ whole(t.income - t.expense) }}{% else %}NOI not yet meaningful: no expenses posted{% endif %}</p></div>
-  <div class="kpi"><p class="eyebrow">Open balance</p><div class="row-v"><p class="v">{{ whole(t.owed) }}</p>{{ spark_svg(receivable_spark) }}</div><p class="d">{{ t.owing }} households · {% if t.owed_share is not none %}{{ pct(t.owed_share) }} of charges · {% endif %}net receivables {{ whole(t.receivable) }}</p></div>
-  <div class="kpi"><p class="eyebrow">Deposits held</p><p class="v">{{ whole(t.deposits) }}</p><p class="d">In trust, per the ledger</p></div>
-  <div class="kpi"><p class="eyebrow">Operating cash</p><p class="v">{{ whole(t.cash) }}</p><p class="d">Bank accounts in the ledger</p></div>
-  <div class="kpi"><p class="eyebrow">Service open</p><p class="v">{{ t.open }}</p><p class="d">{% if t.late %}<span class="pill urgent">{{ t.late }} past clock</span>{% else %}None past the clock{% endif %}</p></div>
-  <div class="kpi"><p class="eyebrow">On time · 30 days</p>{% if t.on_time.meaningful %}<p class="v">{{ pct(t.on_time.pct) }}</p><p class="d">{{ t.on_time.part }} of {{ t.on_time.whole }} clocked</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ t.on_time.whole }} clocked; shown from 10</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Occupancy</p><p class="v">{{ pct(t.occupancy) }}</p><p class="d">{{ '{:,}'.format(t.occupied) }} of {{ '{:,}'.format(t.units) }} occupied</p>{{ vsline('occupancy') }}</div>
+  <div class="kpi"><p class="eyebrow">Charges / month</p><p class="v">{{ whole(t.monthly_charges) }}</p><p class="d">Scheduled on current leases</p>{{ vsline('charges') }}</div>
+  <div class="kpi"><p class="eyebrow">Income · {{ t.year }}</p><p class="v">{{ whole(t.income) }}</p><p class="d">{% if t.expense %}NOI {{ whole(t.income - t.expense) }}{% else %}NOI not yet meaningful: no expenses posted{% endif %}</p>{{ vsline('income') }}</div>
+  <div class="kpi"><p class="eyebrow">Open balance</p><div class="row-v"><p class="v">{{ whole(t.owed) }}</p>{{ spark_svg(receivable_spark) }}</div><p class="d">{{ t.owing }} households · {% if t.owed_share is not none %}{{ pct(t.owed_share) }} of charges · {% endif %}net receivables {{ whole(t.receivable) }}</p>{{ vsline('owed') }}</div>
+  <div class="kpi"><p class="eyebrow">Deposits held</p><p class="v">{{ whole(t.deposits) }}</p><p class="d">In trust, per the ledger</p>{{ vsline('deposits') }}</div>
+  <div class="kpi"><p class="eyebrow">Operating cash</p><p class="v">{{ whole(t.cash) }}</p><p class="d">Bank accounts in the ledger</p>{{ vsline('cash') }}</div>
+  <div class="kpi"><p class="eyebrow">Service open</p><p class="v">{{ t.open }}</p><p class="d">{% if t.late %}<span class="pill urgent">{{ t.late }} past clock</span>{% else %}None past the clock{% endif %}</p>{{ vsline('service') }}</div>
+  <div class="kpi"><p class="eyebrow">On time · 30 days</p>{% if t.on_time.meaningful %}<p class="v">{{ pct(t.on_time.pct) }}</p><p class="d">{{ t.on_time.part }} of {{ t.on_time.whole }} clocked</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ t.on_time.whole }} clocked; shown from 10</p>{% endif %}{{ vsline('on_time') }}</div>
 </section>
 
 <div class="cols c3">

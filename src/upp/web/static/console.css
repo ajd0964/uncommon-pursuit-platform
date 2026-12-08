@@ -279,3 +279,13 @@
 .inst .t td a.pill.urgent:not(.n):not(.btn) { color: #FFFFFF; }
 .inst .t td a.pill.attn:not(.n):not(.btn) { color: #6B5420; }
 .inst .t td a.pill.ok:not(.n):not(.btn) { color: #24553D; }
+/* Comparison selector on KPI tiles (decision 0027) */
+.inst nav.vs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin: 0 0 10px; }
+.inst nav.vs .k { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #7A6850; margin-right: 6px; }
+.inst nav.vs a { height: 28px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--limestone); border-radius: 4px; font-size: 12.5px; color: var(--ink); background: #FFFFFF; text-decoration: none; }
+.inst nav.vs a[aria-current="true"] { background: var(--plum); border-color: var(--plum); color: #FFFFFF; font-weight: 500; }
+.inst nav.vs .mini { margin-left: 8px; }
+.inst .kpi .cmp { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--rule-2); font-size: 11px; line-height: 1.4; color: var(--slate); }
+.inst .kpi .cmp .k { display: block; font-size: 9.5px; letter-spacing: .07em; text-transform: uppercase; color: #7A6850; margin-bottom: 1px; }
+.inst .kpi .cmp.not_compared { font-style: italic; }
+.inst .kpis .kpi { border-top: 0; border-left: 0; border-radius: 0; }  /* one frame per strip, not a box inside a box */
