@@ -8,6 +8,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Request
 
+from upp.survey import poll as pl
 from upp.survey import service as sv
 from upp.web.core import form_of, go, page, transaction
 from upp.web.resident import _ctx, resident_door
@@ -24,8 +25,16 @@ def _token_ok(token: str) -> bool:
 def link_page(request: Request, token: str, done: str = ""):
     with transaction(request.app.state.engine, "upp_app") as s:
         survey = sv.open_link(s, token) if _token_ok(token) else None
+        tally = None
+        if survey and survey.get("kind") == "poll" and (done == "thanks" or survey["answered"]):
+            tally = pl.shown_to_respondents(pl.tally_by_link(s, token))
     response = page(
-        request, "survey/link.html", sv=survey, action=f"/s/{token}", thanks=done == "thanks"
+        request,
+        "survey/link.html",
+        sv=survey,
+        action=f"/s/{token}",
+        thanks=done == "thanks",
+        tally=tally,
     )
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Robots-Tag"] = "noindex"
@@ -84,7 +93,11 @@ def _render(request, d, invitation_id: uuid.UUID, problem=None, given=None, code
         **ctx,
         inv=inv,
         qs=_questions(d, inv),
-        expired=inv["expires_on"] < today,
+        expired=inv["expires_on"] < today
+        or (inv["kind"] == "poll" and inv["survey_status"] == "retired"),
+        tally=pl.shown_to_respondents(pl.tally(d.session, inv["survey_id"]))
+        if inv["kind"] == "poll" and inv["answered"]
+        else None,
         problem=problem,
         given=given,
     )

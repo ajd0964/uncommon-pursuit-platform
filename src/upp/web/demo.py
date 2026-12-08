@@ -41,6 +41,7 @@ from upp.ledger.engine import unit_of_work
 from upp.market import service as market
 from upp.reputation import service as reputation
 from upp.service.service import assign, plan_punch_list, report_issue
+from upp.survey import poll as polls
 from upp.survey import service as surveys
 from upp.web.core import transaction
 
@@ -859,11 +860,119 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _comps(s, prop, now.date())
         _reviews(s, prop, now.date(), logins)
         _surveys(s, prop, now, logins)
+        _polls(s, prop, now, logins)
         _floor_plans(s, prop)
         frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
         s.commit()
     _amenities(plain, ledger, prop, homes, logins)
     return {"property": prop, "logins": logins}
+
+
+# Invented polls (decision 0045): one open to every household, sent by text, answering now;
+# one closed, yes or no, to one street; one open to the team.
+def _polls(s: Session, prop, now: datetime, logins) -> None:
+    from upp.comms.broadcast import streets
+    from upp.comms.providers import Sender
+
+    rng = random.Random(40)
+    conn = s.connection()
+    today = now.date()
+    keep_open = {h.party_id for _, h in logins}
+
+    def answer(sent, poll_id, share, picks, weights):
+        q = polls.question_of(conn, poll_id)
+        for party, _token in sent.tokens.items():
+            if party in keep_open or rng.random() > share:
+                continue
+            iid = s.execute(
+                text("SELECT id FROM survey.invitation WHERE survey_id = :s AND party_id = :p"),
+                {"s": poll_id, "p": party},
+            ).scalar_one()
+            via = rng.choices(["text", "link", "portal"], [55, 35, 10])[0]
+            s.execute(
+                text("SELECT survey.record(:i, CAST(:a AS jsonb), :v)"),
+                {
+                    "i": iid,
+                    "a": json.dumps({str(q["id"]): rng.choices(picks, weights)[0]}),
+                    "v": via,
+                },
+            )
+
+    first_street = (streets(s, prop) or [None])[0]
+    if first_street:
+        pid = polls.save_draft(
+            conn,
+            prop,
+            question="Should the pool stay open until 10 PM on summer weekends?",
+            ask="confirm",
+            choices=None,
+        )
+        sent = polls.send_poll(
+            s,
+            Sender(),
+            poll_id=pid,
+            property_id=prop,
+            community="Kingsbrook Estates",
+            audience_key=f"street:{first_street['id']}",
+            channel="email",
+            closes_on=today + timedelta(days=3),
+            show_results=True,
+            today=today,
+            base_url="https://kingsbrook.example",
+        )
+        answer(sent, pid, 0.7, ["yes", "no"], [68, 32])
+        polls.close(conn, pid)
+
+    pid = polls.save_draft(
+        conn,
+        prop,
+        question="Which Saturday suits you best for the summer cookout?",
+        ask="choice",
+        choices=["June 13", "June 20", "June 27"],
+    )
+    sent = polls.send_poll(
+        s,
+        Sender(),
+        poll_id=pid,
+        property_id=prop,
+        community="Kingsbrook Estates",
+        audience_key="all",
+        channel="sms",
+        closes_on=today + timedelta(days=6),
+        show_results=True,
+        today=today,
+        base_url="https://kingsbrook.example",
+    )
+    answer(sent, pid, 0.45, ["June 13", "June 20", "June 27"], [22, 51, 27])
+
+    pid = polls.save_draft(
+        conn,
+        prop,
+        question="Which day works best for the monthly team lunch?",
+        ask="choice",
+        choices=["Tuesday", "Wednesday", "Thursday"],
+        audience_kind="team",
+    )
+    polls.send_poll(
+        s,
+        Sender(),
+        poll_id=pid,
+        property_id=prop,
+        community="Kingsbrook Estates",
+        audience_key="team",
+        channel="portal",
+        closes_on=today + timedelta(days=4),
+        show_results=True,
+        today=today,
+        base_url="https://kingsbrook.example",
+    )
+    polls.save_draft(
+        conn,
+        prop,
+        question="Which amenity should we improve next?",
+        ask="choice",
+        choices=["Clubhouse kitchen", "Playground", "Walking path lighting", "Dog park"],
+    )
 
 
 # Invented amenities (decision 0042). Fees, deposits and windows are demonstration values;

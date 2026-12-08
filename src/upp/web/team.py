@@ -45,6 +45,7 @@ from upp.receivables.methods import METHODS as PAY_METHODS
 from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.survey.poll import mine as polls_for
 from upp.survey.service import follow_ups as survey_follow_ups
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
 
@@ -188,6 +189,8 @@ SELECT
       AND am.retired_at IS NULL) AS amenities,
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
       AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
+  (SELECT count(*) FROM survey.survey v WHERE v.property_id = ANY(:p) AND v.kind = 'poll'
+      AND v.status = 'live' AND v.closes_on >= current_date) AS polls,
   (SELECT count(*) FROM service.pm_occurrence o JOIN service.pm_plan pl ON pl.id = o.plan_id
       WHERE pl.property_id = ANY(:p) AND o.completed_at IS NULL AND o.skipped_at IS NULL
       AND o.due_on < current_date) AS pm_overdue,
@@ -347,6 +350,7 @@ def today(request: Request):
                 for f in survey_follow_ups(d.session, d.team_properties, limit=8)
                 if f["kind"] == "recovery"
             ],
+            polls_for_me=polls_for(d.session, d.party_id, _today(tz)),
         )
 
 

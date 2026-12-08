@@ -88,7 +88,11 @@
       "; path=/team; max-age=31536000; samesite=lax" +
       (location.protocol === "https:" ? "; secure" : "");
   }
-  function flip() { set(!document.body.classList.contains("rail-closed")); }
+  // The slide plays only when the person folds it, never as a page loads.
+  function flip() {
+    document.body.classList.add("rail-anim");
+    set(!document.body.classList.contains("rail-closed"));
+  }
   tog.addEventListener("click", function (e) { e.preventDefault(); flip(); });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
