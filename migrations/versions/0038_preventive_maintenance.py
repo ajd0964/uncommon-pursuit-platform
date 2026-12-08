@@ -428,6 +428,10 @@ def upgrade() -> None:
         WITH CHECK (EXISTS (SELECT 1 FROM service.pm_occurrence o WHERE o.id = occurrence_id));
     """
     )
+    # Preventive Maintenance is now live at /team/maintenance in the feature catalog.
+    from upp.access.store import sync_catalog
+
+    sync_catalog(op.get_bind())
 
 
 def downgrade() -> None:
