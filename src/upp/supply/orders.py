@@ -12,8 +12,11 @@ from the authority figures the platform holds as standards (D02 v157 §06 and §
 
 Receiving puts stocked lines into their stockroom as receipt movements and expenses the
 others, crediting Received not invoiced. The vendor's invoice is matched three ways, order,
-receipt and invoice: a match posts at once from Received not invoiced to Vendor invoices
-payable; a variance waits until someone with the authority accepts it with a reason. Every
+receipt and invoice: this is the receipt of the invoice, and nothing posts. A variance
+waits until someone with the authority accepts it with a reason. The invoice then follows
+the owner's payables sequence (2026-12-08) in accounts payable: approval of the invoice,
+entry (enter_invoice posts Received not invoiced to Vendor payables), request for payment,
+approval of payment, payment issued, invoice marked paid. Every
 invoice is recorded as sent to accounting the moment it is entered (D17 v94 §14: "All
 invoices route to the central accounting lead the same day received").
 
@@ -425,8 +428,8 @@ def invoiced_value(conn, po_id) -> Decimal:
 
 
 def _settle(s, o: dict, amount: Decimal, against: Decimal, number: str) -> int | None:
-    """Move `against` out of Received not invoiced and `amount` into Vendor invoices
-    payable, any difference to inventory adjustments."""
+    """Move `against` out of Received not invoiced and `amount` into Vendor payables, any
+    difference to inventory adjustments."""
     tx = None
     if amount > 0:
         debits = [(RECEIVED, min(amount, against))]
@@ -459,8 +462,10 @@ def record_invoice(
     amount: Decimal,
     actor: str | None = None,
 ) -> dict:
-    """The three-way match. The invoice is set against what has been received and not yet
-    invoiced; it matches when the two are equal to the cent."""
+    """Receipt of the invoice and the three-way match. The invoice is set against what has
+    been received and not yet invoiced; it matches when the two are equal to the cent.
+    Nothing posts here: the invoice goes on to approval and entry in accounts payable (the
+    owner's payables sequence, 2026-12-08), whose entry step calls enter_invoice."""
     if amount < 0 or not (invoice_number or "").strip():
         raise Refused("An invoice has a number and an amount.")
     with unit_of_work(engine) as s:
@@ -471,16 +476,11 @@ def record_invoice(
         open_value = received_value(conn, po_id) - invoiced_value(conn, po_id)
         variance = money(amount - open_value)
         match = "matched" if variance == 0 else "variance"
-        tx = (
-            _settle(s, o, amount, open_value, invoice_number.strip())
-            if match == "matched"
-            else None
-        )
         iid = _value(
             conn,
             "INSERT INTO supply.vendor_invoice (po_id, invoice_number, invoice_date, amount, "
-            "ordered_value, received_value, variance, match, transaction_id) VALUES (:o, :n, "
-            ":d, :a, :ov, :rv, :v, :m, :t) RETURNING id",
+            "ordered_value, received_value, variance, match) VALUES (:o, :n, "
+            ":d, :a, :ov, :rv, :v, :m) RETURNING id",
             o=po_id,
             n=invoice_number.strip(),
             d=invoice_date,
@@ -489,7 +489,6 @@ def record_invoice(
             rv=open_value,
             v=variance,
             m=match,
-            t=tx,
         )
         _close_if_done(conn, po_id)
         return {"id": iid, "match": match, "variance": variance}
@@ -507,16 +506,36 @@ def accept_variance(
         )
         if inv is None or inv["match"] != "variance" or inv["accepted_at"]:
             raise Refused("This invoice is not waiting on a difference.")
-        o = order(conn, inv["po_id"])
-        tx = _settle(s, o, inv["amount"], inv["received_value"], inv["invoice_number"])
         conn.execute(
             text(
                 "UPDATE supply.vendor_invoice SET accepted_at = clock_timestamp(), accepted_by "
-                "= :b, accepted_why = :w, transaction_id = :t WHERE id = :i"
+                "= :b, accepted_why = :w WHERE id = :i"
             ),
-            {"b": by_party, "w": why.strip(), "t": tx, "i": invoice_id},
+            {"b": by_party, "w": why.strip(), "i": invoice_id},
         )
         _close_if_done(conn, inv["po_id"])
+
+
+def enter_invoice(s: Session, invoice_id) -> int | None:
+    """The entry of a purchase order's invoice, called by accounts payable inside its own unit
+    of work once the invoice is approved: Received not invoiced is relieved by the value the
+    invoice was matched against, Vendor payables credited with the invoice, any accepted
+    difference to Inventory adjustments. Entered once; returns the transaction."""
+    conn = s.connection()
+    inv = _row(conn, "SELECT * FROM supply.vendor_invoice WHERE id = :i FOR UPDATE", i=invoice_id)
+    if inv is None:
+        raise Refused("No such vendor invoice.")
+    if inv["match"] == "variance" and not inv["accepted_at"]:
+        raise Refused("The difference on this invoice has not been accepted.")
+    if inv["transaction_id"] is not None:
+        raise Refused("This invoice is already entered.")
+    o = order(conn, inv["po_id"])
+    tx = _settle(s, o, inv["amount"], inv["received_value"], inv["invoice_number"])
+    conn.execute(
+        text("UPDATE supply.vendor_invoice SET transaction_id = :t WHERE id = :i"),
+        {"t": tx, "i": invoice_id},
+    )
+    return tx
 
 
 def _close_if_done(conn, po_id) -> None:

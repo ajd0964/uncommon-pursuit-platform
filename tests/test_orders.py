@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from tests.conftest import TEMPLATE, _recreate
-from upp.ledger import ledger_engine
+from upp.ledger import ledger_engine, unit_of_work
 from upp.supply import orders
 from upp.web.demo import build
 
@@ -186,11 +186,20 @@ def test_receiving_stocks_and_posts_and_the_invoice_matches_three_ways(world):
     )
     assert r["match"] == "variance" and r["variance"] == Decimal("4.00")
     vip0 = balance(world, "Vendor payables")
+    # Entry waits for the difference to be accepted.
+    with pytest.raises(orders.Refused), unit_of_work(world["ledger"]) as s:
+        orders.enter_invoice(s, r["id"])
     orders.accept_variance(
         world["ledger"], r["id"], by_party=world["jordan"], why="Freight not on the quote"
     )
+    # Receipt and match post nothing; accounts payable enters the invoice once approved.
+    assert balance(world, "Vendor payables") == vip0
+    with unit_of_work(world["ledger"]) as s:
+        orders.enter_invoice(s, r["id"])
     assert balance(world, "Vendor payables") - vip0 == Decimal("-386.50")
     assert balance(world, "Received not invoiced") == rni0
+    with pytest.raises(orders.Refused), unit_of_work(world["ledger"]) as s:  # entered once
+        orders.enter_invoice(s, r["id"])
     assert q(world, "SELECT status FROM supply.purchase_order WHERE id = :o", o=po) == "closed"
     assert q(
         world,
@@ -199,7 +208,7 @@ def test_receiving_stocks_and_posts_and_the_invoice_matches_three_ways(world):
     )
 
 
-def test_a_matching_invoice_posts_at_once(world):
+def test_a_matching_invoice_waits_for_payables_to_enter_it(world):
     po, _ = draft(world, [(4, "6.25", True)])
     with Session(world["plain"]) as s:
         orders.place(s, po)
@@ -215,5 +224,8 @@ def test_a_matching_invoice_posts_at_once(world):
         amount=Decimal("25.00"),
     )
     assert r["match"] == "matched"
+    assert balance(world, "Vendor payables") == before
+    with unit_of_work(world["ledger"]) as s:
+        orders.enter_invoice(s, r["id"])
     assert balance(world, "Vendor payables") - before == Decimal("-25.00")
     assert q(world, "SELECT status FROM supply.purchase_order WHERE id = :o", o=po) == "closed"

@@ -356,14 +356,17 @@ FLASHES: dict[str, tuple[str, str]] = {
     "order_received": ("ok", "What arrived is in stock and on the books."),
     "invoice_matched": (
         "ok",
-        "The invoice matches what was received. It is posted and with accounting.",
+        "The invoice matches what was received. It goes to accounts payable for approval.",
     ),
     "invoice_variance": (
         "guidance",
         "The invoice differs from what was received. It is with accounting and waits for "
         "the difference to be accepted.",
     ),
-    "invoice_accepted": ("ok", "The difference is accepted and the invoice is posted."),
+    "invoice_accepted": (
+        "ok",
+        "The difference is accepted. The invoice goes to accounts payable for approval.",
+    ),
     "part_added": ("ok", "The part is in the catalog."),
     "stockroom_added": ("ok", "The stockroom is added."),
     "levels_saved": ("ok", "The bin's levels are saved."),
