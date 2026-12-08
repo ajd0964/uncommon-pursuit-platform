@@ -1,4 +1,4 @@
-"""Preventive maintenance (decision 0040).
+"""Preventive maintenance (decision 0042).
 
 The canon asks for maintenance that is "not only reactive": seasonal system checks and
 inspections that prevent failures before they reach the resident (D02 v157 §15), kept as a
@@ -22,15 +22,15 @@ makes that calendar data.
   the field phone like any other request.
 - service.pm_check: the checklist, one mark per step, append-only.
 
-Revision ID: 0036
-Revises: 0035
+Revision ID: 0038
+Revises: 0037
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0036"
-down_revision = "0035"
+revision = "0038"
+down_revision = "0037"
 branch_labels = None
 depends_on = None
 
@@ -65,7 +65,7 @@ def upgrade() -> None:
 
     -- Planning life by kind. Source: InterNACHI, Standard Estimated Life Expectancy Chart
     -- for Homes, nachi.org/life-expectancy.html, read 2026-12-08 (the page carries no
-    -- revision date). Planning life is the midpoint of the published range (decision 0040).
+    -- revision date). Planning life is the midpoint of the published range (decision 0042).
     CREATE TABLE inventory.equipment_life (
         kind            text PRIMARY KEY CHECK (kind ~ '^[a-z][a-z_]*$'),
         low_years       numeric(4, 1) NOT NULL,

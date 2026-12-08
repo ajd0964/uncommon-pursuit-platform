@@ -1,4 +1,4 @@
-"""Preventive maintenance (decision 0040, migration 0036): templates by time, meter and
+"""Preventive maintenance (decision 0042, migration 0038): templates by time, meter and
 season; plans on one piece or a class; generation into service requests and work orders;
 the checklist; completion, corrective requests, skipping; compliance and the replacement
 forecast. Synthetic communities only."""

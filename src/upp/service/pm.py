@@ -1,4 +1,4 @@
-"""Preventive maintenance (decision 0040; F06.06; D02 v157 §15; D17 v94 S-04, S-09).
+"""Preventive maintenance (decision 0042; F06.06; D02 v157 §15; D17 v94 S-04, S-09).
 
 A template says what to do and how often: every so long (time), every so many hours,
 cycles or gallons (meter), or at the start of a season. A plan applies a template at a
@@ -9,7 +9,7 @@ like any other request. The checklist is marked step by step on the phone; compl
 work resolves the request, and a step marked failed opens a corrective request that points
 back to it.
 
-Rulings held for the owner's veto (decision 0040):
+Rulings held for the owner's veto (decision 0042):
 - Time plans run on the calendar from their start date (the next due date follows the last
   due date, not the completion date), so the D17 calendar holds its shape.
 - Seasons start on 1 March, 1 June, 1 September and 1 December, the months D17 v94 S-09

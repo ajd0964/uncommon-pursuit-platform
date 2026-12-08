@@ -181,7 +181,9 @@ SELECT
       AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
   (SELECT count(*) FROM service.pm_occurrence o JOIN service.pm_plan pl ON pl.id = o.plan_id
       WHERE pl.property_id = ANY(:p) AND o.completed_at IS NULL AND o.skipped_at IS NULL
-      AND o.due_on < current_date) AS pm_overdue
+      AND o.due_on < current_date) AS pm_overdue,
+  (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
+      AND k.property_id = ANY(:p)) AS packages
 """
 
 
@@ -863,7 +865,7 @@ async def request_act(request: Request, issue_id: uuid.UUID, act: str):
 
         pmo = pm.occurrence_for_issue(d.session, issue_id) if act == "resolve" else None
         if pmo and pmo["completed_at"] is None and pmo["skipped_at"] is None:
-            # Preventive work is resolved by finishing its checklist (decision 0040).
+            # Preventive work is resolved by finishing its checklist (decision 0042).
             try:
                 pm.complete(d.session, pmo["id"], by_party=d.party_id, words=note)
             except pm.ChecklistOpen:
