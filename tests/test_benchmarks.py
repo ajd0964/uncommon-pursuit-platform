@@ -287,3 +287,9 @@ def test_only_those_who_hold_sources_may_load_figures_or_mark_a_licence(world):
     assert "Gap to Benchmark by Property" in page
     r = c.post("/team/benchmarks/import", data={"csrf": csrf(page), "rows": HEAD})
     assert r.status_code == 403
+
+
+def test_the_asset_managers_dashboard_shows_the_largest_gaps(world):
+    page = client(world, MANAGER).get("/team/dashboard").text
+    assert 'id="w-c-benchmarks"' in page and "Largest Gaps To Benchmark" in page
+    assert "Give Every Open Site an Owner, a Plan and a Date" in page
