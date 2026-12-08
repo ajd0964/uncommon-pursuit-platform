@@ -178,7 +178,10 @@ SELECT
       AND (v.home_property_id = ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp
            WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors,
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
-      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups
+      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
+  (SELECT count(*) FROM service.pm_occurrence o JOIN service.pm_plan pl ON pl.id = o.plan_id
+      WHERE pl.property_id = ANY(:p) AND o.completed_at IS NULL AND o.skipped_at IS NULL
+      AND o.due_on < current_date) AS pm_overdue
 """
 
 
@@ -817,13 +820,26 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             p=i["property_id"],
             e=i["equipment_id"],
         )
+        from upp.service import pm
         from upp.web.team_assets import KIND_WORDS
 
+        pmo = pm.occurrence_for_issue(d.session, issue_id)
         return page(
             request,
             "team/request.html",
             d,
             **ctx,
+            pmo=pmo,
+            checks=pm.checklist(d.session, pmo["id"]) if pmo else [],
+            found_on=d.row(
+                "SELECT o.issue_id, t.name FROM service.pm_occurrence o JOIN service.pm_plan pl "
+                "ON pl.id = o.plan_id JOIN service.pm_template t ON t.id = pl.template_id "
+                "WHERE o.id = :o",
+                o=i["found_on_pm"],
+            )
+            if i.get("found_on_pm")
+            else None,
+            problem=request.query_params.get("problem"),
             i=i,
             events=events,
             tz=tz,
@@ -843,6 +859,16 @@ async def request_act(request: Request, issue_id: uuid.UUID, act: str):
             raise HTTPException(404)
         if not note:
             return go(f"/team/requests/{issue_id}")
+        from upp.service import pm
+
+        pmo = pm.occurrence_for_issue(d.session, issue_id) if act == "resolve" else None
+        if pmo and pmo["completed_at"] is None and pmo["skipped_at"] is None:
+            # Preventive work is resolved by finishing its checklist (decision 0040).
+            try:
+                pm.complete(d.session, pmo["id"], by_party=d.party_id, words=note)
+            except pm.ChecklistOpen:
+                return go(f"/team/requests/{issue_id}?problem=checklist")
+            return go(f"/team/requests/{issue_id}", "resolved")
         (respond if act == "respond" else resolve)(
             d.session, issue_id, note=note, by_party=d.party_id
         )

@@ -33,6 +33,14 @@ KINDS = (
     ("range", "Range"),
     ("dishwasher", "Dishwasher"),
     ("pool_equipment", "Pool equipment"),
+    ("boiler", "Boiler"),
+    ("generator", "Generator"),
+    ("well_pump", "Well pump"),
+    ("lift_station", "Lift station"),
+    ("water_treatment", "Water treatment"),
+    ("irrigation", "Irrigation"),
+    ("fire_safety", "Fire and life safety"),
+    ("roof", "Roof"),
     ("other", "Other"),
 )
 KIND_WORDS = dict(KINDS)
@@ -43,6 +51,20 @@ GROUPS = (
     ("hvac", "Heating and cooling", {"air_conditioner", "furnace", "heat_pump"}),
     ("water", "Water heaters", {"water_heater"}),
     ("appliances", "Appliances", {"refrigerator", "range", "dishwasher"}),
+    (
+        "plant",
+        "Community plant",
+        {
+            "boiler",
+            "generator",
+            "well_pump",
+            "lift_station",
+            "water_treatment",
+            "irrigation",
+            "fire_safety",
+            "roof",
+        },
+    ),
     ("other", "Other", {"pool_equipment", "other"}),
 )
 WARRANTY_SOON = 90  # days
@@ -318,15 +340,20 @@ def equipment_detail(request: Request, equipment_id: uuid.UUID):
         e["kind_words"] = KIND_WORDS[e["kind"]]
         e["warranty"] = warranty_state(e["warranty_until"], today)
         history = d.rows(
-            "SELECT i.id, i.summary, i.status, i.reported_at, i.resolved_at, i.category "
-            "FROM service.service_issue i WHERE i.equipment_id = :q ORDER BY i.reported_at DESC",
+            "SELECT i.id, i.summary, i.status, i.reported_at, i.resolved_at, i.category, "
+            "o.due_on, o.completed_at AS pm_done, o.minutes FROM service.service_issue i "
+            "LEFT JOIN service.pm_occurrence o ON o.issue_id = i.id "
+            "WHERE i.equipment_id = :q ORDER BY i.reported_at DESC",
             q=equipment_id,
         )
+        from upp.web.team_maintenance import equipment_context
+
         return page(
             request,
             "team/equipment.html",
             d,
             **ctx,
+            **equipment_context(d, e, today),
             e=e,
             history=history,
             today=today,

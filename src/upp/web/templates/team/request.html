@@ -3,11 +3,36 @@
 {% block main %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/team/requests">Requests</a></nav>
 <header class="head u-mt-14px"><div><h1>{{ i.summary }}</h1>
-  <p class="sub">{{ i.category_name }} · {{ i.who or 'Resident' }}{% if i.site %} · Home site {{ i.site }}{% endif %} · by {{ i.channel|replace('_', ' ') }}, {{ i.reported_at|clock(tz) }}</p></div></header>
+  <p class="sub">{% if pmo %}{{ i.category_name }}{% if i.site %} · Home site {{ i.site }}{% endif %} · opened on its schedule, {{ i.reported_at|clock(tz) }}{% else %}{{ i.category_name }} · {{ i.who or 'Resident' }}{% if i.site %} · Home site {{ i.site }}{% endif %} · by {{ i.channel|replace('_', ' ') }}, {{ i.reported_at|clock(tz) }}{% endif %}</p></div></header>
 <div class="grid main-side">
   <section class="stack-lg">
     {% if i.their_words %}<blockquote class="card quiet u-m-0"><p class="eyebrow">In their words</p><p class="u-mt-8px u-fs-18px u-lh-1-55">{{ i.their_words }}</p></blockquote>{% endif %}
-    {% if i.status in ('open', 'responded') %}
+    {% if found_on %}<p class="note u-m-0">Found on preventive work: <a href="/team/requests/{{ found_on.issue_id }}">{{ found_on.name }}</a>.</p>{% endif %}
+    {% if problem == 'checklist' %}<p class="note guidance u-m-0" role="alert">Every step of the checklist is marked before preventive work is resolved. Mark it on the phone in Field Mode.</p>{% endif %}
+    {% if problem == 'skip' %}<p class="note guidance u-m-0" role="alert">Say why it is skipped.</p>{% endif %}
+    {% if pmo %}
+    <section class="card">
+      <p class="eyebrow">Preventive Checklist · {{ pmo.template }}</p>
+      <ol class="list flush u-mt-6px">{% for c in checks %}<li class="item"><span class="what"><span class="title">{{ c.position }}. {{ c.instruction }}</span>{% if c.result %}<span class="meta u-ws-normal">{{ {'ok': 'OK', 'attention': 'Needs attention', 'failed': 'Failed', 'not_applicable': 'Not applicable'}[c.result] }}{% if c.reading is not none %} · {{ c.reading|float }} {{ c.needs_reading }}{% endif %}{% if c.note %} · {{ c.note }}{% endif %}</span>{% else %}<span class="meta">Not yet marked{% if c.needs_reading %} · asks for a reading in {{ c.needs_reading }}{% endif %}{% if c.needs_photo %} · asks for a photo{% endif %}</span>{% endif %}</span>{% if c.result %}<span class="end small {{ 'muted' if c.result in ('ok', 'not_applicable') else '' }}">{{ c.at|clock(tz) }}</span>{% endif %}</li>{% endfor %}</ol>
+      <p class="muted small u-mt-10px">Due {{ pmo.due_on|day }}{% if pmo.due_meter is not none %} at {{ '{:,.0f}'.format(pmo.due_meter) }} {{ pmo.meter_unit }}{% endif %} · source: {{ pmo.source }}{% if pmo.completed_at %} · completed {{ pmo.completed_at|clock(tz) }}{% if pmo.minutes %} in {{ pmo.minutes }} minutes{% endif %}{% elif pmo.skipped_at %} · skipped: {{ pmo.skipped_why }}{% endif %}</p>
+      {% if not pmo.completed_at and not pmo.skipped_at %}
+      <div class="actions u-mt-10px"><a class="btn small" href="/field/requests/{{ i.id }}">Work it in Field Mode</a></div>
+      <details class="u-mt-10px"><summary class="link small">Skip this time</summary>
+        <form class="u-mt-10px" method="post" action="/team/requests/{{ i.id }}/pm-skip">{% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"><span class="hint">Out of service, replaced, or the season did not come. The request is cancelled with this reason.</span></label>
+          <div class="field"><button class="btn small quiet" type="submit">Skip</button></div></form></details>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if pmo and i.status in ('open', 'responded') %}
+    <form method="post" action="/team/requests/{{ i.id }}/resolve" class="card">
+      {% include "team/_csrf.html" %}
+      <label class="field"><span class="label">What was done</span>
+        <textarea class="textarea" name="note" required placeholder="Ran under load for 30 minutes; the transfer switch took the load cleanly."></textarea>
+        <span class="hint">Completes the preventive work once every step of the checklist is marked.</span></label>
+      <div class="field actions"><button class="btn" type="submit">Complete preventive work</button></div>
+    </form>
+    {% elif i.status in ('open', 'responded') %}
     <form method="post" action="/team/requests/{{ i.id }}/{{ 'respond' if i.status == 'open' else 'resolve' }}" class="card">
       {% include "team/_csrf.html" %}
       <label class="field"><span class="label">{{ 'Your response' if i.status == 'open' else 'What was done' }}</span>
@@ -28,7 +53,8 @@
       <ul class="list flush u-mt-6px">
         {% if i.response_due %}<li class="item"><span class="what">Response</span><span class="end small">{% if i.responded_at %}{{ 'Late' if i.response_late else 'Met' }}, {{ i.responded_at|clock(tz) }}{% else %}{{ 'Overdue since' if i.response_late else 'By' }} {{ i.response_due|clock(tz) }}{% endif %}</span></li>{% endif %}
         {% if i.resolution_due %}<li class="item"><span class="what">Resolution</span><span class="end small">{% if i.resolved_at %}{{ 'Late' if i.resolution_late else 'Met' }}, {{ i.resolved_at|clock(tz) }}{% else %}{{ 'Overdue since' if i.resolution_late else 'By' }} {{ i.resolution_due|clock(tz) }}{% endif %}</span></li>{% endif %}
-        {% if not i.response_due and not i.resolution_due %}<li class="item"><span class="muted small">No canon clock applies to this kind of request.</span></li>{% endif %}
+        {% if pmo %}<li class="item"><span class="what">Due</span><span class="end small">{{ pmo.due_on|day }}</span></li>
+        {% elif not i.response_due and not i.resolution_due %}<li class="item"><span class="muted small">No canon clock applies to this kind of request.</span></li>{% endif %}
       </ul>
       {% if i.standard_code %}<p class="muted small u-mt-10px">Clocks from D02 §06, set when it was reported.</p>{% endif %}
     </div>

@@ -36,6 +36,7 @@
   <a class="rail-only" href="/field">Field Mode</a>
   <a class="rail-only" href="/team/walks" {% if nav == 'walks' %}aria-current="page"{% endif %}>Unit Inspections</a>
   <a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Service{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>
+  <a class="rail-only" href="/team/maintenance" {% if nav == 'maintenance' %}aria-current="page"{% endif %}>Maintenance{% if nc.get('pm_overdue') %}<span class="count" title="Preventive work overdue">{{ nc.pm_overdue }}</span>{% endif %}</a>
   <a class="rail-only" href="/team/broadcasts" {% if nav == 'broadcasts' %}aria-current="page"{% endif %}>Broadcasts</a>
   <a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
   <span class="section">{{ prop.name if prop else 'Property' }}</span>

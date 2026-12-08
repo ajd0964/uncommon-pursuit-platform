@@ -1,0 +1,50 @@
+{% extends "team/base.html" %}
+{% block title %}Maintenance Templates{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team">Operate</a><span>/</span><a href="/team/maintenance">Maintenance</a><span>/</span><span aria-current="page">Templates</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Preventive Maintenance</p>
+    <h1 class="serif">Templates</h1>
+    <p class="facts-line"><span><b>{{ templates|length }}</b> in use</span><span>The library follows the seasons in each property's supplement (D17 S-09)</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="#add">Add template</a></div>
+</header>
+{% include "team/_maintenance_tabs.html" %}
+{% if problem == 'template' %}<p class="note guidance u-mb-20px" role="alert">A template needs a name, a kind, how often, at least one step and where its schedule comes from (the manufacturer's manual, for example).</p>{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Template Library</h2><span class="mini">By kind, then manufacturer</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Template</th><th data-sort="text">Kind</th><th>Manufacturer</th><th>How Often</th><th class="r">Steps</th><th class="r hp">Plans</th><th class="hp">Source</th></tr></thead>
+    <tbody>
+    {% for t in templates %}
+      <tr><td class="wrap"><details><summary class="n">{{ t.name }}</summary><ol class="mini u-mt-10px">{% for s in steps.get(t.id, []) %}<li>{{ s.instruction }}{% if s.needs_reading %} · reading in {{ s.needs_reading }}{% endif %}{% if s.needs_photo %} · photo{% endif %}</li>{% endfor %}</ol></details></td>
+        <td>{{ t.kind_words }}</td><td>{{ t.make or 'Any' }}</td><td>{{ t.every_words }}</td><td class="r">{{ t.steps }}</td><td class="r hp">{{ t.plans or '' }}</td>
+        <td class="hp wrap mini">{% if t.property_id %}<span class="code">{{ t.shortcode }}</span> {% else %}Library · {% endif %}{{ t.source }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="pcard" id="add">
+  <header><h2>Add Template</h2><span class="mini">{{ prop.name if prop else '' }}</span></header>
+  <form class="pbody grid-form" method="post" action="/team/maintenance/templates">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Name</span><input class="input" name="name" required autocomplete="off" placeholder="Annual Flush and Inspection"></label>
+    <label class="field"><span class="label">Kind</span><select class="select" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Manufacturer</span><input class="input" name="make" autocomplete="off"><span class="hint">Leave empty to apply to every make</span></label>
+    <label class="field"><span class="label">When</span><select class="select" name="trigger">{% for k, l in triggers %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">How often</span><select class="select" name="every">{% for k, l in everys %}<option value="{{ k }}" {% if k == '1 year' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><span class="hint">For every so long</span></label>
+    <label class="field"><span class="label">Meter interval</span><input class="input" name="every_meter" inputmode="decimal" autocomplete="off"><span class="hint">For the meter: hours, cycles or gallons between services</span></label>
+    <label class="field"><span class="label">Season</span><select class="select" name="season">{% for k, l in seasons.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select><span class="hint">Spring 1 March, Summer 1 June, Fall 1 September, Winter 1 December</span></label>
+    <label class="field"><span class="label">Open this many days ahead</span><input class="input" name="lead_days" value="7" inputmode="numeric"></label>
+    <label class="field"><span class="label">Minutes it takes</span><input class="input" name="est_minutes" inputmode="numeric"></label>
+    <label class="field span"><span class="label">Source</span><input class="input" name="source" required autocomplete="off" placeholder="Manufacturer's manual, maintenance section"><span class="hint">Where the schedule comes from</span></label>
+    <label class="field span"><span class="label">Steps</span><textarea class="input" name="steps" rows="6" required placeholder="Drain and flush the tank&#10;Test the relief valve (photo)&#10;Record the outlet temperature (reading: °F)"></textarea><span class="hint">One per line. End a line with (photo) to ask for a photo, or (reading: unit) to ask for a figure.</span></label>
+    <div class="field span"><button class="btn small" type="submit">Save template</button></div>
+  </form>
+</section>
+{% endblock %}

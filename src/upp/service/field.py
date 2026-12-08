@@ -40,21 +40,46 @@ class Visit:
     after: list[dict] = field(default_factory=list)
     signed: dict | None = None
     note_left: dict | None = None
+    # Preventive work (decision 0040): its checklist stands in for the after photo, and the
+    # resident's sign-off is asked only when the work is at a home site.
+    preventive: bool = False
+    at_home_site: bool = True
+    checklist_open: int = 0
 
     @property
     def missing(self) -> list[str]:
         out = []
         if self.arrived_at is None:
             out.append("arrive")
-        if not self.after:
+        if self.preventive:
+            if self.checklist_open:
+                out.append("the checklist")
+        elif not self.after:
             out.append("an after photo")
-        if self.signed is None and self.note_left is None:
+        if self.at_home_site and self.signed is None and self.note_left is None:
             out.append("the resident's sign-off or a note left")
         return out
 
 
 def visit(session: Session, issue_id: uuid.UUID) -> Visit:
     v = Visit()
+    pmo = (
+        session.execute(
+            text(
+                "SELECT o.id, i.space_id FROM service.pm_occurrence o JOIN service.service_issue i "
+                "ON i.id = o.issue_id WHERE o.issue_id = :i"
+            ),
+            {"i": issue_id},
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if pmo is not None:
+        from upp.service import pm
+
+        v.preventive = True
+        v.at_home_site = pmo["space_id"] is not None
+        v.checklist_open = len(pm.open_steps(session, pmo["id"]))
     for e in session.execute(
         text(
             "SELECT e.kind, e.note, e.at, concat_ws(' ', p.given_name, p.family_name) AS who "
@@ -152,9 +177,15 @@ def resolve_on_site(
 ) -> bool:
     """Resolve once every field step is done. Returns True when the resolution clock was
     met; raises FieldStepMissing naming what is still to do."""
-    missing = visit(session, issue_id).missing
-    if missing:
-        raise FieldStepMissing(missing)
+    v = visit(session, issue_id)
+    if v.missing:
+        raise FieldStepMissing(v.missing)
+    if v.preventive:
+        from upp.service import pm
+
+        o = pm.occurrence_for_issue(session, issue_id)
+        pm.complete(session, o["id"], by_party=by_party, words=words, at=at)
+        return True
     return resolve(
         session, issue_id, note=words.strip() or "Resolved on site.", by_party=by_party, at=at
     )

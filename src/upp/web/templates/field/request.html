@@ -5,10 +5,16 @@
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
 {% block main %}
 {% if i.their_words %}<blockquote class="quote">“{{ i.their_words }}”<span>In the resident's own words</span></blockquote>{% endif %}
+{% if pmo %}
+{% set late = open_ and pmo.due_on < now.date() %}
+<div class="clock"><div><span class="t2">Preventive work, due on its schedule</span><b>Due {{ pmo.due_on|day('short') }}</b></div>
+<span class="pl {{ 'urg' if late else ('ok' if not open_ else 'att') }}">{{ 'Overdue' if late else ('Done' if not open_ else 'On schedule') }}</span></div>
+{% else %}
 <div class="clock"><div><span class="t2">{{ 'Response' if i.status == 'open' else 'Resolution' }} clock, fixed when reported</span><b>{{ i.clock }}{% if i.tone == 'attn' %} {{ (i.response_due if i.status == 'open' else i.resolution_due)|clock(tz) }}{% endif %}</b></div>
 <span class="pl {{ 'urg' if i.tone == 'urgent' else ('ok' if i.tone == 'ok' else 'att') }}">{{ 'Past clock' if i.tone == 'urgent' else ('Done' if not open_ else 'On the clock') }}</span></div>
+{% endif %}
 
-{% if rc or open_ %}<a class="task recov" href="/field/requests/{{ i.id }}/recovery"><span class="site{% if i.tone == 'urgent' or (rc and not rc.satisfaction_confirmed_at) %} late{% endif %}">R</span><span class="tx"><b>{% if not rc %}Open recovery{% elif rc.satisfaction_confirmed_at %}Recovery complete{% else %}Recovery under way{% endif %}</b><span class="t2">{% if rc and not rc.satisfaction_confirmed_at %}Five steps in order · closes on the resident's own words{% elif not rc and i.tone == 'urgent' %}The clock has passed: acknowledge, apologize, act, leave something behind, follow through{% elif not rc %}When a resident is unhappy, or the clock passes{% else %}Confirmed in their own words{% endif %}</span></span><span class="go" aria-hidden="true">›</span></a>{% endif %}
+{% if (rc or open_) and not (pmo and not v.at_home_site) %}<a class="task recov" href="/field/requests/{{ i.id }}/recovery"><span class="site{% if i.tone == 'urgent' or (rc and not rc.satisfaction_confirmed_at) %} late{% endif %}">R</span><span class="tx"><b>{% if not rc %}Open recovery{% elif rc.satisfaction_confirmed_at %}Recovery complete{% else %}Recovery under way{% endif %}</b><span class="t2">{% if rc and not rc.satisfaction_confirmed_at %}Five steps in order · closes on the resident's own words{% elif not rc and i.tone == 'urgent' %}The clock has passed: acknowledge, apologize, act, leave something behind, follow through{% elif not rc %}When a resident is unhappy, or the clock passes{% else %}Confirmed in their own words{% endif %}</span></span><span class="go" aria-hidden="true">›</span></a>{% endif %}
 <ol class="steps">
   <li class="{{ 'done' if v.arrived_at else 'now' }}">
     <span class="n">{{ '✓' if v.arrived_at else '1' }}</span>
@@ -31,12 +37,34 @@
     <div class="x"><b>Parts used</b>{% for n in v.parts %}<span class="t2">{{ n.note }}</span>{% else %}<span class="t2">None recorded</span>{% endfor %}
     {% if open_ %}<form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="parts"><input type="text" name="words" required placeholder="Part and quantity"><button class="btn small" type="submit">Add</button></form>{% endif %}</div>
   </li>
+  {% if pmo %}
+  <li class="{{ 'done' if not v.checklist_open else 'now' }}">
+    <span class="n">{{ '✓' if not v.checklist_open else '5' }}</span>
+    <div class="x"><b>Checklist · {{ pmo.template }}</b><span class="t2">{{ checks|length - v.checklist_open }} of {{ checks|length }} marked · due {{ pmo.due_on|day('short') }}</span>
+    <ol class="pmlist">
+    {% for c in checks %}
+      <li id="step-{{ c.position }}" class="{{ 'done' if c.result else '' }}"><b>{{ c.instruction }}</b>
+      {% if c.result %}<span class="t2">{{ {'ok': 'OK', 'attention': 'Needs attention', 'failed': 'Failed', 'not_applicable': 'Not applicable'}[c.result] }}{% if c.reading is not none %} · {{ c.reading|float }} {{ c.needs_reading }}{% endif %}{% if c.note %} · {{ c.note }}{% endif %}</span>
+      {% elif open_ %}
+        <form class="pmcheck" method="post" action="/field/requests/{{ i.id }}/check/{{ c.position }}" enctype="multipart/form-data">{{ csrf() }}
+          {% if c.needs_reading %}<input type="text" name="reading" inputmode="decimal" placeholder="Reading in {{ c.needs_reading }}" autocomplete="off">{% endif %}
+          {% if c.needs_photo %}<label class="big s">Take a photo<input type="file" name="photo" accept="image/*" capture="environment"></label>{% endif %}
+          <input type="text" name="note" placeholder="Note, for Attention or Failed" autocomplete="off">
+          <span class="pmbtns"><button class="btn small" name="result" value="ok" type="submit">OK</button><button class="btn small quiet" name="result" value="attention" type="submit">Attention</button><button class="btn small quiet" name="result" value="failed" type="submit">Failed</button><button class="linkbtn small" name="result" value="not_applicable" type="submit">N/A</button></span>
+        </form>
+      {% endif %}</li>
+    {% endfor %}
+    </ol></div>
+  </li>
+  {% else %}
   <li class="{{ 'done' if v.after else '' }}">
     <span class="n">{{ '✓' if v.after else '5' }}</span>
     <div class="x"><b>After photos</b><span class="t2">{% if v.after %}{{ v.after|length }} {{ 'photo' if v.after|length == 1 else 'photos' }}{% else %}Needed to resolve{% endif %}</span>
     {% if v.after %}<span class="thumbs">{% for p in v.after %}<img src="/field/photos/{{ p.id }}" alt="After, {{ p.taken_at|clock(tz) }}" width="56" height="56">{% endfor %}</span>{% endif %}
     {% if open_ %}<form class="snap" method="post" action="/field/requests/{{ i.id }}/photo" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="stage" value="after"><label class="big s">Take a photo<input type="file" name="photo" accept="image/*" capture="environment" required></label><button class="linkbtn small" type="submit">Save photo</button></form>{% endif %}</div>
   </li>
+  {% endif %}
+  {% if v.at_home_site %}
   <li class="{{ 'done' if v.signed or v.note_left else '' }}">
     <span class="n">{{ '✓' if v.signed or v.note_left else '6' }}</span>
     <div class="x"><b>Resident</b>
@@ -47,13 +75,14 @@
       <form method="post" action="/field/requests/{{ i.id }}/note">{{ csrf() }}<input type="hidden" name="kind" value="note_left"><input type="text" name="words" required placeholder="Or: note left at the door"><button class="btn small" type="submit">Note left</button></form>
     {% endif %}</div>
   </li>
+  {% endif %}
 </ol>
 {% endblock %}
 {% block dock %}
 {% if open_ %}
 <form class="dock" method="post" action="/field/requests/{{ i.id }}/resolve">{{ csrf() }}
   {% if v.missing %}<p class="t2">Still to do: {{ v.missing|join(', ') }}</p>{% endif %}
-  <button class="big {{ 'p' if not v.missing else 'off' }}" type="submit">Resolve request</button>
+  <button class="big {{ 'p' if not v.missing else 'off' }}" type="submit">{{ 'Complete preventive work' if pmo else 'Resolve request' }}</button>
 </form>
 {% endif %}
 {% endblock %}
