@@ -1,0 +1,27 @@
+{% extends "team/base.html" %}
+{% block title %}Activity · {{ a.names or a.reference }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/residents">Households</a><span>/</span><a href="/team/residents/{{ a.id }}">{{ a.names or a.reference }}</a><span>/</span><span aria-current="page">Activity</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Household activity{% if a.site %} · home site {{ a.site }}{% endif %}</p>
+    <h1 class="serif">{{ a.names or a.reference }}</h1>
+    <p class="facts-line"><span>Lease <b>{{ a.reference }}</b></span><span><b>{{ counts.all }}</b> entries</span><span>Newest first</span></p>
+  </div>
+</header>
+<nav class="rtabs" aria-label="{{ a.names or a.reference }}">
+  <a href="/team/residents/{{ a.id }}">Overview</a>
+  <a href="/team/residents/{{ a.id }}/statement">Ledger <span>{{ counts.money }}</span></a>
+  <a href="/team/residents/{{ a.id }}/lease">Lease and Documents</a>
+  <a href="/team/residents/{{ a.id }}/activity" aria-current="page">Activity <span>{{ counts.all }}</span></a>
+</nav>
+
+<nav class="segments wrap" aria-label="Show">{% for k, l in kinds %}<a href="/team/residents/{{ a.id }}/activity{% if k != 'all' %}?show={{ k }}{% endif %}" {% if show == k %}aria-current="page"{% endif %}>{{ l }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}</nav>
+
+<section class="pcard flat">
+  <header><h2>{{ dict(kinds)[show] if show != 'all' else 'Every Entry' }}</h2><span class="mini">{{ entries|length }} shown</span></header>
+  {% if entries %}{% set activity = entries %}{% include "team/_timeline.html" %}
+  {% elif show == 'communication' %}<p class="pbody mini">Texts, calls and emails with the household are recorded here, both directions, once messaging is connected.</p>
+  {% else %}<p class="pbody mini">Nothing of this kind recorded with this household yet.</p>{% endif %}
+</section>
+{% endblock %}

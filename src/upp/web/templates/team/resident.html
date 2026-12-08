@@ -29,7 +29,7 @@
   <a href="/team/residents/{{ a.id }}/lease">Lease and Documents <span>{{ documents|length }}</span></a>
   <a href="#service">Service <span>{{ requests|length }}</span></a>
   <a href="#people">People <span>{{ people|length }}</span></a>
-  <a href="#activity">Activity</a>
+  <a href="/team/residents/{{ a.id }}/activity">Activity</a>
 </nav>
 
 {% if problem == 'amount' %}<p class="note guidance u-mb-20px" role="alert">Please enter the amount received and how it was paid.</p>{% endif %}
@@ -101,10 +101,9 @@
     </section>
 
     <section class="pcard" id="activity">
-      <header><h2>Activity</h2><span class="mini">Changes to this household's lease, requests and documents</span></header>
-      {% if activity %}
-      <ul class="feed">{% for x in activity %}<li class="{{ x.kind }}"><a href="{{ x.href }}"><b>{{ x.what }}</b><span class="mini">{{ x.who }}{% if x.why %} · {{ x.why }}{% endif %} · {{ x.day|day }}, {{ x.at.strftime('%-I:%M %p') }}</span></a></li>{% endfor %}</ul>
-      {% else %}<p class="pbody mini">No changes recorded since the conversion.</p>{% endif %}
+      <header><h2>Activity</h2><span class="mini">Money, notices, service, the lease, documents and changes · newest first</span><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/activity">All activity</a></header>
+      {% if activity %}{% include "team/_timeline.html" %}
+      {% else %}<p class="pbody mini">Nothing recorded with this household yet.</p>{% endif %}
     </section>
   </div>
 

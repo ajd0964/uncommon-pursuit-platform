@@ -9,6 +9,7 @@
   <a href="/team/residents/{{ a.id }}" {% if here == 'overview' %}aria-current="page"{% endif %}>Overview</a>
   <a href="/team/residents/{{ a.id }}/statement" {% if here == 'statement' %}aria-current="page"{% endif %}>Statement</a>
   <a href="/team/residents/{{ a.id }}/lease" {% if here == 'lease' %}aria-current="page"{% endif %}>Lease</a>
+  <a href="/team/residents/{{ a.id }}/activity" {% if here == 'activity' %}aria-current="page"{% endif %}>Activity</a>
 </nav>
 {%- endmacro %}
 

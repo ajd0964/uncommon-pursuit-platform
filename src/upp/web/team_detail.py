@@ -528,7 +528,9 @@ UNION ALL SELECT id, title FROM governance.document WHERE id = ANY(:ids)
 """
 
 
-def activity(d: Door, prop: dict, limit: int = 24, keep: set | None = None) -> list[dict]:
+def activity(
+    d: Door, prop: dict, limit: int = 24, keep: set | None = None, cap: int | None = 10
+) -> list[dict]:
     """Every recorded change to the asset's records, who made it and why, from the audit
     trail, with the journal's postings beside them. Rows the audit trail holds without an
     actor (bulk loads) are summarised by their postings, not listed one by one."""
@@ -599,7 +601,7 @@ def activity(d: Door, prop: dict, limit: int = 24, keep: set | None = None) -> l
         key=lambda a: (a["day"], a["at"] is not None, a["at"].timestamp() if a["at"] else 0),
         reverse=True,
     )
-    return out[:10]
+    return out if cap is None else out[:cap]
 
 
 @router.get("/community/edit")
@@ -1189,6 +1191,30 @@ def statement(request: Request, agreement_id: uuid.UUID):
         )
 
 
+@router.get("/residents/{agreement_id}/activity")
+def household_timeline(request: Request, agreement_id: uuid.UUID, show: str = "all"):
+    """One timeline of everything that has happened with the household (decision 0030)."""
+    from upp.web.timeline import KINDS, counts, timeline
+
+    show = show if show in dict(KINDS) else "all"
+    with team_door(request) as d:
+        a = _agreement_or_404(d, agreement_id)
+        prop = next(p for p in properties(d) if p["id"] == a["property_id"])
+        entries = timeline(d, prop, agreement_id, _today_at(prop))
+        return page(
+            request,
+            "team/activity.html",
+            d,
+            **_base(d, "residents"),
+            a=a,
+            entries=[e for e in entries if show == "all" or e["kind"] == show],
+            counts=counts(entries),
+            kinds=KINDS,
+            show=show,
+            status_words=STATUS_WORDS,
+        )
+
+
 @router.get("/residents/{agreement_id}/lease")
 def lease_detail(request: Request, agreement_id: uuid.UUID):
     with team_door(request) as d:
@@ -1358,7 +1384,9 @@ def first_date(lines: list[dict]) -> date | None:
     return lines[0]["at"].date() if lines else None
 
 
-def household_activity(d: Door, prop: dict, agreement_id: uuid.UUID) -> list[dict]:
+def household_activity(
+    d: Door, prop: dict, agreement_id: uuid.UUID, limit: int | None = 8
+) -> list[dict]:
     """The asset's activity trail narrowed to one household: changes to its lease, its
     service requests and its documents."""
     mine = {agreement_id}
@@ -1369,4 +1397,7 @@ def household_activity(d: Door, prop: dict, agreement_id: uuid.UUID) -> list[dic
         )
     }
     mine |= {r.id for r in documents_for(d, agreement_id)}
-    return [a for a in activity(d, prop, limit=100, keep=mine) if a["kind"] == "change"][:8]
+    changes = [
+        a for a in activity(d, prop, limit=400, keep=mine, cap=None) if a["kind"] == "change"
+    ]
+    return changes if limit is None else changes[:limit]

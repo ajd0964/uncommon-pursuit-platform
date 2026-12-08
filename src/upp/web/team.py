@@ -388,11 +388,11 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             aging,
             documents_for,
             household,
-            household_activity,
             lease_summary,
             site_of,
             statement_lines,
         )
+        from upp.web.timeline import timeline
 
         lines = statement_lines(d, agreement_id)
         deposit = d.value(
@@ -438,7 +438,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             line_count=len(lines),
             aged=aging(d, [a]) if a["balance"] > 0 else None,
             last_payment=next((x for x in reversed(lines) if x["amount"] < 0), None),
-            activity=household_activity(d, prop, agreement_id),
+            activity=timeline(d, prop, agreement_id, today_local)[:8],
             people=people,
             reach=reach(people),
             promises=promises,
