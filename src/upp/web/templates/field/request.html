@@ -85,7 +85,7 @@
   {% endif %}
 </ol>
 <section class="voices">
-  <b>Voice notes</b>
+  <b>Voice Notes</b>
   {% for vn in voices %}<div class="vn"><span class="t2">{{ 'Resident' if vn.theirs else (vn.who or 'Team') }} · {{ vn.recorded_at|clock(tz) }}</span>
     <audio controls preload="none" src="/field/voice/{{ vn.id }}"></audio>
     {% if vn.words %}<span class="heard">“{{ vn.words }}”</span>{% else %}<span class="t2"><i>Waiting for its transcript</i></span>{% endif %}</div>

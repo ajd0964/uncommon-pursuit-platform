@@ -340,7 +340,7 @@ async def new_request_submit(request: Request):
                 window_words=WINDOWS,
                 acc=None,
             )
-        # A resident may speak instead of type (decision 0048): the voice note carries their
+        # A resident may speak instead of type (decision 0049): the voice note carries their
         # words, and its transcript appears beside it.
         first = words.splitlines()[0].strip() if words else ""
         if not first:
@@ -356,7 +356,7 @@ async def new_request_submit(request: Request):
             agreement_id=home_["agreement_id"],
             actor=f"party:{d.party_id}",
         )
-        # How to come in and when, and any photos (decision 0048). A refused photo never
+        # How to come in and when, and any photos (decision 0049). A refused photo never
         # loses the request: it is already recorded, and the resident is told on its page.
         raw = await request.form()
         flash = "reported"

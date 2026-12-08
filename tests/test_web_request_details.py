@@ -1,4 +1,4 @@
-"""Request details (decision 0048): entry permission, best times, pets and a note, and the
+"""Request details (decision 0049): entry permission, best times, pets and a note, and the
 resident's own photos, set by the resident and read by the team and the field phone; the
 rating on a closed job is the service survey, linked from the request. Synthetic only."""
 
@@ -199,7 +199,7 @@ def test_a_closed_job_links_to_its_rating(world):
         s.rollback()
 
 
-# Voice notes and transcripts (decision 0048) ------------------------------------------------
+# Voice notes and transcripts (decision 0049) ------------------------------------------------
 
 
 class _Ear:
@@ -313,7 +313,7 @@ def test_the_field_phone_records_a_note_on_the_visit(world):
     )
     t = client(world)
     page = t.get(f"/field/requests/{row.id}").text
-    assert "Voice notes" in page
+    assert "Voice Notes" in page
     sent = t.post(
         f"/field/requests/{row.id}/voice",
         data={"csrf": csrf(page), "voice_seconds": "3"},

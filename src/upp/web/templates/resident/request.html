@@ -11,7 +11,7 @@
   {% endif %}
   {% if rate %}<a class="card item u-p-18px-20px" href="/surveys/{{ rate }}"><span class="what"><span class="title">Tell Us How We Did</span><span class="meta">Two minutes at most. It goes to your community manager.</span></span><span class="end"><span class="chev"></span></span></a>{% endif %}
   {% if words %}<div class="card quiet"><p class="eyebrow">What you told us</p><p class="u-mt-8px">{{ words }}</p></div>{% endif %}
-  {% if voices %}<div class="card quiet"><p class="eyebrow">Voice notes</p>
+  {% if voices %}<div class="card quiet"><p class="eyebrow">Voice Notes</p>
     <ul class="voicenotes u-mt-8px">{% for v in voices %}<li>
       <span class="small muted">{{ 'You' if v.theirs else (v.who or 'The team') }}, {{ v.recorded_at|clock(tz) }}</span>
       <audio controls preload="none" src="/request-voice/{{ v.id }}"></audio>
