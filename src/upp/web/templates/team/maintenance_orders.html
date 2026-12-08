@@ -1,0 +1,75 @@
+{% extends "team/base.html" %}
+{% block title %}Purchase Orders{% endblock %}
+{% block main %}
+{% set spill = {'draft': '', 'pending': 'attn', 'approved': 'ok', 'ordered': '', 'received': 'attn', 'closed': 'ok', 'declined': '', 'cancelled': ''} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team">Operate</a><span>/</span><a href="/team/maintenance">Maintenance</a><span>/</span><span aria-current="page">Purchase Orders</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Purchasing</p>
+    <h1 class="serif">Purchase Orders</h1>
+    <p class="facts-line"><span><b>{{ counts.open }}</b> open</span><span>Up to {{ authority.technician|money }} within the technician's authority; up to {{ authority.general_manager|money }} ({{ authority.emergency|money }} in an emergency) with the General Manager; above that, the Principal approves before purchase</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="#new">New order</a></div>
+</header>
+{% include "team/_maintenance_tabs.html" %}
+{% if problem == 'order' %}<p class="note guidance u-mb-20px" role="alert">An order needs a vendor that serves this property and at least one line with a quantity and a cost. Each line is a part from stock or a described item.</p>{% endif %}
+
+<section class="kpis k4" aria-label="Purchasing figures">
+  <div class="kpi"><p class="eyebrow">Waiting On You</p><p class="v">{{ waiting }}</p><p class="d">Orders your approval covers</p></div>
+  <div class="kpi"><p class="eyebrow">Waiting For Approval</p><p class="v">{{ counts.pending }}</p><p class="d">Nothing is bought before it is approved</p></div>
+  <div class="kpi"><p class="eyebrow">Committed</p><p class="v">{{ committed|money }}</p><p class="d">Approved or placed, not yet closed</p></div>
+  <div class="kpi"><p class="eyebrow">Received, Not Invoiced</p><p class="v">{{ to_invoice|money }}</p><p class="d">Fully received orders awaiting the invoice</p></div>
+</section>
+
+<form class="fbar" method="get" action="/team/maintenance/orders" role="search">
+  <label><span class="k">Show</span><select name="show">
+    <option value="open" {% if show == 'open' %}selected{% endif %}>Open ({{ counts.open }})</option>
+    <option value="pending" {% if show == 'pending' %}selected{% endif %}>Waiting for approval ({{ counts.pending }})</option>
+    <option value="ordered" {% if show == 'ordered' %}selected{% endif %}>Ordered or received ({{ counts.ordered }})</option>
+    <option value="closed" {% if show == 'closed' %}selected{% endif %}>Closed, declined or cancelled ({{ counts.closed }})</option>
+    <option value="all" {% if show == 'all' %}selected{% endif %}>Everything ({{ counts.all }})</option>
+  </select></label>
+  <button class="btn quiet small" type="submit">Show</button>
+</form>
+
+<section class="pcard flat">
+  <header><h2>Orders</h2><span class="mini">{{ rows|length }} shown · newest first</span></header>
+  {% if rows %}
+  <div class="tscroll"><table class="t">
+    <thead><tr><th data-sort="text">Order</th><th data-sort="text">Vendor</th><th class="hp">Requested By</th><th class="r hp">Lines</th><th class="r" data-sort="num">Total</th><th data-sort="text">State</th><th class="hp">Approval</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td><a class="n" href="/team/maintenance/orders/{{ r.id }}">{{ r.number }}</a>{% if r.emergency %} <span class="pill urgent">Emergency</span>{% endif %}</td>
+        <td class="wrap">{{ r.vendor }}</td><td class="hp">{{ r.requester or '' }}</td><td class="r hp">{{ r.lines }}</td>
+        <td class="r" data-v="{{ r.total }}">{{ r.total|money if r.status != 'draft' else '' }}</td>
+        <td><span class="pill {{ spill[r.status] }}">{{ r.status_words }}</span>{% if r.mine %} <span class="mini">· yours to approve</span>{% endif %}{% if r.variances %} <span class="mini">· invoice difference</span>{% endif %}</td>
+        <td class="hp mini">{{ {'within_authority': 'Within authority', 'general_manager': 'General Manager', 'principal': 'Principal'}.get(r.approval_level, '') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No orders in this view. Start one below, or from a vendor on the <a href="/team/maintenance/parts#reorder">reorder list</a>.</p>{% endif %}
+</section>
+
+<section class="pcard" id="new">
+  <header><h2>New Order</h2><span class="mini">Saved as a draft; submit it from the order to set its approval</span></header>
+  <form class="pbody grid-form" method="post" action="/team/maintenance/orders">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Vendor</span><select class="select" name="vendor_id">{% for v in vendors %}<option value="{{ v.id }}" {% if v.id == vendor %}selected{% endif %}>{{ v.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Needed by</span><input class="input" type="date" name="needed_by"></label>
+    <label class="field"><span class="label">Emergency</span><select class="select" name="emergency"><option value="no">No</option><option value="yes">Yes, to protect a resident or the property</option></select><span class="hint">Raises the General Manager's figure to {{ authority.emergency|money }}</span></label>
+    <label class="field"><span class="label">Note to the vendor</span><input class="input" name="note" autocomplete="off"></label>
+    <div class="field span"><table class="t">
+      <thead><tr><th>Part from stock</th><th>Or a described item</th><th class="r">Quantity</th><th class="r">Cost each</th></tr></thead>
+      <tbody>
+      {% for n in range(1, lines_offered + 1) %}
+        <tr><td><select class="select" name="line{{ n }}" aria-label="Part, line {{ n }}"><option value="">None</option>{% for r in catalog %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }}</option>{% endfor %}</select></td>
+          <td><input class="input" name="desc{{ n }}" aria-label="Item, line {{ n }}" autocomplete="off" placeholder="{{ 'Shut-off valve rebuild kit' if n == 1 else '' }}"></td>
+          <td><input class="input r" name="qty{{ n }}" aria-label="Quantity, line {{ n }}" inputmode="decimal" autocomplete="off"></td>
+          <td><input class="input r" name="cost{{ n }}" aria-label="Cost each, line {{ n }}" inputmode="decimal" autocomplete="off"></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="field span"><button class="btn small" type="submit">Save draft</button></div>
+  </form>
+</section>
+{% endblock %}

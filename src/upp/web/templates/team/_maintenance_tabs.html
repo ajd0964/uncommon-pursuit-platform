@@ -2,4 +2,5 @@
   <a href="/team/maintenance" {% if tab == 'schedule' %}aria-current="page"{% endif %}>Preventive Schedule</a>
   <a href="/team/maintenance/templates" {% if tab == 'templates' %}aria-current="page"{% endif %}>Templates</a>
   {% if me.can('service.parts') %}<a href="/team/maintenance/parts" {% if tab == 'parts' %}aria-current="page"{% endif %}>Parts</a>{% endif %}
+  {% if me.can('service.purchasing') %}<a href="/team/maintenance/orders" {% if tab == 'orders' %}aria-current="page"{% endif %}>Purchase Orders</a>{% endif %}
 </nav>

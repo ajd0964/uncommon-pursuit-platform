@@ -1487,6 +1487,87 @@ def _parts(plain: Engine, ledger: Engine, prop) -> None:
         quantity=Decimal(4),
         actor="",
     )
+    _orders(plain, ledger, prop, shop, by_sku, vendors)
+
+
+def _orders(plain: Engine, ledger: Engine, prop, shop, by_sku: dict, vendors: dict) -> None:
+    """Invented purchase orders (decision 0049): filters bought, received and invoiced; a
+    plumbing order waiting for the General Manager; a pressure tank waiting for the
+    Principal. Prices are invented for demonstration."""
+    from datetime import date
+    from decimal import Decimal
+
+    from upp.supply import orders
+
+    with Session(plain) as s:
+        s.execute(text("SELECT set_config('upp.actor', '', true)"))
+        casey = s.execute(
+            text(
+                "SELECT id FROM identity.party WHERE given_name = 'Casey' AND family_name = "
+                "'Lund' AND registered_entity_id = :p"
+            ),
+            {"p": prop},
+        ).scalar()
+
+        def make(vendor, lines, emergency=False, note=None):
+            o = orders.create(
+                s,
+                property_id=prop,
+                vendor_id=vendors[vendor],
+                requested_by=casey,
+                emergency=emergency,
+                note=note,
+            )
+            for sku, desc, qty, cost in lines:
+                if sku:
+                    orders.add_line(
+                        s,
+                        o,
+                        part_id=by_sku[sku],
+                        stockroom_id=shop,
+                        quantity=Decimal(qty),
+                        unit_cost=Decimal(cost),
+                    )
+                else:
+                    orders.add_line(
+                        s, o, description=desc, quantity=Decimal(qty), unit_cost=Decimal(cost)
+                    )
+            orders.submit(s, o)
+            return o
+
+        filters = make("Demo Heating & Cooling", [("FLT-16251", None, 12, "6.40")])
+        orders.place(s, filters)
+        make(
+            "Demo Plumbing Co.",
+            [
+                ("PLB-FLP-2", None, 10, "6.25"),
+                (None, "Shut-off valve rebuild kit, 1 inch", 1, "320.00"),
+            ],
+        )
+        make(
+            "Demo Plumbing Co.",
+            [(None, "Well 2 pressure tank, 86 gallon", 1, "1450.00")],
+            note="Tank is waterlogged; pre-charge will not hold",
+        )
+        s.commit()
+    with Session(plain) as s:
+        line = orders.lines(s, filters)[0]
+    orders.receive(
+        ledger,
+        filters,
+        {line["id"]: Decimal(12)},
+        packing_slip="HC-20418",
+        by_party=casey,
+        actor="",
+    )
+    orders.record_invoice(
+        ledger,
+        filters,
+        invoice_number="HC-INV-7731",
+        invoice_date=date.today(),
+        amount=Decimal("76.80"),
+        actor="",
+    )
 
 
 # Invented reviews and site ratings (decision 0036). Reviewer names are initials only.
