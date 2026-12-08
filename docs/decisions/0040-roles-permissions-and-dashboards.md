@@ -48,3 +48,24 @@ Surveys (`insight.surveys`, decision 0039; Delete closes a survey; granted in fu
 property manager) and the Front Desk (`service.frontdesk`, decision 0041; Delete closes a
 package or withdraws a guest pass; granted in full to the property manager through
 `service.*` and to the community ambassador). Each has its rail entry and route guard.
+
+## PR 3: the live dashboard
+
+`/team/dashboard` ("Dashboard" first in the rail, page title My Dashboard) assembles each person's dashboard from
+the rights their roles hold, by the same rule as the role editor's preview. It is drawn at the
+role's own scope on the portfolio view, at the property scope once a property is chosen, and
+always at `own` for a role scoped to its own work.
+
+A widget shows real figures when `upp.web.team_dashboard` has a provider for it: occupancy,
+vacant units, NOI, open balance, service open, past the clock, on time, deposits, cash and
+leases to sign in the strip; watch list, properties, occupancy by class, service queue, past
+the clock, open balance aging, promises, leases waiting, eviction matters, broadcasts, recovery
+and roles as cards. Every figure is computed under the caller's row-level security from the
+same queries the portfolio and today screens use, so a figure on the dashboard is the figure
+its screen opens to. A live feature without a provider yet links to its screen; a planned
+feature is a frame naming the register functions it waits on. A card's action button shows
+only where its screen exists. Every contact carries Call, Text and Email, with a channel not on
+file shown switched off.
+
+Ruling held for veto: Today stays the landing page for now; My Dashboard becomes the landing
+page once the remaining providers are wired.
