@@ -18,15 +18,15 @@
         {% include "team/_csrf.html" %}
         <input type="hidden" name="number" value="{{ number }}">
         {% if who %}
-        <fieldset class="field"><legend class="label">Record it goes on</legend>
+        <div class="field" role="radiogroup" aria-label="Record It Goes On"><span class="label">Record It Goes On</span>
           {% for w in who %}<label class="u-d-block"><input type="radio" name="who" value="{{ w.party_id }}{% if w.agreement_id %}:{{ w.agreement_id }}{% endif %}" {% if loop.first %}checked{% endif %}> {{ w.name }} <span class="mini">· {{ kinds[w.kind] }}{% if w.kind == 'resident' and not w.current %}, former{% endif %}</span></label>{% endfor %}
           <label class="u-d-block"><input type="radio" name="who" value="new"> Someone new, kept as a prospect</label>
-        </fieldset>
+        </div>
         {% else %}
         <input type="hidden" name="who" value="new">
         <p class="mini">Nobody at your communities holds this number. The call is kept on a new prospect's record.</p>
         {% endif %}
-        <div class="cols c2"><label class="field"><span class="label">First Name</span><input class="input" name="given" autocomplete="off"><span class="hint">Someone new only</span></label>
+        <div class="cols c2"><label class="field"><span class="label">First Name</span><input class="input" name="given" autocomplete="off" placeholder="Someone new only"></label>
         <label class="field"><span class="label">Last Name</span><input class="input" name="family" autocomplete="off"></label></div>
         <label class="field"><span class="label">Ring Me At</span><input class="input" name="bridge_to" value="{{ my_phone or '' }}" inputmode="tel" autocomplete="tel"><span class="hint">Your phone rings first; when you answer, the platform dials them.</span></label>
         <div class="field"><button class="btn small" type="submit">Place Call</button></div>
