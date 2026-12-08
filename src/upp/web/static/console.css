@@ -401,3 +401,20 @@
 .inst .hoursform .hrow .input { min-height: 32px; padding: 4px 6px; font-size: 13px; }
 .inst .pcard label.check, .inst .hoursform label.check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
 .inst .pcard label.field.check { margin-top: 12px; }
+/* The sidebar folds away (decision 0038). Desktop only: the phone keeps its tab bar. */
+.inst .railtog { display: none; }
+@media (min-width: 1024px) {
+  .inst .railtog { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-right: -6px; border-radius: 4px; color: #D7D0E1; flex: none; }
+  .inst .railtog:hover, .inst .railtog:focus-visible { background: #210B3A; color: #FFFFFF; }
+  .inst .railtog:focus-visible { outline: 2px solid #D7D0E1; outline-offset: 1px; }
+  .inst .railtog i, .inst .railtog i::before, .inst .railtog i::after { display: block; width: 16px; height: 1.5px; background: currentColor; border-radius: 1px; }
+  .inst .railtog i { position: relative; }
+  .inst .railtog i::before, .inst .railtog i::after { content: ""; position: absolute; left: 0; }
+  .inst .railtog i::before { top: -5px; }
+  .inst .railtog i::after { top: 5px; }
+  .inst .tabbar { transition: transform .18s ease, visibility .18s; }
+  .inst .shell { transition: padding-left .18s ease; }
+  .inst.rail-closed .tabbar { transform: translateX(-100%); visibility: hidden; }
+  .inst.rail-closed .shell { padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .inst .tabbar, .inst .shell { transition: none; } }

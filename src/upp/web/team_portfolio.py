@@ -443,6 +443,28 @@ def choose_scope(request: Request, target: str, next: str | None = None):
     return response
 
 
+RAIL_COOKIE = "upp_rail"
+
+
+@router.get("/rail")
+def toggle_rail(request: Request, next: str | None = None):
+    """Show or hide the sidebar (decision 0038), for a browser without script; console.js
+    does the same in place. The choice is a display preference only, so the cookie is
+    readable by the page script."""
+    closed = request.cookies.get(RAIL_COOKIE) == "closed"
+    where = next if next and next.startswith("/team") and "//" not in next else "/team/portfolio"
+    response = RedirectResponse(where, status_code=303)
+    response.set_cookie(
+        RAIL_COOKIE,
+        "open" if closed else "closed",
+        max_age=365 * 86400,
+        secure=is_production(),
+        samesite="lax",
+        path="/team",
+    )
+    return response
+
+
 SEARCH_SQL = """
 (SELECT 'household' AS kind, a.id::text AS id,
         coalesce(string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '), a.reference)
