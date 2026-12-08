@@ -1,4 +1,4 @@
-"""The roles the platform starts with (decision 0039).
+"""The roles the platform starts with (decision 0040).
 
 These are starting definitions, not code paths. Each becomes a row an administrator can
 edit, copy or retire in the role editor, and a new role is defined the same way: a name, a

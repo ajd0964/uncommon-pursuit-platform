@@ -1,7 +1,7 @@
-"""Roles in the database (decision 0039).
+"""Roles in the database (decision 0040).
 
 The feature catalog lives in code, because features are code. `sync_catalog` writes it to
-access.feature so grants can reference it; it runs in migration 0035 and in every later
+access.feature so grants can reference it; it runs in migration 0036 and in every later
 migration that adds or changes a feature. `seed_roles` writes the starting roles once:
 a role an administrator has changed is never overwritten.
 

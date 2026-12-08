@@ -1,4 +1,4 @@
-"""The widget library and the rule that assembles a dashboard from a role (decision 0039).
+"""The widget library and the rule that assembles a dashboard from a role (decision 0040).
 
 Nobody draws a dashboard per role. Each widget states what it needs: one feature and one
 right on it (View for a summary, Add or Edit for a work queue), the scopes it fits, and

@@ -1,4 +1,4 @@
-# 0039. Roles, permissions and role dashboards (PR 1 of the dashboard thread)
+# 0040. Roles, permissions and role dashboards (PR 1 of the dashboard thread)
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
