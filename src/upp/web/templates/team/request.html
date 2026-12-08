@@ -24,6 +24,24 @@
       {% endif %}
     </section>
     {% endif %}
+    {% if parts.moved or stock_choices %}
+    <section class="card" id="parts">
+      <p class="eyebrow">Parts{% if parts.cost %} · {{ parts.cost|money }} at average cost{% endif %}</p>
+      {% if problem == 'parts' %}<p class="note guidance u-mt-6px" role="alert">Choose a part from stock and how many.</p>{% endif %}
+      {% if parts.moved %}<ul class="list flush u-mt-6px">{% for m in parts.moved %}<li class="item"><span class="what"><span class="title">{{ m.name }}</span><span class="meta">{{ 'Returned' if m.kind == 'return' else 'From' }} {{ m.stockroom }} · <span class="code">{{ m.sku }}</span></span></span><span class="end small">{{ m.quantity|qty }} {{ m.unit }} · {{ m.cost|money }}</span></li>{% endfor %}</ul>{% endif %}
+      {% if stock_choices %}
+      <form class="u-mt-10px grid-form" method="post" action="/team/requests/{{ i.id }}/parts">{% include "team/_csrf.html" %}
+        <label class="field span"><span class="label">From stock</span><select class="select" name="line">{% for r in stock_choices %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }} ({{ r.on_hand|qty }} on hand)</option>{% endfor %}</select></label>
+        <label class="field"><span class="label">How many</span><input class="input" name="quantity" value="1" inputmode="decimal" required autocomplete="off"></label>
+        <div class="field span"><button class="btn small" type="submit">Use parts</button></div></form>
+      {% endif %}
+      {% if parts.lines %}<details class="u-mt-10px"><summary class="link small">Return unused parts</summary>
+        <form class="u-mt-10px grid-form" method="post" action="/team/requests/{{ i.id }}/parts/return">{% include "team/_csrf.html" %}
+          <label class="field span"><span class="label">Part</span><select class="select" name="line">{% for n in parts.lines %}<option value="{{ n.stockroom_id }}:{{ n.part_id }}">{{ n.name }} · {{ n.quantity|qty }} out</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">How many</span><input class="input" name="quantity" value="1" inputmode="decimal" required autocomplete="off"></label>
+          <div class="field span"><button class="btn small quiet" type="submit">Return to stock</button></div></form></details>{% endif %}
+    </section>
+    {% endif %}
     {% if pmo and i.status in ('open', 'responded') %}
     <form method="post" action="/team/requests/{{ i.id }}/resolve" class="card">
       {% include "team/_csrf.html" %}

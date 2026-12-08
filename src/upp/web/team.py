@@ -832,15 +832,21 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             e=i["equipment_id"],
         )
         from upp.service import pm
+        from upp.web import team_parts
         from upp.web.team_assets import KIND_WORDS
 
         pmo = pm.occurrence_for_issue(d.session, issue_id)
+        kind = next((g["kind"] for g in gear if g["id"] == i["equipment_id"]), None)
         return page(
             request,
             "team/request.html",
             d,
             **ctx,
             pmo=pmo,
+            parts=team_parts.request_parts(d, issue_id),
+            stock_choices=team_parts.choices(d, i["property_id"], kind)
+            if i["status"] in ("open", "responded")
+            else [],
             checks=pm.checklist(d.session, pmo["id"]) if pmo else [],
             found_on=d.row(
                 "SELECT o.issue_id, t.name FROM service.pm_occurrence o JOIN service.pm_plan pl "
