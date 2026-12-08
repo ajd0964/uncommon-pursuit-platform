@@ -1,4 +1,4 @@
-"""Data entry for every record (decision 0073).
+"""Data entry for every record (decision 0074).
 
 - `entity.open_property`: a team member whose role may add properties opens a new property:
   its entity and shortcode, its profile, and the opener's team membership and roles at it.
@@ -13,15 +13,15 @@
 - The fair housing wording log gains the surface `prospect`: notes on a prospect are read
   before they are kept.
 
-Revision ID: 0068
-Revises: 0067
+Revision ID: 0069
+Revises: 0068
 Create Date: 2026-12-10
 """
 
 from alembic import op
 
-revision = "0068"
-down_revision = "0067"
+revision = "0069"
+down_revision = "0068"
 branch_labels = None
 depends_on = None
 

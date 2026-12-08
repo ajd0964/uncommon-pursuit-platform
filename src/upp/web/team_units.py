@@ -1,4 +1,4 @@
-"""Adding and editing units and unit types, for every asset class (decision 0073; register
+"""Adding and editing units and unit types, for every asset class (decision 0074; register
 F01.01, F04.06, F12.06).
 
 A unit is a space: a home site, apartment, rental home, cottage, RV site, hotel room,

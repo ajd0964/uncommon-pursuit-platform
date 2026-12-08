@@ -32,3 +32,17 @@
 {% macro whole(v) -%}
 {%- set n = v|float -%}{{ '-' if n < 0 else '' }}${{ '{:,.0f}'.format(n|abs) }}
 {%- endmacro %}
+
+{# Color labels on a record (decision 0073). #}
+{% macro labels(ls) -%}
+{% if ls %}<span class="lbls">{% for l in ls %}<span class="lbl"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4.5" fill="{{ l.hex }}" stroke="rgba(0,0,0,.2)" stroke-width="1"/></svg>{{ l.name }}</span>{% endfor %}</span>{% endif %}
+{%- endmacro %}
+
+{# Custom fields grouped by section, each a collapsible group (decision 0073). #}
+{% macro more_details(groups) -%}
+{% for g in groups %}
+<details class="more"><summary>{{ g.section }} <span>{{ g.fields|length }} field{{ '' if g.fields|length == 1 else 's' }}</span></summary>
+  <dl class="facts three">{% for f in g.fields %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
+</details>
+{% endfor %}
+{%- endmacro %}

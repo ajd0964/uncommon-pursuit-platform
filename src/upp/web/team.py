@@ -52,6 +52,7 @@ from upp.service.voice import notes as voice_notes
 from upp.survey.poll import mine as polls_for
 from upp.survey.service import follow_ups as survey_follow_ups
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
+from upp.web.details import labels_for
 
 router = APIRouter(prefix="/team")
 
@@ -509,6 +510,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             d,
             **_base(d, "residents"),
             a=a,
+            labels=labels_for(d, "agreement", [agreement_id]).get(agreement_id, []),
             tz=prop["time_zone"],
             version=version,
             signers=signers,

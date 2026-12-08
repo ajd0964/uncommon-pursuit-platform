@@ -1,4 +1,4 @@
-"""The words each asset class uses for its own records (decision 0073).
+"""The words each asset class uses for its own records (decision 0074).
 
 One platform serves manufactured housing, multifamily, mixed use and hospitality, so a
 screen names a record the way that kind of property does: a home site and a resident at a
