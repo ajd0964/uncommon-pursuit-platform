@@ -22,7 +22,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from upp.config import is_production
 from upp.market import service as market
-from upp.web import compare
+from upp.web import compare, rail
 from upp.web.core import SCOPE_COOKIE, Door, page
 from upp.web.team import _base, team_door
 
@@ -456,6 +456,23 @@ def toggle_rail(request: Request, next: str | None = None):
     response.set_cookie(
         RAIL_COOKIE,
         "open" if closed else "closed",
+        max_age=365 * 86400,
+        secure=is_production(),
+        samesite="lax",
+        path="/team",
+    )
+    return response
+
+
+@router.get("/rail/fold")
+def fold_rail(request: Request, key: str = "", next: str | None = None):
+    """Fold or unfold one sidebar section or one page's sub-pages (decision 0039), for a
+    browser without script; console.js does the same in place."""
+    where = next if next and next.startswith("/team") and "//" not in next else "/team/portfolio"
+    response = RedirectResponse(where, status_code=303)
+    response.set_cookie(
+        rail.FOLD_COOKIE,
+        rail.flip(request.cookies.get(rail.FOLD_COOKIE), key),
         max_age=365 * 86400,
         secure=is_production(),
         samesite="lax",

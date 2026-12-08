@@ -45,3 +45,56 @@ def test_sidebar_folds_and_every_page_remembers(app):
     assert again.headers["location"] == "/team/portfolio"  # never leaves the console
     assert "upp_rail=open" in again.headers["set-cookie"]
     assert 'class="console inst"' in c.get("/team/community").text
+
+
+def test_sidebar_is_a_tree_that_folds_and_keeps_the_page_in_view_open(app):
+    """Decision 0039: sections fold, pages carry their sub-pages, the branch holding the
+    page in view is always drawn open, and every page opens the way the rail was left."""
+    c = TestClient(app, base_url="https://testserver")
+    assert c.post("/sign-in", data={"login": TEAM, "password": PASSWORD}).status_code == 200
+    page = c.get("/team/community/reviews").text
+    # The deepest page is current; its parent holds it and is drawn open.
+    assert '<a class="rail-only sub" href="/team/community/reviews" aria-current="page">' in page
+    assert 'href="/team/community" aria-current' not in page
+    assert (
+        'class="ritem holds"' in page
+        and 'aria-controls="rk-community" aria-expanded="true"' in page
+    )
+    # Trial Balance lives under /team/community/books but belongs to General Ledger.
+    books = c.get("/team/community/books").text
+    assert 'href="/team/community/books" aria-current="page"' in books
+    assert 'aria-controls="rk-ledger" aria-expanded="true"' in books
+    # Sub-pages start closed away from their branch; sections start open.
+    today = c.get("/team").text
+    assert 'aria-controls="rk-ledger" aria-expanded="false"' in today
+    assert 'aria-controls="rl-accounting" aria-expanded="true"' in today
+    # Fold a section and open a page's sub-pages without script; the cookie keeps both.
+    r = c.get("/team/rail/fold?key=accounting&next=/team", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/team"
+    assert "upp_rail_fold=accounting" in r.headers["set-cookie"]
+    c.get("/team/rail/fold?key=requests&next=/team", follow_redirects=False)
+    after = c.get("/team/residents").text
+    assert 'class="rgroup folded"' in after
+    assert 'aria-controls="rl-accounting" aria-expanded="false"' in after
+    assert 'aria-controls="rk-requests" aria-expanded="true"' in after
+    # The section holding the page in view opens even when folded.
+    assert 'aria-controls="rl-accounting" aria-expanded="true"' in c.get("/team/ledger").text
+    # Unknown keys and outside addresses change nothing.
+    odd = c.get("/team/rail/fold?key=nope&next=https://elsewhere.example/", follow_redirects=False)
+    assert odd.headers["location"] == "/team/portfolio"
+    assert "accounting" in odd.headers["set-cookie"] and "nope" not in odd.headers["set-cookie"]
+    # The phone tab bar keeps its five tabs: only rail-only links are hidden there.
+    for h in ("/team/sites", "/team/residents", "/team", "/team/requests", "/team/community"):
+        assert f'<a href="{h}"' in after
+
+
+def test_rail_tree_rules():
+    from upp.web import rail
+
+    assert rail.flip(None, "accounting") == "accounting"
+    assert rail.flip("accounting", "accounting") == ""
+    assert rail.flip("accounting.bogus", "ledger") == "accounting.ledger"
+    secs = rail.build("/team/unit-types/x", "sites", "", {"sites": 3}, [], "Kingsbrook")
+    units = next(e for s in secs for e in s["entries"] if e["key"] == "sites")
+    assert units["current"] and units["count"] == 3
+    assert next(s for s in secs if s["key"] == "property")["label"] == "Kingsbrook"

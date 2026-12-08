@@ -404,3 +404,28 @@
   .inst.rail-closed .shell { padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .inst .tabbar, .inst .shell { transition: none; } }
+
+/* Sidebar tree (decision 0039): sections fold, a page carries its sub-pages, and the branch
+   holding the page in view is drawn open. On the phone the tree flattens back to tabs. -- */
+.inst .tabbar a.fold { display: none; }
+@media (max-width: 1023px) {
+  .inst .tabbar .rgroup, .inst .tabbar .rlinks, .inst .tabbar .ritem, .inst .tabbar .rkids { display: contents; }
+}
+@media (min-width: 1024px) {
+  .inst .tabbar .rgroup, .inst .tabbar .rlinks, .inst .tabbar .ritem, .inst .tabbar .rkids { display: block; }
+  .inst .tabbar .rgroup a.section { display: flex; align-items: center; justify-content: space-between; height: auto; padding: 14px 16px 4px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--label); font-weight: 500; background: none; box-shadow: none; }
+  .inst .tabbar .rgroup:first-child a.section { padding-top: 6px; }
+  .inst .tabbar .rgroup a.section:hover { color: var(--plum); background: none; }
+  .inst .tabbar .rchev { display: block; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s ease; flex: none; }
+  .inst .tabbar .folded > a.section .rchev, .inst .tabbar .ritem.folded > a.fold .rchev { transform: rotate(-45deg); }
+  .inst .tabbar .rgroup.folded > .rlinks { display: none; }
+  .inst .tabbar .ritem { position: relative; }
+  .inst .tabbar .ritem a.fold { display: flex; align-items: center; justify-content: center; position: absolute; left: 1px; top: 0; width: 14px; height: 28px; padding: 0; color: var(--slate); background: none; box-shadow: none; }
+  .inst .tabbar .ritem a.fold:hover { color: var(--plum); background: none; }
+  .inst .tabbar .ritem a.fold .rchev { transform: translateY(-1px) rotate(45deg); }
+  .inst .tabbar .ritem.folded > .rkids { display: none; }
+  .inst .tabbar .ritem.holds.folded > a:first-child { color: var(--plum); font-weight: 600; }
+  .inst .tabbar a.sub { height: 26px; padding-left: 30px; font-size: 12px; color: var(--slate); }
+  .inst .tabbar a.sub[aria-current="page"] { color: var(--plum); }
+}
+@media (prefers-reduced-motion: reduce) { .inst .tabbar .rchev { transition: none; } }

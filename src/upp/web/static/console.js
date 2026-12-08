@@ -98,3 +98,45 @@
     flip();
   });
 })();
+
+// 4. The sidebar is a tree (decision 0039): a section label folds its section, the small
+//    arrow beside a page folds its sub-pages. The cookie lists only what differs from the
+//    default (sections open, sub-pages closed), matching upp.web.rail on the server.
+(function () {
+  "use strict";
+  var rail = document.getElementById("console-rail");
+  if (!rail) return;
+  var NAME = "upp_rail_fold";
+  function read() {
+    var m = document.cookie.match(/(?:^|;\s*)upp_rail_fold=([^;]*)/);
+    return m && m[1] ? m[1].split(".") : [];
+  }
+  function write(keys) {
+    document.cookie =
+      NAME + "=" + keys.sort().join(".") +
+      "; path=/team; max-age=31536000; samesite=lax" +
+      (location.protocol === "https:" ? "; secure" : "");
+  }
+  rail.addEventListener("click", function (e) {
+    var tog = e.target.closest ? e.target.closest("[data-fold]") : null;
+    if (!tog || !rail.contains(tog)) return;
+    e.preventDefault();
+    var box = tog.parentElement;
+    var folded = !box.classList.contains("folded");
+    box.classList.toggle("folded", folded);
+    tog.setAttribute("aria-expanded", folded ? "false" : "true");
+    var isSection = tog.classList.contains("section");
+    if (!isSection) {
+      var label = (tog.getAttribute("title") || "").replace(/^(Hide|Show) /, "");
+      var words = (folded ? "Show " : "Hide ") + label;
+      tog.setAttribute("title", words);
+      var sr = tog.querySelector(".sr-only");
+      if (sr) sr.textContent = words;
+    }
+    var key = tog.getAttribute("data-fold");
+    var differs = isSection ? folded : !folded;
+    var keys = read().filter(function (k) { return k && k !== key; });
+    if (differs) keys.push(key);
+    write(keys);
+  });
+})();

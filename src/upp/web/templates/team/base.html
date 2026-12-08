@@ -23,30 +23,25 @@
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
 <nav class="tabbar" id="console-rail" aria-label="Console">
-  <span class="section">Portfolio</span>
-  <a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview</a>
-  <a class="rail-only" href="/team/properties" {% if nav == 'properties' %}aria-current="page"{% endif %}>Properties<span class="count">{{ assets|length }}</span></a>
-  <a class="rail-only" href="/team/owners" {% if nav == 'owners' %}aria-current="page"{% endif %}>Owners{% if nc.get('owners') is not none %}<span class="count">{{ nc.owners }}</span>{% endif %}</a>
-  <a href="/team/sites" {% if nav == 'sites' %}aria-current="page"{% endif %}>Units{% if nc.get('sites') is not none %}<span class="count">{{ nc.sites }}</span>{% endif %}</a>
-  <a href="/team/residents" {% if nav == 'residents' %}aria-current="page"{% endif %}>Residents{% if nc.get('residents') is not none %}<span class="count">{{ nc.residents }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/vendors" {% if nav == 'vendors' %}aria-current="page"{% endif %}>Vendors{% if nc.get('vendors') is not none %}<span class="count">{{ nc.vendors }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/assets" {% if nav == 'assets' %}aria-current="page"{% endif %}>Assets{% if nc.get('equipment') is not none %}<span class="count">{{ nc.homes + nc.equipment }}</span>{% endif %}</a>
-  <span class="section">Operate</span>
-  <a href="/team" {% if nav == 'today' %}aria-current="page"{% endif %}>Today</a>
-  <a class="rail-only" href="/field">Field Mode</a>
-  <a class="rail-only" href="/team/walks" {% if nav == 'walks' %}aria-current="page"{% endif %}>Unit Inspections</a>
-  <a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Service{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/broadcasts" {% if nav == 'broadcasts' %}aria-current="page"{% endif %}>Broadcasts</a>
-  <a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
-  <span class="section">{{ prop.name if prop else 'Property' }}</span>
-  <a href="/team/community" {% if nav == 'community' %}aria-current="page"{% endif %}>Community</a>
-  <a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open Balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>
-  <span class="section">Accounting</span>
-  <a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General Ledger</a>
-  <a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial Balance</a>
-  <a class="rail-only" href="/team/card-payments" {% if nav == 'card_payments' %}aria-current="page"{% endif %}>Card Payments</a>
-  <span class="section">Insight</span>
-  <a class="rail-only" href="/team/reports" {% if nav == 'reports' %}aria-current="page"{% endif %}>Reports</a>
+  {% set back = request.url.path|urlencode %}
+  {% for sec in rail_tree(request.url.path, nav, request.cookies.get(rail_fold_cookie), nc, assets, prop.name if prop else None) %}
+  <div class="rgroup{% if not sec.open %} folded{% endif %}">
+    <a class="section" id="rs-{{ sec.key }}" href="/team/rail/fold?key={{ sec.key }}&amp;next={{ back }}" role="button" data-fold="{{ sec.key }}" aria-controls="rl-{{ sec.key }}" aria-expanded="{{ 'true' if sec.open else 'false' }}">{{ sec.label }}<i class="rchev" aria-hidden="true"></i></a>
+    <div class="rlinks" id="rl-{{ sec.key }}" role="group" aria-labelledby="rs-{{ sec.key }}">
+      {% for e in sec.entries %}
+      {% if e.children %}<div class="ritem{% if not e.open %} folded{% endif %}{% if e.holds %} holds{% endif %}">{% endif %}
+      <a{% if e.rail_only %} class="rail-only"{% endif %} href="{{ e.href }}"{% if e.current %} aria-current="page"{% endif %}>{{ e.label }}{% if e.count is not none %}<span class="count">{{ e.count }}</span>{% endif %}</a>
+      {% if e.children %}
+        <a class="fold" href="/team/rail/fold?key={{ e.key }}&amp;next={{ back }}" role="button" data-fold="{{ e.key }}" aria-controls="rk-{{ e.key }}" aria-expanded="{{ 'true' if e.open else 'false' }}" title="{{ 'Hide' if e.open else 'Show' }} pages under {{ e.label }}"><span class="sr-only">{{ 'Hide' if e.open else 'Show' }} pages under {{ e.label }}</span><i class="rchev" aria-hidden="true"></i></a>
+        <div class="rkids" id="rk-{{ e.key }}" role="group" aria-label="{{ e.label }}">
+          {% for k in e.children %}<a class="rail-only sub" href="{{ k.href }}"{% if k.current %} aria-current="page"{% endif %}>{{ k.label }}</a>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
   <div class="foot">
     <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>
   </div>
