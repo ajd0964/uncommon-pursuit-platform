@@ -1,0 +1,74 @@
+{% extends "team/base.html" %}
+{% block title %}{{ v.name }} · Terms And Bank{% endblock %}
+{% block main %}
+{% set bpill = {'ready': 'ok', 'cooling': 'attn', 'unverified': 'attn', 'none': 'attn'} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/vendors">Vendors</a><span>/</span><a href="/team/vendors/{{ v.id }}">{{ v.name }}</a><span>/</span><span aria-current="page">Terms And Bank</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Vendor · Payments</p>
+    <h1 class="serif">{{ v.name }}</h1>
+    <p class="facts-line"><span>Net <b>{{ v.net_days }}</b></span><span>W-9 <b>{{ 'on file' if v.w9_on_file else 'missing' }}</b></span><span class="pill {{ bpill[state] }}">{{ {'ready': 'Bank verified', 'cooling': 'Bank verified, waiting period', 'unverified': 'Bank not yet verified', 'none': 'No bank on file'}[state] }}</span>{% if v.network_enrolled %}<span>On the payables network</span>{% endif %}</p>
+  </div>
+  <div class="actions">{% if v.phone %}<a class="btn small quiet" href="tel:{{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="mailto:{{ v.email }}">Email</a>{% endif %}</div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'same' %}Someone other than the person who entered the account verifies it.{% elif problem == 'verify' %}Say who confirmed the account on the call. The vendor register needs a phone number from a source you already trust.{% elif problem == 'bank' %}The routing number is nine digits with a valid check digit; the account number is 4 to 17 digits; give the name on the account and how the details arrived.{% else %}Terms run from 0 to 90 days.{% endif %}</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard" id="bank">
+      <header><h2>Bank Account</h2><span class="mini">Sealed in the vault · only the last four are shown</span></header>
+      <div class="pbody">
+      {% if bank %}
+        <dl class="kv wide">
+          <div><dt>Account</dt><dd>{{ bank.account_type|capitalize }} ending {{ bank.last4 }} · routing <span class="mono">{{ bank.routing }}</span></dd></div>
+          <div><dt>Name on account</dt><dd>{{ bank.holder_name }}</dd></div>
+          <div><dt>Arrived</dt><dd>{{ sources[bank.source] }} · {{ bank.added_at|day('short') }} · {{ names.get(bank.added_by_party, '') }}</dd></div>
+          <div><dt>Verified</dt><dd>{% if bank.verified_at %}Called {{ bank.verified_phone }} {{ bank.verified_at|day('short') }} · {{ names.get(bank.verified_by_party, '') }} · {{ bank.verify_note }}; usable from {{ bank.usable_from|day('short') }}{% else %}Not yet{% endif %}</dd></div>
+        </dl>
+        {% if not bank.verified_at %}
+        <form class="grid-form one u-mt-12px" method="post" action="/team/payables/vendors/{{ v.id }}/bank/verify">
+          {% include "team/_csrf.html" %}
+          <p class="mini">Call the vendor at the number on the register, <b>{{ v.phone or 'none on file' }}</b>, never a number given with the change, and confirm the account ending {{ bank.last4 }}.</p>
+          <label class="field"><span class="label">Who confirmed it on the call</span><input class="input" name="note" required></label>
+          <div class="field"><button class="btn small" type="submit">Record The Call</button></div>
+        </form>
+        {% endif %}
+      {% else %}<p class="mini">No bank account on file. The vendor cannot be paid by direct ACH until one is entered and verified.</p>{% endif %}
+      </div>
+      <details class="pbody"><summary class="link small">{{ 'Replace the account' if bank else 'Add an account' }}</summary>
+        <form class="grid-form u-mt-12px" method="post" action="/team/payables/vendors/{{ v.id }}/bank">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Routing number</span><input class="input mono" name="routing" inputmode="numeric" maxlength="9" required autocomplete="off"></label>
+          <label class="field"><span class="label">Account number</span><input class="input mono" name="account" inputmode="numeric" maxlength="17" required autocomplete="off"></label>
+          <label class="field"><span class="label">Account type</span><select class="select" name="account_type"><option value="checking">Checking</option><option value="savings">Savings</option></select></label>
+          <label class="field"><span class="label">Name on the account</span><input class="input" name="holder_name" value="{{ v.name }}" required></label>
+          <label class="field"><span class="label">How it arrived</span><select class="select" name="source">{% for k, w in sources.items() %}<option value="{{ k }}">{{ w }}</option>{% endfor %}</select></label>
+          <div class="field span"><button class="btn small" type="submit">Put On File</button><span class="hint">The vendor is told at {{ v.email or 'its email on the register' }}; someone else then verifies it by calling.</span></div>
+        </form>
+      </details>
+    </section>
+    <section class="pcard">
+      <header><h2>Invoices</h2><span class="mini">Newest first</span></header>
+      {% if bills %}<table class="t"><thead><tr><th>Invoice</th><th>Dated</th><th>Due</th><th class="r">Amount</th><th>Stage</th></tr></thead><tbody>
+      {% for b in bills %}<tr><td><a class="n" href="/team/payables/invoices/{{ b.id }}">{{ b.number }}</a></td><td>{{ b.bill_date|day('short') }}</td><td>{{ b.due_on|day('short') }}</td><td class="r num">{{ b.amount|money }}</td><td>{{ words[b.status] }}</td></tr>{% endfor %}
+      </tbody></table>{% else %}<p class="pbody mini">No invoice from this vendor yet.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Terms</h2></header>
+      <form class="pbody grid-form one" method="post" action="/team/payables/vendors/{{ v.id }}/terms">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Pay within (days)</span><input class="input" name="net_days" type="number" min="0" max="90" value="{{ v.net_days }}"><span class="hint">Net 30 or faster is the standard (D07 §06)</span></label>
+        <label class="field"><span class="label">On the payables network</span><select class="select" name="network_enrolled"><option value="no">No: paid by check through the network</option><option value="yes" {% if v.network_enrolled %}selected{% endif %}>Yes: paid by ACH through the network</option></select></label>
+        <div class="field"><button class="btn small" type="submit">Save Terms</button></div>
+      </form>
+    </section>
+    {% if history|length > 1 %}
+    <section class="pcard">
+      <header><h2>Earlier Accounts</h2></header>
+      <ul class="pbody feed">{% for h in history if h.retired_at %}<li>Ending {{ h.last4 }} · {{ h.retired_why }} <span class="mini">{{ h.retired_at|day('short') }}</span></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

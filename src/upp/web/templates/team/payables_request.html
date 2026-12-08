@@ -1,0 +1,39 @@
+{% extends "team/base.html" %}
+{% block title %}Payment Request{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/payables">Accounts Payable</a><span>/</span><a href="/team/payables/requests">Payment Requests</a><span>/</span><span aria-current="page">{{ r.pay_on|day('short') }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Payment Request · {{ rail_words[r.rail] }}</p>
+    <h1 class="serif">Payments For {{ r.pay_on|day }}</h1>
+    <p class="facts-line"><span><b>{{ total|money }}</b> to {{ payments|selectattr('status', 'ne', 'cancelled')|list|length }} vendors</span><span>{{ run_words[r.status] }}</span></p>
+  </div>
+  <div class="actions">{% if r.file_sha256 and me.can('acct.vendor_payments', 'E') %}<a class="btn small quiet" href="/team/payables/requests/{{ r.id }}/file">Download ACH File</a>{% endif %}</div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'someone_other' %}Someone other than the person who requested this payment approves it.{% elif problem == 'bank' %}A vendor's bank account changed after payment was requested. Cancel the request and make it again.{% else %}That step is not open for this request now.{% endif %}</p>{% endif %}
+<section class="pcard flat">
+  <header><h2>Stages</h2></header>
+  <ol class="stages track">
+    <li class="done"><span class="n">4</span><span class="l">Payment Requested</span><span class="mini">{{ r.requested_at|day('short') }} · {{ names.get(r.requested_by_party, '') }}</span></li>
+    <li class="{{ 'done' if r.approved_at else ('now' if r.status == 'requested' else '') }}"><span class="n">5</span><span class="l">Payment Approved</span>{% if r.approved_at %}<span class="mini">{{ r.approved_at|day('short') }} · {{ names.get(r.approved_by_party, '') }}</span>{% endif %}</li>
+    <li class="{{ 'done' if r.issued_at else ('now' if r.status == 'approved' else '') }}"><span class="n">6</span><span class="l">Payment Issued</span>{% if r.issued_at %}<span class="mini">{{ r.issued_at|day('short') }} · {{ names.get(r.issued_by_party, '') }}</span>{% endif %}</li>
+    <li class="{{ 'done' if r.paid_on else ('now' if r.status == 'issued' else '') }}"><span class="n">7</span><span class="l">Marked Paid</span>{% if r.paid_on %}<span class="mini">{{ r.paid_on|day('short') }}</span>{% endif %}</li>
+  </ol>
+  <div class="pbody actions-row">
+    {% if r.status == 'requested' %}<form method="post" action="/team/payables/requests/{{ r.id }}/approve">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Approve Payment</button></form>{% endif %}
+    {% if r.status == 'approved' %}<form method="post" action="/team/payables/requests/{{ r.id }}/issue">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Issue Payment</button></form>{% endif %}
+    {% if r.status == 'issued' %}<form method="post" action="/team/payables/requests/{{ r.id }}/paid">{% include "team/_csrf.html" %}<label class="mini">Left the account on <input class="input" type="date" name="on" value="{{ today }}"></label> <button class="btn small" type="submit">Mark Paid</button></form>{% endif %}
+    {% if r.status in ('requested', 'approved') %}<form method="post" action="/team/payables/requests/{{ r.id }}/cancel">{% include "team/_csrf.html" %}<input class="input" name="why" placeholder="Why it is cancelled" required> <button class="btn small quiet" type="submit">Cancel Request</button></form>{% endif %}
+  </div>
+  {% if r.file_sha256 %}<p class="pbody mini">Nacha file SHA-256 <span class="mono">{{ r.file_sha256 }}</span>{% if r.acknowledgment %} · bank acknowledgment <span class="mono">{{ r.acknowledgment }}</span>{% endif %}. The file is never stored; it is rebuilt from the vault and checked against this hash.</p>{% endif %}
+</section>
+<section class="pcard flat">
+  <header><h2>Payments</h2><span class="mini">One per vendor</span></header>
+  <table class="t"><thead><tr><th>Vendor</th><th>Invoices</th><th class="r">Amount</th><th>Method</th><th class="hp">Trace</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for p in payments %}<tr><td><a class="n" href="/team/payables/vendors/{{ p.vendor_id }}">{{ p.vendor_name }}</a></td><td class="wrap">{{ p.invoices }}</td><td class="r num">{{ p.amount|money }}</td>
+    <td>{% if p.method %}{{ method_words[p.method] }}{% if p.bank_last4 %} · ending {{ p.bank_last4 }}{% endif %}{% else %}—{% endif %}</td>
+    <td class="hp mono">{{ p.trace_number or '' }}</td><td>{{ p.status|capitalize }}{% if p.return_code %} {{ p.return_code }}{% endif %}</td>
+    <td>{% if p.status in ('issued', 'paid') %}<details><summary class="link small">Returned</summary><form method="post" action="/team/payables/requests/{{ r.id }}/payments/{{ p.id }}/return">{% include "team/_csrf.html" %}<select class="select" name="code">{% for c, w in return_codes.items() %}<option value="{{ c }}">{{ c }} · {{ w }}</option>{% endfor %}</select><input class="input" type="date" name="on" value="{{ today }}"><button class="btn small quiet" type="submit">Record Return</button></form></details>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

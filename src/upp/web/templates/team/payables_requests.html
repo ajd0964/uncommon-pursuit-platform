@@ -1,0 +1,41 @@
+{% extends "team/base.html" %}
+{% block title %}Payment Requests{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/payables">Accounts Payable</a><span>/</span><span aria-current="page">Payment Requests</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Accounting · Stages 4 To 7</p>
+    <h1 class="serif">Payment Requests</h1>
+    <p class="facts-line">{% if o %}<span>Pays by <b>{{ rail_words[o.rail] }}</b>{% if o.rail == 'network' %} ({{ o.network_name }}){% endif %}</span><span>{% if o.connected %}Connected{% else %}<span class="pill">Simulated · no money moves</span>{% endif %}</span>{% else %}<span>Payment settings are not set yet</span>{% endif %}</p>
+  </div>
+  <div class="actions"><a class="btn small quiet" href="/team/payables/settings">Payment Settings</a></div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'refused' or problem == 'only' %}No entered invoice is ready to pay for that date. Each vendor below says what it needs.{% else %}That could not be done.{% endif %}</p>{% endif %}
+{% if not o %}<p class="note guidance">Set how this property pays its vendors before requesting payment. <a class="link" href="/team/payables/settings">Payment Settings</a></p>{% else %}
+<section class="pcard">
+  <header><h2>Request Payment</h2><span class="mini">Stage 4 · entered invoices due by {{ lead }} days after the pay date</span></header>
+  <form class="fbar" method="get" action="/team/payables/requests">
+    <label><span class="k">Pay date</span><input type="date" name="pay_on" value="{{ pay_on }}"></label>
+    <button class="btn quiet small" type="submit">Show</button>
+  </form>
+  {% if groups %}
+  <table class="t"><thead><tr><th>Vendor</th><th>Invoices</th><th class="r">Amount</th><th>Paid to</th><th>Ready</th></tr></thead><tbody>
+  {% for g in groups %}<tr><td><a class="n" href="/team/payables/vendors/{{ g.vendor_id }}">{{ g.vendor_name }}</a></td>
+    <td class="wrap">{% for b in g.bills %}<a href="/team/payables/invoices/{{ b.id }}">{{ b.number }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    <td class="r num">{{ g.total|money }}</td>
+    <td>{% if o.rail == 'network' %}{{ 'Network: ACH' if g.network_enrolled else 'Network: check' }}{% elif g.bank and g.bank.last4 %}Account ending {{ g.bank.last4 }}{% else %}—{% endif %}</td>
+    <td>{% if g.stop %}<span class="pill attn">{{ g.stop }}</span>{% else %}<span class="pill ok">Ready</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <form class="pbody" method="post" action="/team/payables/requests">{% include "team/_csrf.html" %}<input type="hidden" name="pay_on" value="{{ pay_on }}"><button class="btn small" type="submit" {% if not ready %}disabled{% endif %}>Request Payment of {{ ready|money }}</button> <span class="hint">Someone other than you approves it.</span></form>
+  {% else %}<p class="pbody mini">No entered invoice falls due by then.</p>{% endif %}
+</section>
+{% endif %}
+<section class="pcard flat">
+  <header><h2>Requests</h2><span class="mini">Newest first</span></header>
+  {% if runs %}
+  <table class="t"><thead><tr><th>Pay date</th><th class="hp">Property</th><th>Rail</th><th class="r">Payments</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>
+  {% for r in runs %}<tr><td><a class="n" href="/team/payables/requests/{{ r.id }}">{{ r.pay_on|day('short') }}</a></td><td class="hp"><span class="code">{{ r.shortcode }}</span></td><td>{{ rail_words[r.rail] }}</td><td class="r">{{ r.payments }}</td><td class="r num">{{ r.total|money }}</td><td>{{ run_words[r.status] }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="pbody mini">No payment has been requested yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -523,3 +523,19 @@
 .inst ul.contacts li a { text-decoration: none; min-width: 0; }
 @media (max-width: 1023px) { .inst ul.contacts .reach { flex: 1 1 100%; } }
 .inst details.more-widgets summary { cursor: pointer; }
+
+/* The seven stages of a vendor invoice (decision 0047) */
+.inst ol.stages { list-style: none; margin: 0; padding: 10px 14px 14px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; counter-reset: none; }
+.inst ol.stages li { min-width: 0; }
+.inst ol.stages a, .inst ol.stages.track li { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--rule-2, #E6E2DA); border-radius: 6px; color: inherit; text-decoration: none; }
+.inst ol.stages a:hover, .inst ol.stages a[aria-current="page"] { border-color: var(--plum); box-shadow: inset 0 -2px 0 var(--plum); }
+.inst ol.stages .n { font-size: 11px; font-weight: 600; color: var(--plum); }
+.inst ol.stages .l { font-size: 12.5px; font-weight: 600; }
+.inst ol.stages b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.inst ol.stages.track li.done { background: #F6F3FA; border-color: var(--plum-soft); }
+.inst ol.stages.track li.now { border-color: var(--plum); box-shadow: inset 0 -2px 0 var(--plum); }
+.inst ol.stages.track { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.inst .actions-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.inst .actions-row form { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 760px) { .inst ol.stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .inst form.grid-form.one { grid-template-columns: 1fr; } }
