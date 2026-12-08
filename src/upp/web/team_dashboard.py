@@ -173,7 +173,45 @@ def c_amenities(f: Figures):
     return {"rows": rows[:6], "deposits_due": due}
 
 
+# Maintenance (decisions 0043 to 0045): preventive work, parts, purchase orders. -------------
+
+
+def k_pm_overdue(f: Figures):
+    from upp.service import pm
+
+    rows = pm.schedule(f.d.session, f.ids, _local_today(f))
+    late = sum(1 for r in rows if r["state"] == "overdue")
+    due = sum(1 for r in rows if r["state"] in ("due", "open"))
+    return str(late), f"{due} open or due now", "/team/maintenance?show=overdue"
+
+
+def k_parts_reorder(f: Figures):
+    from upp.supply import stock
+
+    rows = [r for r in stock.stock(f.d.session, f.ids) if r["suggest"] > 0]
+    out = sum(1 for r in rows if r["state"] == "out")
+    return str(len(rows)), f"{out} out of stock", "/team/maintenance/parts#reorder"
+
+
+def k_po_waiting(f: Figures):
+    from upp.supply import orders
+
+    rows = orders.orders(f.d.session, f.ids, ("pending",))
+    total = sum((r["total"] for r in rows), ZERO)
+    return str(len(rows)), f"{_money(total)} waiting", "/team/maintenance/orders?show=pending"
+
+
+def _local_today(f: Figures):
+    from upp.web.team import _today, properties
+
+    props = properties(f.d)
+    return _today(props[0]["time_zone"]) if props else datetime.now(ZoneInfo("UTC")).date()
+
+
 KPIS: dict[str, Callable[[Figures], tuple]] = {
+    "k.pm_overdue": k_pm_overdue,
+    "k.parts_reorder": k_parts_reorder,
+    "k.po_waiting": k_po_waiting,
     "k.occupancy": k_occupancy,
     "k.vacant": k_vacant,
     "k.noi": k_noi,
@@ -354,7 +392,60 @@ def c_recovery(f: Figures):
     return {"rows": [dict(r) for r in rows]}
 
 
+def c_preventive(f: Figures):
+    """Preventive work overdue, open or due, overdue first (decision 0042)."""
+    from upp.service import pm
+    from upp.web.team_assets import KIND_WORDS
+
+    rows = [
+        r
+        for r in pm.schedule(f.d.session, f.ids, _local_today(f))
+        if r["state"] in ("overdue", "open", "due")
+    ]
+    for r in rows:
+        r["piece"] = pm.piece_name(r, KIND_WORDS)
+    return {"rows": rows[:8], "count": len(rows)}
+
+
+def c_equipment(f: Figures):
+    """Community equipment whose planning life ends within two years, past life first."""
+    from upp.service import pm
+    from upp.web.team_assets import KIND_WORDS
+
+    today = _local_today(f)
+    fc = pm.forecast(f.d.session, f.ids, today)
+    rows = [p for y in fc["years"][:3] for p in y["pieces"]]
+    rows.sort(key=lambda r: r["life_ends"])
+    for r in rows:
+        r["kind_words"] = KIND_WORDS.get(r["kind"], r["kind"])
+    return {"rows": rows[:8], "total": sum((r["replacement_cost"] or ZERO for r in rows), ZERO)}
+
+
+def c_parts(f: Figures):
+    """Stock lines at or below their reorder point, out of stock first (decision 0043)."""
+    from upp.supply import stock
+
+    order = {"out": 0, "short": 1, "reorder": 2}
+    rows = [r for r in stock.stock(f.d.session, f.ids) if r["suggest"] > 0]
+    rows.sort(key=lambda r: (order.get(r["state"], 3), r["name"]))
+    return {"rows": rows[:8], "count": len(rows)}
+
+
+def c_orders(f: Figures):
+    """Open purchase orders, those waiting for approval first (decision 0044)."""
+    from upp.supply import orders
+
+    rows = orders.orders(f.d.session, f.ids, ("pending", "approved", "ordered", "received"))
+    rank = {"pending": 0, "received": 1, "approved": 2, "ordered": 3}
+    rows.sort(key=lambda r: rank[r["status"]])
+    return {"rows": rows[:8]}
+
+
 CARDS: dict[str, Callable[[Figures], dict]] = {
+    "c.preventive": c_preventive,
+    "c.equipment": c_equipment,
+    "c.parts": c_parts,
+    "c.orders": c_orders,
     "c.watch": c_watch,
     "c.assets": c_assets,
     "c.properties": c_properties,
