@@ -300,6 +300,20 @@ FLASHES: dict[str, tuple[str, str]] = {
     ),
     "legal_exists": ("guidance", "This lease already has an open matter. Record its next step."),
     "legal_none": ("guidance", "There is no open matter on this lease. Record the notice first."),
+    "promise_recorded": (
+        "ok",
+        "Promise recorded. It shows as kept once payments reach the amount by the day promised.",
+    ),
+    "promise_withdrawn": ("ok", "Promise withdrawn, with its reason on the record."),
+    "promise_incomplete": (
+        "guidance",
+        "A promise needs its amount, the day it will be paid by, and how it was made.",
+    ),
+    "promise_window": (
+        "guidance",
+        "The day promised is today or within the next 45 days.",
+    ),
+    "promise_withdraw_why": ("guidance", "Say why the promise is withdrawn."),
     "billed": ("ok", "Rent is billed for the month."),
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),

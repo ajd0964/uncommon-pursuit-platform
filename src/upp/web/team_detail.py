@@ -16,6 +16,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import text
 
+from upp.agreement.promise import STATUS_WORDS as PROMISE_WORDS
+from upp.agreement.promise import current as current_promise
+from upp.agreement.promise import promises as promises_for
+from upp.agreement.promise import status_of
 from upp.web.core import Door, form_of, go, page
 from upp.web.team import (
     RESIDENTS_SQL,
@@ -771,6 +775,13 @@ def open_balance(d: Door) -> dict:
         r["last_paid_on"] = f.get("last_paid_on")
         r["shortcode"] = f.get("shortcode")
         r["former"] = not r["site"] or r["status"] == "ended"
+    tz = {p["id"]: _today_at(p) for p in properties(d)}
+    today = min(tz.values()) if tz else date.today()
+    promised = current_promise(promises_for(d.session, [r["id"] for r in owing], today))
+    for r in owing:
+        r["promise"] = promised.get(r["id"])
+        if r["promise"] and r["property_id"] in tz:  # status on the community's own day
+            r["promise"]["status"] = status_of(r["promise"], tz[r["property_id"]])
     owed = aged["owed"]
     former = [r for r in owing if r["former"]]
     credits = sum((r["balance"] for r in credit), ZERO)
@@ -796,6 +807,16 @@ def open_balance(d: Door) -> dict:
             "Balances carried in at conversion",
             sum(1 for r in owing if r["aged"]["carried"]),
             "/team/balances?show=carried",
+        ),
+        (
+            "Promises due today or open",
+            sum(1 for r in owing if r["promise"] and r["promise"]["status"] in ("open", "due")),
+            "/team/balances?show=promised",
+        ),
+        (
+            "Promises broken",
+            sum(1 for r in owing if r["promise"] and r["promise"]["status"] == "broken"),
+            "/team/balances?show=broken",
         ),
         ("Households in credit, to review for refund", len(credit), None),
     ]
@@ -826,6 +847,9 @@ SHOW = {
     "former": lambda r: r["former"],
     "two_months": lambda r: r["months"] is not None and r["months"] >= 2,
     "carried": lambda r: r["aged"]["carried"] > 0,
+    "promised": lambda r: bool(r["promise"]) and r["promise"]["status"] in ("open", "due"),
+    "broken": lambda r: bool(r["promise"]) and r["promise"]["status"] == "broken",
+    "no_promise": lambda r: not r["promise"] or r["promise"]["status"] == "broken",
 }
 
 
@@ -864,6 +888,7 @@ def balances(request: Request, q: str = "", show: str = "all"):
             show=show if show in SHOW else "all",
             shown_total=sum((r["balance"] for r in shown), ZERO),
             status_words=STATUS_WORDS,
+            promise_words=PROMISE_WORDS,
             buckets=[(k, label) for k, label, *_ in AGE_BUCKETS],
         )
 
@@ -893,6 +918,10 @@ def balances_csv(request: Request, q: str = "", show: str = "all"):
                 "Months owed",
                 "Last payment",
                 "Last payment on",
+                "Promise",
+                "Promise amount",
+                "Promised by",
+                "Received toward promise",
             ]
         )
         for r in rows:
@@ -910,6 +939,10 @@ def balances_csv(request: Request, q: str = "", show: str = "all"):
                     "" if r["months"] is None else f"{r['months']:.1f}",
                     "" if r["last_paid"] is None else f"{r['last_paid']:.2f}",
                     r["last_paid_on"] or "",
+                    PROMISE_WORDS[r["promise"]["status"]] if r["promise"] else "",
+                    f"{r['promise']['amount']:.2f}" if r["promise"] else "",
+                    r["promise"]["promised_on"] if r["promise"] else "",
+                    f"{r['promise']['paid_toward']:.2f}" if r["promise"] else "",
                 ]
             )
         # The asset screens always show one asset (decision 0016 scope).

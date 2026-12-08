@@ -3,12 +3,13 @@
 {% block title %}{{ a.names or a.reference }}{% endblock %}
 {% block main %}
 {% set monthly_safe = monthly if monthly else none %}
+{% set promise_pill = {"open": "attn", "due": "attn", "kept": "ok", "broken": "urgent", "replaced": "", "withdrawn": ""} %}
 <nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/scope/{{ a.property_id }}?next=/team/community">{{ a.shortcode }}</a><span>/</span><a href="/team/residents">Households</a><span>/</span><span aria-current="page">{% if a.site %}Home site {{ a.site }}{% else %}{{ a.reference }}{% endif %}</span></nav>
 <header class="ph">
   <div>
     <p class="eyebrow">Household{% if a.site %} · home site {{ a.site }}{% endif %}</p>
     <h1 class="serif">{{ a.names or a.reference }}</h1>
-    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if legal %}<a class="pill urgent" href="#legal">Eviction · {{ stage_words[legal.stage] }}{% if legal.stage == 'hearing_set' %} {{ legal.on_date|day('short') }}{% endif %}</a>{% endif %}{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span></p>
+    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if legal %}<a class="pill urgent" href="#legal">Eviction · {{ stage_words[legal.stage] }}{% if legal.stage == 'hearing_set' %} {{ legal.on_date|day('short') }}{% endif %}</a>{% endif %}{% if promise %}<a class="pill {{ promise_pill[promise.status] }}" href="#promise">{% if promise.status == 'broken' %}Promise broken · {{ promise.promised_on|day('short') }}{% elif promise.status == 'kept' %}Promise kept{% else %}Promised {{ promise.amount|money }} by {{ promise.promised_on|day('short') }}{% endif %}</a>{% endif %}{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span></p>
   </div>
   <div class="actions no-print">
     <div class="reach" role="group" aria-label="Reach the household">
@@ -123,6 +124,37 @@
         <div><dt>Each month</dt><dd>{{ monthly|money }}</dd></div>
         <div><dt>Deposit held</dt><dd>{{ deposit|money if deposit else '$0.00' }}</dd></div>
       </dl>
+      <div class="promise" id="promise">
+        <header class="subhead"><h3>Promise to pay</h3>{% if promise %}<span class="pill {{ promise_pill[promise.status] }}">{{ promise_words[promise.status] }}</span>{% endif %}</header>
+        {% if promise %}
+        <p class="pline"><b>{{ promise.amount|money }}</b> by <b>{{ promise.promised_on|day }}</b></p>
+        <svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{ promise.paid_toward|money }} of {{ promise.amount|money }} received"><rect class="track" x="0" y="0" width="100" height="6"/><rect class="fill" x="0" y="0" height="6" width="{{ '%.2f'|format([100 * promise.paid_toward / promise.amount, 100]|min) }}"/></svg>
+        <p class="mini">{{ promise.paid_toward|money }} received toward it{% if promise.short > 0 %} · {{ promise.short|money }} to go{% endif %} · made {{ promise.made_on|day('short') }} by {{ promise_channel_words[promise.channel]|lower }}{% if promise.their_words %} · &ldquo;{{ promise.their_words }}&rdquo;{% endif %}</p>
+        {% else %}<p class="mini">No promise on file.</p>{% endif %}
+        {% if promises|length > 1 or (promises and not promise) %}
+        <details><summary class="link small">Earlier promises ({{ promises|length - (1 if promise else 0) }})</summary>
+          <table class="t compact u-mt-6px"><tbody>{% for p in promises if not promise or p.id != promise.id %}<tr><td>{{ p.amount|money }} by {{ p.promised_on|day('short') }}</td><td class="r"><span class="pill {{ promise_pill[p.status] }}">{{ promise_words[p.status] }}</span></td></tr>{% endfor %}</tbody></table>
+        </details>{% endif %}
+        {% if a.balance > 0 and a.status not in ('ended', 'cancelled') %}
+        <details><summary class="link small">{{ 'Record a new promise' if promise else 'Record a promise' }}</summary>
+          <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/promise">
+            {% include "team/_csrf.html" %}
+            <label class="field"><span class="label">Amount</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) }}" required></label>
+            <label class="field"><span class="label">Will be paid by</span><input class="input" type="date" name="promised_on" min="{{ today_local.isoformat() }}" max="{{ promise_latest.isoformat() }}" required><span class="hint">Today or within 45 days. Payments recorded from now through that day count toward it.</span></label>
+            <label class="field"><span class="label">How it was made</span><select class="select" name="channel">{% for k, l in promise_channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">In their words</span><input class="input" name="their_words" autocomplete="off"><span class="hint">Optional</span></label>
+            <div class="field"><button class="btn small" type="submit">Record promise</button></div>
+          </form>
+        </details>{% endif %}
+        {% if promise and promise.status in ('open', 'due', 'broken') %}
+        <details><summary class="link small">Withdraw this promise</summary>
+          <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/promise/{{ promise.id }}/withdraw">
+            {% include "team/_csrf.html" %}
+            <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"></label>
+            <div class="field"><button class="btn small quiet" type="submit">Withdraw</button></div>
+          </form>
+        </details>{% endif %}
+      </div>
       {% if can_take_payment and a.status != 'ended' %}
       <details class="pbody">
         <summary class="link small">Record a payment</summary>
