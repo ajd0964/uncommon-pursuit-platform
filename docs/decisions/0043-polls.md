@@ -28,6 +28,8 @@ Not yet traced: no cohort citation names polls specifically. The resident-app te
 7. **Live results.** The poll screen shows each choice's count and share, the response rate, how each person was reached and how they answered, and every answer with the person's name and home site. It refreshes every 30 seconds while the poll is open. `survey.poll_tally` is not granted to anyone. The team reaches it through `poll_tally_mine` for its own properties, and a respondent reaches it through `poll_tally_mine` or `poll_tally_link`, only after answering and only when the team shows results.
 8. **On the record.** Each answer appears on the household timeline as "Poll answered", with the choice and "by text reply" where it applies. The rail gains **Polls** under Insight, with the count of open polls. The Broadcasts screen points to polls for any question that needs counted answers.
 
+9. **Rights** (decision 0040). Polls is its own feature, `insight.polls` (F11.11, View, Add, Edit, Delete; Delete means closing a poll early or discarding a draft). `/team/polls` is guarded by it, and Close Now and Discard post to `/retire` and `/withdraw` so they need Delete. The rail entry shows only to those with View. Answering a poll the team was asked is open to every team member, on Today as well as on the Polls screen.
+
 ## Rulings held for the owner's veto
 
 - A poll is open at most **60 days**; the form suggests **7**.
@@ -36,6 +38,7 @@ Not yet traced: no cohort citation names polls specifically. The resident-app te
 - A poll **does not count** toward the 14-day survey gap.
 - A text reply of one number answers the person's **newest** open text poll. With two open, the next number answers the older one.
 - Team polls are answered **in the console only**, with no text or email.
+- Property Manager holds all four rights on Polls; Community Ambassador may view and send (Add); other team roles view through their Insight grant.
 - Who a poll asks is fixed at its first save. Switching between residents and the team starts a fresh draft.
 
 ## Not in this change

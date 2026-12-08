@@ -94,7 +94,11 @@ async def answer(request: Request, invitation_id: uuid.UUID):
             sv.submit_mine(d.session, invitation_id, sv.answers_from_form(form, [q]))
         except sv.SurveyRefused as why:
             return _list(request, d, problem=str(why), code=422)
-    return go(f"{HOME}/{inv['survey_id']}", "poll_answered")
+        # From Today the answer stays on Today; anyone may answer, not everyone sees results.
+        back = form.get("back") or ""
+        if not back.startswith("/team"):
+            back = f"{HOME}/{inv['survey_id']}" if d.can("insight.polls") else "/team"
+    return go(back, "poll_answered")
 
 
 # One poll ------------------------------------------------------------------------------------
@@ -214,7 +218,7 @@ async def send_it(request: Request, poll_id: uuid.UUID):
     return go(f"{HOME}/{poll_id}", "poll_sent")
 
 
-@router.post("/polls/{poll_id}/close")
+@router.post("/polls/{poll_id}/retire")
 async def close(request: Request, poll_id: uuid.UUID):
     with team_door(request) as d:
         await form_of(request, d)
@@ -227,7 +231,7 @@ async def close(request: Request, poll_id: uuid.UUID):
     return go(f"{HOME}/{poll_id}", "poll_closed")
 
 
-@router.post("/polls/{poll_id}/discard")
+@router.post("/polls/{poll_id}/withdraw")
 async def discard(request: Request, poll_id: uuid.UUID):
     with team_door(request) as d:
         await form_of(request, d)

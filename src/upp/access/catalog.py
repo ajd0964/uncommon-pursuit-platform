@@ -384,6 +384,18 @@ FEATURES: tuple[Feature, ...] = (
         "partial",
         "VAE",
     ),
+    # Built by the front desk PR (decision 0041).
+    _f(
+        "service.frontdesk",
+        "Service And Maintenance",
+        "Front Desk: Packages, Guests And Shift Log",
+        T,
+        "F06.09",
+        "live",
+        "VAED",
+        "closes a package or withdraws a guest pass",
+        route="/team/front-desk",
+    ),
     _f(
         "service.housekeeping",
         "Service And Maintenance",
@@ -548,6 +560,30 @@ FEATURES: tuple[Feature, ...] = (
         "live",
         "V",
         route="/team/reports",
+    ),
+    # Surveys feed the audience scores (F11.02): built by the surveys thread (decision 0039).
+    _f(
+        "insight.surveys",
+        "Insight",
+        "Resident And Guest Surveys",
+        T,
+        "F11.02",
+        "live",
+        "VAED",
+        "closes a survey",
+        route="/team/surveys",
+    ),
+    # Polls: one question to a group, live results (decision 0043, built on the surveys).
+    _f(
+        "insight.polls",
+        "Insight",
+        "Polls",
+        T,
+        "F11.11",
+        "live",
+        "VAED",
+        "closes a poll early or discards a draft",
+        route="/team/polls",
     ),
     _f(
         "insight.activity",
@@ -765,3 +801,64 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
         if door is None or f.door == door:
             out.setdefault(f.module, []).append(f)
     return list(out.items())
+
+
+# Which feature guards each team path (decision 0038). The first pattern that matches wins,
+# so the more specific come first. A GET needs View; a POST that retires, removes or
+# withdraws needs Delete; any other POST needs Add or Edit. Paths no pattern names (Today,
+# search, the scope selector, documents and photos) are open to every team member; the
+# records behind them stay under row-level security.
+GUARDS: tuple[tuple[str, str], ...] = (
+    (r"^/team/admin/roles", "admin.roles"),
+    (r"^/team/residents/[^/]+/(promise)", "residents.promises"),
+    (r"^/team/residents/[^/]+/legal", "residents.legal"),
+    (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),
+    (r"^/team/leases/", "leasing.leases"),
+    (r"^/team/residents/[^/]+/(call|message|preference)", "comms.messages"),
+    (r"^/team/residents/[^/]+/activity", "residents.timeline"),
+    (r"^/team/residents/[^/]+/request", "service.requests"),
+    (r"^/team/residents", "residents.households"),
+    (r"^/team/requests/[^/]+/recovery", "service.recovery"),
+    (r"^/team/requests", "service.requests"),
+    (r"^/team/walks", "service.inspections"),
+    (r"^/team/vendors", "service.vendors"),
+    (r"^/team/broadcasts", "comms.broadcasts"),
+    (r"^/team/billing", "acct.billing"),
+    (r"^/team/balances", "residents.collections"),
+    (r"^/team/ledger", "acct.gl"),
+    (r"^/team/community/books", "acct.trial_balance"),
+    (r"^/team/community/statement", "acct.gl"),
+    (r"^/team/community/market", "portfolio.market"),
+    (r"^/team/community/reviews", "portfolio.reviews"),
+    (r"^/team/community", "portfolio.properties"),
+    (r"^/team/card-payments/(onboarding|rules)", "pay.merchant"),
+    (r"^/team/card-payments/[^/]+/refund", "pay.refunds"),
+    (r"^/team/card-payments", "pay.card"),
+    (r"^/team/sitemap", "units.sitemap"),
+    (r"^/team/unit-types", "units.types"),
+    (r"^/team/sites", "units.sites"),
+    (r"^/team/assets", "units.equipment"),
+    (r"^/team/owners", "portfolio.owners"),
+    (r"^/team/properties", "portfolio.properties"),
+    (r"^/team/portfolio", "portfolio.overview"),
+    (r"^/team/reports", "insight.reports"),
+    (r"^/team/surveys", "insight.surveys"),
+    # Answering a poll the team was asked is open to every team member (decision 0043).
+    (r"^/team/polls(?!/answer/)", "insight.polls"),
+    (r"^/team/front-desk", "service.frontdesk"),
+    (r"^/field", "service.field"),
+)
+
+
+def guard_for(path: str, method: str) -> tuple[str, str] | None:
+    """(feature, rights any of which suffice) for a team request, or None if open."""
+    import re
+
+    for pattern, key in GUARDS:
+        if re.match(pattern, path):
+            if method in ("GET", "HEAD"):
+                return key, "V"
+            if re.search(r"/(retire|remove|withdraw)$", path):
+                return key, "D"
+            return key, "AE"
+    return None

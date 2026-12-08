@@ -360,7 +360,7 @@ def test_portal_answer_and_close(world):
     c = client(world)
     page = c.get(f"/team/polls/{pid}").text
     assert (
-        c.post(f"/team/polls/{pid}/close", data={"csrf": csrf(page)}, follow_redirects=False)
+        c.post(f"/team/polls/{pid}/retire", data={"csrf": csrf(page)}, follow_redirects=False)
         .headers["location"]
         .endswith("done=poll_closed")
     )
@@ -389,3 +389,47 @@ def test_team_poll_answered_in_the_console(world):
     detail = c.get(r.headers["location"]).text
     assert "Wednesday" in detail and "The community&#39;s team" in detail
     assert "monthly team lunch" not in c.get("/team/polls").text.split("Every Poll")[0]
+
+
+def test_rights_gate_the_polls_screen_but_anyone_answers_from_today(world):
+    """Roles And Permissions (decision 0040): Polls is a feature with its own rights."""
+    c = client(world)
+    assert 'href="/team/polls"' in c.get("/team").text
+    pid, _ = _poll(
+        world,
+        "Coffee or tea at the lineup?",
+        choices=("Coffee", "Tea"),
+        channel="portal",
+        kind="team",
+    )
+
+    def grant(on: bool):
+        with world["plain"].begin() as cx:
+            cx.execute(
+                text(
+                    "UPDATE access.grant g SET enabled = :on FROM access.role r "
+                    "WHERE r.id = g.role_id AND r.key = 'property_manager' "
+                    "AND g.feature_key = 'insight.polls'"
+                ),
+                {"on": on},
+            )
+
+    grant(False)
+    try:
+        today = c.get("/team").text
+        assert 'href="/team/polls"' not in today
+        assert c.get("/team/polls").status_code == 403
+        assert c.get(f"/team/polls/{pid}").status_code == 403
+        m = re.search(
+            r'action="/team/polls/answer/([0-9a-f-]+)">.*?name="(q_[0-9a-f-]+)" value="Tea"',
+            today,
+            re.S,
+        )
+        r = c.post(
+            f"/team/polls/answer/{m.group(1)}",
+            data={"csrf": csrf(today), m.group(2): "Tea", "back": "/team"},
+            follow_redirects=False,
+        )
+        assert r.status_code == 303 and r.headers["location"] == "/team?done=poll_answered"
+    finally:
+        grant(True)

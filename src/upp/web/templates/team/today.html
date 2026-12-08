@@ -34,11 +34,13 @@
         </a></li>
         {% endfor %}
         {% for a in polls_for_me %}
-        <li><a class="item" href="/team/polls">
+        <li><div class="item stackable">
           <span class="what"><span class="title"><span class="dot soft"></span>A poll for the team · {{ a.prompt|truncate(80) }}</span>
-            <span class="meta">One question, one tap</span></span>
-          <span class="end small">Open until {{ a.expires_on|day('short') }}<span class="chev"></span></span>
-        </a></li>
+            <span class="meta">One tap to answer · open until {{ a.expires_on|day('short') }}</span></span>
+          <form class="end actions poll-picks" method="post" action="/team/polls/answer/{{ a.invitation_id }}">{% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team">
+            {% for c in (['Yes', 'No'] if a.kind == 'confirm' else a.choices) %}<button class="btn quiet small" type="submit" name="q_{{ a.id }}" value="{{ c|lower if a.kind == 'confirm' else c }}">{{ c }}</button>{% endfor %}
+          </form>
+        </div></li>
         {% endfor %}
         {% for w in welcome %}
         <li><div class="item stackable">

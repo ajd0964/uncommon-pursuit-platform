@@ -11,8 +11,8 @@
       {% if st != 'draft' %}<span>To <b>{{ p.audience_label }}</b></span><span>Sent {{ p.published_at|day('short') }}</span><span>{% if st == 'open' %}Open until <b>{{ p.closes_on|day('short') }}</b>{% elif p.retired_at %}Closed {{ p.retired_at|day('short') }}{% else %}Closed {{ p.closes_on|day('short') }}{% endif %}</span><span>Results {{ 'shown' if p.show_results else 'not shown' }} to those who answered</span>{% endif %}</p>
   </div>
   <div class="actions">
-    {% if st == 'open' %}<form method="post" action="/team/polls/{{ p.id }}/close">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Close Now</button></form>{% endif %}
-    {% if st == 'draft' %}<form method="post" action="/team/polls/{{ p.id }}/discard">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Discard Draft</button></form>{% endif %}
+    {% if st == 'open' %}<form method="post" action="/team/polls/{{ p.id }}/retire">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Close Now</button></form>{% endif %}
+    {% if st == 'draft' %}<form method="post" action="/team/polls/{{ p.id }}/withdraw">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Discard Draft</button></form>{% endif %}
   </div>
 </header>
 
