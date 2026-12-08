@@ -1,4 +1,4 @@
-"""Roles and permissions: Enable, View, Add, Edit and Delete on every feature (decision 0038).
+"""Roles and permissions: Enable, View, Add, Edit and Delete on every feature (decision 0039).
 
 Four records.
 

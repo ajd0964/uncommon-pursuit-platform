@@ -1,4 +1,4 @@
-"""Roles in the database (decision 0038).
+"""Roles in the database (decision 0039).
 
 The feature catalog lives in code, because features are code. `sync_catalog` writes it to
 access.feature so grants can reference it; it runs in migration 0035 and in every later

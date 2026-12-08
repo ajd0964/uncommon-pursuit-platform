@@ -1,5 +1,5 @@
 """Every feature and function of the platform, the one list that roles grant against
-(decision 0038).
+(decision 0039).
 
 A role grants five rights on a feature: Enable, View, Add, Edit and Delete.
 

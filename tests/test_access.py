@@ -1,4 +1,4 @@
-"""Roles and permissions (decision 0038): Enable, View, Add, Edit and Delete on every
+"""Roles and permissions (decision 0039): Enable, View, Add, Edit and Delete on every
 feature; dashboards assembled from a role's rights. Synthetic people only."""
 
 from __future__ import annotations
