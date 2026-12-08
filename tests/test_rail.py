@@ -114,7 +114,14 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
     assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today"}
 
     def no_books(feature):
-        return feature not in {"acct.gl", "acct.trial_balance", "pay.card", "admin.roles"}
+        return feature not in {
+            "acct.gl",
+            "acct.trial_balance",
+            "acct.payables",
+            "acct.vendor_payments",
+            "pay.card",
+            "admin.roles",
+        }
 
     secs = rail.build("/team", "today", "", {}, [], None, no_books)
     keys = {s["key"] for s in secs}

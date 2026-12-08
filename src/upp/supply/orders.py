@@ -461,6 +461,7 @@ def record_invoice(
     invoice_date,
     amount: Decimal,
     actor: str | None = None,
+    by_party=None,
 ) -> dict:
     """Receipt of the invoice and the three-way match. The invoice is set against what has
     been received and not yet invoiced; it matches when the two are equal to the cent.
@@ -490,8 +491,14 @@ def record_invoice(
             v=variance,
             m=match,
         )
+        bill_id = None
+        if match == "matched":
+            # Stage 1 of accounts payable: the matched invoice is received there at once.
+            from upp.payables.service import bill_from_po_invoice
+
+            bill_id = bill_from_po_invoice(conn, iid, received_by=by_party)
         _close_if_done(conn, po_id)
-        return {"id": iid, "match": match, "variance": variance}
+        return {"id": iid, "match": match, "variance": variance, "bill_id": bill_id}
 
 
 def accept_variance(
@@ -513,6 +520,10 @@ def accept_variance(
             ),
             {"b": by_party, "w": why.strip(), "i": invoice_id},
         )
+        # Accepted, the invoice is received in accounts payable (stage 1).
+        from upp.payables.service import bill_from_po_invoice
+
+        bill_from_po_invoice(conn, invoice_id, received_by=by_party)
         _close_if_done(conn, inv["po_id"])
 
 
