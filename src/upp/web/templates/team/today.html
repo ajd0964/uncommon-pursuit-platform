@@ -14,7 +14,7 @@
   <section class="stack-lg">
     <div>
       <div class="row u-mb-6px"><h2>Needs You Now</h2></div>
-      {% set nothing = not requests and not welcome and not drafts and not survey_follow %}
+      {% set nothing = not requests and not welcome and not drafts and not survey_follow and not polls_for_me %}
       {% if nothing %}
       <div class="card quiet"><p class="figure-sm">You are clear.</p><p class="muted u-mt-4px">Nothing is waiting on a person right now.</p></div>
       {% else %}
@@ -32,6 +32,15 @@
             <span class="meta">{{ f.reason|truncate(90) }}{% if f.site %} · Home site {{ f.site }}{% endif %}</span></span>
           <span class="end small">{% if f.late %}Follow-up overdue{% else %}Follow up by {{ f.due_at|clock(tz) }}{% endif %}<span class="chev"></span></span>
         </a></li>
+        {% endfor %}
+        {% for a in polls_for_me %}
+        <li><div class="item stackable">
+          <span class="what"><span class="title"><span class="dot soft"></span>A poll for the team · {{ a.prompt|truncate(80) }}</span>
+            <span class="meta">One tap to answer · open until {{ a.expires_on|day('short') }}</span></span>
+          <form class="end actions poll-picks" method="post" action="/team/polls/answer/{{ a.invitation_id }}">{% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team">
+            {% for c in (['Yes', 'No'] if a.kind == 'confirm' else a.choices) %}<button class="btn quiet small" type="submit" name="q_{{ a.id }}" value="{{ c|lower if a.kind == 'confirm' else c }}">{{ c }}</button>{% endfor %}
+          </form>
+        </div></li>
         {% endfor %}
         {% for w in welcome %}
         <li><div class="item stackable">

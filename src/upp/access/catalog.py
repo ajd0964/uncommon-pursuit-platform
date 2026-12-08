@@ -594,6 +594,18 @@ FEATURES: tuple[Feature, ...] = (
         "closes a survey",
         route="/team/surveys",
     ),
+    # Polls: one question to a group, live results (decision 0045, built on the surveys).
+    _f(
+        "insight.polls",
+        "Insight",
+        "Polls",
+        T,
+        "F11.11",
+        "live",
+        "VAED",
+        "closes a poll early or discards a draft",
+        route="/team/polls",
+    ),
     _f(
         "insight.activity",
         "Insight",
@@ -855,6 +867,8 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/portfolio", "portfolio.overview"),
     (r"^/team/reports", "insight.reports"),
     (r"^/team/surveys", "insight.surveys"),
+    # Answering a poll the team was asked is open to every team member (decision 0045).
+    (r"^/team/polls(?!/answer/)", "insight.polls"),
     (r"^/team/front-desk", "service.frontdesk"),
     (r"^/team/maintenance/(parts|stockrooms)", "service.parts"),
     (r"^/team/maintenance", "service.preventive"),

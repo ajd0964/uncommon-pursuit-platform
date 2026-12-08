@@ -5,7 +5,7 @@
   {% set name = 'q_' ~ q.id %}
   {% set had = (given or {}).get(name, '') %}
   <fieldset class="sv-q">
-    <legend class="label">{{ q.prompt }}{% if not q.required %} <span class="muted small">(optional)</span>{% endif %}</legend>
+    <legend class="label{% if poll %} sr-only{% endif %}">{{ q.prompt }}{% if not q.required %} <span class="muted small">(optional)</span>{% endif %}</legend>
     {% if q.hint %}<p class="muted small u-mb-8px">{{ q.hint }}</p>{% endif %}
     {% if q.kind == 'nps' %}
     <div class="sv-scale n11" role="radiogroup">{% for n in range(11) %}<label><input type="radio" name="{{ name }}" value="{{ n }}" {% if q.required %}required{% endif %} {% if had == n|string %}checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</div>
@@ -21,6 +21,11 @@
     {% endif %}
   </fieldset>
   {% endfor %}
+  {% if poll %}
+  <button class="btn block" type="submit">Send My Answer</button>
+  <p class="muted small">Your answer goes to the {{ community }} team with your name.</p>
+  {% else %}
   <button class="btn block" type="submit">Send My Answers</button>
   <p class="muted small">Your answers go to the {{ community }} team with your name, so they can follow up with you.</p>
+  {% endif %}
 </form>

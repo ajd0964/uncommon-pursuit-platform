@@ -11,6 +11,7 @@
 </header>
 
 {% if not live %}<p class="note u-mb-20px">Messaging keys are not set yet. Broadcasts are written on every household's record but not sent.</p>{% endif %}
+<p class="mini u-mb-20px">To ask households one question and count the answers, send a <a href="/team/polls">poll</a>: it goes out as a broadcast with each person's own link.</p>
 {% if problem == 'broadcast_audience' %}<p class="note guidance u-mb-20px" role="alert">Please choose who should hear it. For home sites, list their numbers separated by commas.</p>{% endif %}
 
 <form class="fbar" method="get" action="/team/broadcasts">

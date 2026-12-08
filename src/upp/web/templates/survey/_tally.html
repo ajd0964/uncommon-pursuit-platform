@@ -1,0 +1,15 @@
+{# A poll's count, choice by choice (decision 0045). Needs: tally. #}
+<section class="card u-mt-20px" aria-label="Results so far">
+  <p class="eyebrow">Results So Far</p>
+  <p class="u-mt-8px">{{ tally.question }}</p>
+  <ul class="sv-tally u-mt-20px">
+    {% for c in tally.choices %}
+    <li{% if c.leads %} class="leads"{% endif %}>
+      <span class="sv-tally-label">{{ c.choice }}</span>
+      <span class="sv-tally-figure">{{ '%.0f'|format(c.pct) }}%</span>
+      <svg class="sv-tally-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="track" x="0" y="0" width="100" height="8"/><rect class="fill" x="0" y="0" height="8" width="{{ '%.2f'|format(c.pct) }}"/></svg>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted u-mt-12px">{{ tally.total }} {{ 'answer' if tally.total == 1 else 'answers' }} so far.</p>
+</section>

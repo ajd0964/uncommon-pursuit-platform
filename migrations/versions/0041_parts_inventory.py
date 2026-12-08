@@ -14,15 +14,15 @@ Shop). The stock the maintenance team keeps, where it sits and what it is worth.
   the ledger transaction that recorded it. Stock on hand never goes below zero.
 - supply.on_hand: quantity, value and average cost by stockroom and part.
 
-Revision ID: 0040
-Revises: 0039
+Revision ID: 0041
+Revises: 0040
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0040"
-down_revision = "0039"
+revision = "0041"
+down_revision = "0040"
 branch_labels = None
 depends_on = None
 
