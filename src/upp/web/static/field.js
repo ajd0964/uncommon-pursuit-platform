@@ -125,6 +125,14 @@
 
   // A photo chosen from the camera is sent at once; the Save button stays for phones that
   // do not run this script.
+  // A checklist step's photo: say it is ready; the step is saved with its mark.
+  document.querySelectorAll("form.pmcheck input[type=file]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const label = input.closest("label");
+      if (label && input.files.length) label.firstChild.textContent = "Photo ready ";
+    });
+  });
+
   document.querySelectorAll("form.snap input[type=file]").forEach((input) => {
     input.addEventListener("change", () => { if (input.files.length) input.form.requestSubmit(); });
     const btn = input.form.querySelector("button");

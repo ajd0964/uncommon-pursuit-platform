@@ -338,6 +338,20 @@ FLASHES: dict[str, tuple[str, str]] = {
     "plan_filed": ("ok", "Site plan filed. Place each home site on it with a tap."),
     "site_placed": ("ok", "Placed on the site map."),
     "vendor_added": ("ok", "Vendor added to the register."),
+    "pm_generated": ("ok", "Preventive work that has come due is open in the Service queue."),
+    "pm_none_due": ("ok", "Nothing new has come due. Open work stays where it is."),
+    "pm_template_added": ("ok", "Template saved. Apply it from any piece of that kind."),
+    "pm_plan_added": ("ok", "Plan saved. Its work opens as it comes due."),
+    "pm_plan_retired": ("ok", "Plan retired. Work already done stays on the record."),
+    "pm_skipped": ("ok", "Skipped. The reason is on the request's history."),
+    "pm_checked": ("ok", "Step marked."),
+    "check_refused": (
+        "guidance",
+        "This step needs what it asks for: a reading, a photo when it is OK, or a few words "
+        "when it needs attention or failed.",
+    ),
+    "reading_saved": ("ok", "Meter reading saved."),
+    "equipment_updated": ("ok", "Saved to the equipment record."),
     "vendor_updated": ("ok", "Saved to the vendor's record."),
     "vendor_retired": (
         "ok",

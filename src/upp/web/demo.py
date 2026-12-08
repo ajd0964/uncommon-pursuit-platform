@@ -854,6 +854,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _promises(s, prop, now.date())
         _equipment(s, prop, now.date())
         _vendors(s, prop, now)
+        _maintenance(s, prop, now.date())
         _site_plan(s, prop)
         _comps(s, prop, now.date())
         _reviews(s, prop, now.date(), logins)
@@ -1537,6 +1538,202 @@ VENDORS = [
     ("Demo Lawn & Snow", "snow_removal", 95, False),
     ("Demo Home Movers", "home_setup", None, False),
 ]
+
+
+# A one-pixel white PNG, the photo on the demonstration's completed preventive work.
+SAMPLE_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c494441"
+    "54789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082"
+)
+
+
+def _maintenance(s: Session, prop, today: date) -> None:
+    """Invented preventive maintenance (decision 0043): community plant with lifecycle
+    figures, plans from the library and one property template, one season's work done, one
+    overdue and one opened inside its lead window. Costs and readings are invented."""
+    from decimal import Decimal
+
+    from upp.service import pm
+
+    # The plans are held by the community's maintenance technician. Opening due work is the
+    # schedule's act, not a person's, so it stays out of the activity feed.
+    tech = create_person(s, "Casey", "Lund", registered_at=prop)
+    grant_role(s, tech, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+    s.execute(text("SELECT set_config('upp.actor', '', true)"))
+
+    def piece(kind, place, label, make, installed, cost=None, meter=None, shutoff=None):
+        return s.execute(
+            text(
+                "INSERT INTO inventory.equipment (property_id, place, kind, owned_by, make, label, "
+                "installed_on, replacement_cost, meter_unit, shut_off_location) VALUES (:p, :pl, "
+                "CAST(:k AS inventory.equipment_kind), 'community', :mk, :l, :i, :c, :m, :so) "
+                "RETURNING id"
+            ),
+            {
+                "p": prop,
+                "pl": place,
+                "k": kind,
+                "mk": make,
+                "l": label,
+                "i": installed,
+                "c": cost,
+                "m": meter,
+                "so": shutoff,
+            },
+        ).scalar_one()
+
+    def library(name, kind):
+        return s.execute(
+            text(
+                "SELECT id FROM service.pm_template WHERE property_id IS NULL AND name = :n "
+                "AND kind = :k"
+            ),
+            {"n": name, "k": kind},
+        ).scalar_one()
+
+    furnace = piece(
+        "furnace",
+        "Clubhouse",
+        "Clubhouse furnace",
+        "Warmline",
+        date(2011, 10, 1),
+        Decimal("5400"),
+        shutoff="Gas valve behind the furnace closet door",
+    )
+    generator = piece(
+        "generator",
+        "Well house",
+        "Standby generator",
+        "Steadypower",
+        date(2016, 11, 1),
+        Decimal("14500"),
+        "hours",
+        "Main breaker on the transfer switch, well house east wall",
+    )
+    pump = piece(
+        "well_pump",
+        "Well 2",
+        "Well 2 pump",
+        "Deepflow",
+        date(2014, 5, 1),
+        Decimal("6200"),
+        "hours",
+        "Disconnect on the well 2 pressure tank",
+    )
+    s.execute(
+        text(
+            "UPDATE inventory.equipment SET replacement_cost = 9800, shut_off_location = "
+            "'Rooftop disconnect beside the unit' WHERE property_id = :p AND label = 'Rooftop unit'"
+        ),
+        {"p": prop},
+    )
+    rooftop = s.execute(
+        text(
+            "SELECT id FROM inventory.equipment WHERE property_id = :p AND label = 'Rooftop unit'"
+        ),
+        {"p": prop},
+    ).scalar_one()
+    for reading, ago in ((Decimal("1200"), 60), (Decimal("1520"), 5)):
+        pm.record_reading(
+            s,
+            pump,
+            reading,
+            at=datetime.combine(today - timedelta(days=ago), datetime.min.time(), UTC),
+        )
+    pm.record_reading(s, generator, Decimal("388"))
+    vents = pm.create_template(
+        s,
+        property_id=prop,
+        name="Dryer Vent and Lint Check",
+        kind="dryer",
+        trigger="time",
+        every="1 month",
+        lead_days=7,
+        est_minutes=15,
+        source="Kingsbrook supplement S-04, laundry (demonstration)",
+        steps=[
+            pm.Step("Clean the lint screen and housing"),
+            pm.Step("Check the vent run and the outside hood for lint"),
+            pm.Step("Run a cycle and feel for airflow at the hood", needs_photo=False),
+        ],
+    )
+    pump_service = pm.create_template(
+        s,
+        property_id=prop,
+        name="Pump Service",
+        kind="well_pump",
+        trigger="meter",
+        every_meter=Decimal("500"),
+        est_minutes=45,
+        source="Deepflow owner's manual, service intervals (demonstration)",
+        steps=[
+            pm.Step("Check the pressure switch cut-in and cut-out", needs_reading="psi"),
+            pm.Step("Check the tank pre-charge", needs_reading="psi"),
+        ],
+    )
+    plans = [
+        (library("Heating Pre-Season Service", "furnace"), furnace, None, date(2026, 8, 1)),
+        (library("Emergency Generator Test", "generator"), generator, None, date(2026, 11, 1)),
+        (library("Cooling Transition", "air_conditioner"), rooftop, None, today),
+        (vents, None, "dryer", today + timedelta(days=3)),
+        (pump_service, pump, None, today - timedelta(days=90)),
+    ]
+    for template, equipment, kind, starts in plans:
+        pm.add_plan(
+            s,
+            property_id=prop,
+            template_id=template,
+            equipment_id=equipment,
+            kind=kind,
+            starts_on=starts,
+            assignee=tech,
+            assignee_kind="team_member",
+        )
+    made = pm.generate(s, [prop], today)
+    # The fall heating service was done: mark its checklist and complete it.
+    fall = s.execute(
+        text(
+            "SELECT id, issue_id FROM service.pm_occurrence WHERE id = ANY(:m) "
+            "AND equipment_id = :e"
+        ),
+        {"m": made, "e": furnace},
+    ).one()
+    photo = s.execute(
+        text(
+            "INSERT INTO service.issue_photo (issue_id, stage, media_type, content, by_party) "
+            "VALUES (:i, 'after', 'image/png', :c, :b) RETURNING id"
+        ),
+        {"i": fall.issue_id, "c": SAMPLE_PNG, "b": tech},
+    ).scalar_one()
+    s.execute(
+        text(
+            "INSERT INTO service.issue_event (issue_id, kind, by_party) VALUES (:i, 'arrived', :b)"
+        ),
+        {"i": fall.issue_id, "b": tech},
+    )
+    for step in pm.checklist(s, fall.id):
+        reading = Decimal("118") if step["needs_reading"] else None
+        if step["position"] == 3:
+            pm.mark(
+                s,
+                fall.id,
+                3,
+                "attention",
+                by_party=tech,
+                note="Ignitor slow on the second try; watch it this winter",
+            )
+        else:
+            pm.mark(
+                s,
+                fall.id,
+                step["position"],
+                "ok",
+                by_party=tech,
+                reading=reading,
+                photo_id=photo if step["needs_photo"] else None,
+            )
+    pm.complete(s, fall.id, by_party=tech, minutes=70, words="Serviced for the season.")
+    s.execute(text("SELECT set_config('upp.actor', 'demo', true)"))
 
 
 def _vendors(s: Session, prop, now) -> None:
