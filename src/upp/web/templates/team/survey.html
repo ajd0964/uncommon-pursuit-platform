@@ -1,0 +1,97 @@
+{% extends "team/base.html" %}
+{% block title %}{{ sv_.name }} · Surveys{% endblock %}
+{% set draft = sv_.status == 'draft' %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<a href="/team/surveys">Surveys</a><span>/</span><span aria-current="page">{{ sv_.name }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Surveys · {{ kinds[sv_.kind] }}</p>
+    <h1 class="serif">{{ sv_.name }}</h1>
+    <p class="facts-line"><span><span class="pill {{ 'attn' if draft else ('dark' if sv_.status == 'live' else '') }}">{{ {'draft': 'Draft', 'live': 'Live', 'retired': 'Retired'}[sv_.status] }}</span></span><span><b>{{ qs|length }}</b> question{{ '' if qs|length == 1 else 's' }}</span>{% if sv_.published_at %}<span>Published {{ sv_.published_at|day('short') }}</span>{% endif %}{% if revises %}<span>Revises <a href="/team/surveys/{{ revises.id }}">the version published {{ revises.published_at|day('short') }}</a></span>{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if draft %}
+    <form method="post" action="/team/surveys/{{ sv_.id }}/publish">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Publish</button></form>
+    <form method="post" action="/team/surveys/{{ sv_.id }}/discard">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Discard Draft</button></form>
+    {% elif sv_.status == 'live' %}
+    {% if draft_revision %}<a class="btn small" href="/team/surveys/{{ draft_revision }}">Open the Revision</a>{% else %}<form method="post" action="/team/surveys/{{ sv_.id }}/revise">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Revise</button></form>{% endif %}
+    {% if sv_.kind == 'custom' %}<form method="post" action="/team/surveys/{{ sv_.id }}/send">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send to Every Household</button></form>{% endif %}
+    <form method="post" action="/team/surveys/{{ sv_.id }}/retire">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Retire</button></form>
+    {% endif %}
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if run %}<p class="note u-mb-20px" role="status">{{ run.sent }} sent{% if run.portal_only %}, {{ run.portal_only }} waiting in the portal only{% endif %}. Anyone already asked was not asked again.</p>{% endif %}
+{% if not draft %}<p class="note u-mb-20px">A published survey's words never change, so every answer reads against the questions as they were asked. To change it, revise it: the revision replaces this one when you publish it.</p>{% endif %}
+{% if sv_.kind == 'stay' %}<p class="note guidance u-mb-20px">Guest surveys wait on guest stays. The platform holds no reservations or departures yet, so this survey is ready but nothing sends it. It goes {{ rules.STAY_AFTER_HOURS }} hours after departure, never with the note of thanks, once stays are on the platform.</p>{% endif %}
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Questions</h2><span class="mini">As the person sees them</span></header>
+    {% if qs %}
+    <ol class="sq">
+      {% for q in qs %}
+      <li>
+        <p class="sq-h"><span class="sq-n">{{ q.position }}</span><b>{{ q.prompt }}</b>{% if not q.required %} <span class="mini">Optional</span>{% endif %}</p>
+        <p class="mini sq-m">{{ qwords[q.kind] }}{% if q.standard %} · Standard {{ q.standard }}, {{ standard_words[q.standard] }}{% endif %}{% if q.signature %} · Evidence for {{ signature_words[q.signature] }}{% endif %}{% if q.hint %} · “{{ q.hint }}”{% endif %}</p>
+        {% if q.kind == 'choice' %}<p class="mini sq-m">{{ q.choices|join(' · ') }}</p>{% endif %}
+        {% if draft %}
+        <div class="sq-a">
+          {% for step, label in [('up', 'Move up'), ('down', 'Move down'), ('remove', 'Remove')] %}<form method="post" action="/team/surveys/{{ sv_.id }}/questions/{{ q.id }}/{{ step }}">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit" {% if (step == 'up' and loop.first and q.position == 1) or (step == 'down' and q.position == qs|length) %}disabled{% endif %}>{{ label }}</button></form>{% endfor %}
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="pbody mini">No questions yet. Add the first on the right.</p>{% endif %}
+  </section>
+
+  <div class="colstack">
+    {% if draft %}
+    <section class="pcard">
+      <header><h2>Name and Welcome</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/surveys/{{ sv_.id }}/words">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ sv_.name }}" maxlength="120" required autocomplete="off"></label>
+          <label class="field"><span class="label">Welcome</span><textarea class="textarea" name="intro" rows="3" maxlength="600">{{ sv_.intro or '' }}</textarea><span class="hint">The first words they read, and the body of the email.</span></label>
+          <div class="field"><button class="btn quiet small" type="submit">Save</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="pcard">
+      <header><h2>Add a Question</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/surveys/{{ sv_.id }}/questions">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Kind</span><select class="input" name="kind">{% for k, l in qkinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Question</span><textarea class="textarea" name="prompt" rows="2" maxlength="300" required></textarea><span class="hint">Ask as a person would: “Did we arrive when we said we would?”</span></label>
+          <label class="field"><span class="label">Choices</span><textarea class="textarea" name="choices" rows="3"></textarea><span class="hint">For Choose one: two to eight, one a line.</span></label>
+          <div class="row2">
+            <label class="field"><span class="label">Standard</span><select class="input" name="standard"><option value="">None</option>{% for n, l in standards %}<option value="{{ n }}">{{ n }} · {{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">Evidence For</span><select class="input" name="signature"><option value="">None</option>{% for k, l in signatures %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          </div>
+          <label class="field"><span class="label">Hint</span><input class="input" name="hint" maxlength="300" autocomplete="off"></label>
+          <label class="field check"><input type="checkbox" name="required" value="yes" checked> <span>Needs an answer</span></label>
+          <div class="field"><button class="btn small" type="submit">Add Question</button></div>
+        </form>
+        <p class="mini u-mt-6px">The Emotional Signatures are never scored. A question's answers are read as evidence for the signature, beside what the team sees and hears.</p>
+      </div>
+    </section>
+    {% endif %}
+    {% if trace %}
+    <section class="pcard">
+      <header><h2>Where It Comes From</h2></header>
+      <div class="pbody"><p class="mini">{{ trace.trace }}.</p></div>
+    </section>
+    {% endif %}
+    {% if sv_.intro and not draft %}
+    <section class="pcard">
+      <header><h2>Welcome</h2></header>
+      <div class="pbody"><p class="mini">{{ sv_.intro }}</p></div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

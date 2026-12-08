@@ -40,6 +40,7 @@ from upp.ledger.engine import unit_of_work
 from upp.market import service as market
 from upp.reputation import service as reputation
 from upp.service.service import assign, plan_punch_list, report_issue
+from upp.survey import service as surveys
 from upp.web.core import transaction
 
 AS_OF = date(2026, 11, 30)
@@ -855,6 +856,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _site_plan(s, prop)
         _comps(s, prop, now.date())
         _reviews(s, prop, now.date(), logins)
+        _surveys(s, prop, now, logins)
         _floor_plans(s, prop)
         s.commit()
     return {"property": prop, "logins": logins}
@@ -904,6 +906,188 @@ RESIDENT_REVIEWS = [
      "Thank you for telling us. Speed bumps go in on the back street next month."),
     (4, 40, 4, "Good place to live", None, None),
 ]  # fmt: skip
+
+
+# Invented survey answers (decision 0039): two quarterly rounds, a few service follow-ups
+# and move-ins, each answer drawn from these words. Nothing here was said by a real person.
+SURVEY_WORDS = {
+    "good": [
+        "Jordan remembered my grandson's name from the summer picnic.",
+        "The streets are kept beautifully and the office always calls back.",
+        "Quiet, safe and the neighbors look out for each other.",
+        "The new mailbox stand was a nice touch.",
+        "Repairs are done right the first time.",
+    ],
+    "mixed": [
+        "More events for families with young children would be welcome.",
+        "The laundry room could use another dryer.",
+        "Mostly good. The pool opened later than we expected.",
+    ],
+    "low": [
+        "Took three calls to get the water shutoff looked at.",
+        "Cars speed on the back street near the park and nothing has changed.",
+        "My service request was closed but the leak is still there.",
+    ],
+}
+
+
+def _surveys(s: Session, prop, now: datetime, logins) -> None:
+    import hashlib
+    import json
+    import secrets
+
+    rng = random.Random(38)
+    conn = s.connection()
+    surveys.adopt_standard(conn, prop, "Kingsbrook Estates")
+    live = {
+        k: i
+        for k, i in s.execute(
+            text("SELECT kind, id FROM survey.survey WHERE property_id = :p AND status = 'live'"),
+            {"p": prop},
+        ).all()
+    }
+    people = (
+        s.execute(text(surveys.LESSEES + " ORDER BY a.reference, ap.id"), {"p": prop})
+        .mappings()
+        .all()
+    )
+    signed_in = {h.party_id for _, h in logins}
+    people = [p for p in people if p["party_id"] not in signed_in]
+
+    def qids(kind):
+        return s.execute(
+            text(
+                "SELECT id, kind, choices FROM survey.question WHERE survey_id = :s "
+                "ORDER BY position"
+            ),
+            {"s": live[kind]},
+        ).all()
+
+    def invite(kind, reason, key, person, at, answer=True, mood=None, answered=None):
+        iid = s.execute(
+            text(
+                "INSERT INTO survey.invitation (survey_id, property_id, agreement_id, party_id, "
+                "reason, subject_key, token_hash, channel, delivery, delivery_reason, "
+                "expires_on, created_at) VALUES (:s, :p, :a, :party, :r, :k, :h, 'email', "
+                "'logged', 'Invented for the demonstration', :exp, :at) RETURNING id"
+            ),
+            {
+                "s": live[kind],
+                "p": prop,
+                "a": person["agreement_id"],
+                "party": person["party_id"],
+                "r": reason,
+                "k": key,
+                "h": hashlib.sha256(secrets.token_bytes(24)).digest(),
+                "exp": (at + timedelta(days=14)).date(),
+                "at": at,
+            },
+        ).scalar_one()
+        if not answer:
+            return None
+        mood = mood or rng.choices(["good", "mixed", "low"], [70, 22, 8])[0]
+        answers = {}
+        for qid, qkind, choices in qids(kind):
+            if qkind == "nps":
+                v = {
+                    "good": rng.choice([9, 9, 10, 10, 8]),
+                    "mixed": rng.choice([7, 8, 6]),
+                    "low": rng.choice([2, 4, 5]),
+                }[mood]
+            elif qkind == "csat":
+                v = {
+                    "good": rng.choice([5, 5, 4]),
+                    "mixed": rng.choice([3, 4]),
+                    "low": rng.choice([1, 2]),
+                }[mood]
+            elif qkind == "confirm":
+                v = "no" if mood == "low" and rng.random() < 0.7 else "yes"
+            elif qkind == "choice":
+                v = rng.choice(choices) if rng.random() < 0.8 else None
+            else:
+                v = rng.choice(SURVEY_WORDS[mood]) if rng.random() < 0.45 else None
+            if v is not None:
+                answers[str(qid)] = str(v)
+        return s.execute(
+            text("SELECT survey.record(:i, CAST(:a AS jsonb), 'link', :at)"),
+            {
+                "i": iid,
+                "a": json.dumps(answers),
+                "at": answered or min(at + timedelta(hours=rng.randint(2, 70)), now),
+            },
+        ).scalar_one()
+
+    # Two quarterly rounds, each to most households; about three in five answer.
+    rounds = [("2026-Q3", now - timedelta(days=118)), ("2026-Q4", now - timedelta(days=24))]
+    for key, sent in rounds:
+        for n, person in enumerate(people[:90]):
+            invite(
+                "pulse",
+                "pulse",
+                key,
+                person,
+                sent + timedelta(minutes=n),
+                answer=rng.random() < 0.6,
+            )
+    # Service follow-ups and move-ins over the last two months.
+    for n, person in enumerate(people[90:104]):
+        invite(
+            "service",
+            "service",
+            f"demo-{n}",
+            person,
+            now - timedelta(days=rng.randint(3, 60)),
+            mood="low" if n in (2, 9) else rng.choice(["good", "good", "good", "mixed"]),
+        )
+    for person in people[104:110]:
+        invite(
+            "move_in",
+            "move_in",
+            str(person["agreement_id"]),
+            person,
+            now - timedelta(days=rng.randint(10, 80)),
+        )
+    # Two recent answers whose follow-ups wait on the team: one below the standard, owed
+    # within 24 hours, and one delighted household to invite to review in person.
+    if len(people) > 111:
+        invite(
+            "service",
+            "service",
+            "demo-recent-low",
+            people[110],
+            now - timedelta(hours=40),
+            mood="low",
+            answered=now - timedelta(hours=27),
+        )
+        invite("pulse", "pulse", "2026-Q4", people[111], now - timedelta(days=4), mood="good")
+    # Follow-ups older than a week were closed by the team; newer ones wait.
+    for f in s.execute(
+        text("SELECT id, kind FROM survey.follow_up WHERE property_id = :p AND created_at < :cut"),
+        {"p": prop, "cut": now - timedelta(days=7)},
+    ).all():
+        outcome, note = (
+            ("resolved", "Called the same day; the GM confirmed it was put right.")
+            if f.kind == "recovery"
+            else ("invited", "Asked in person at the mailbox; glad to.")
+        )
+        s.execute(
+            text(
+                "UPDATE survey.follow_up SET closed_at = created_at + interval '20 hours', "
+                "closed_by = 'demo', outcome = :o, note = :n WHERE id = :f"
+            ),
+            {"o": outcome, "n": note, "f": f.id},
+        )
+    # A quarterly survey waiting in one resident's portal.
+    if len(logins) > 3:
+        h = logins[3][1]
+        invite(
+            "pulse",
+            "pulse",
+            "2026-Q4",
+            {"agreement_id": h.id, "party_id": h.party_id},
+            now - timedelta(days=2),
+            answer=False,
+        )
 
 
 # Invented floor plans for the two unit types (decision 0037): bedrooms, bathrooms, and each

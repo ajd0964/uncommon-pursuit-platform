@@ -30,6 +30,14 @@
     </div>
   </div>
 
+  {% for sv in surveys %}
+  <a class="card item u-p-18px-20px" href="/surveys/{{ sv.id }}">
+    <span class="what"><span class="eyebrow">Two minutes, when you have them</span><span class="title u-mt-4px">{{ sv.name }}</span>
+      <span class="meta">Open until {{ sv.expires_on|day('short') }}</span></span>
+    <span class="end"><span class="chev"></span></span>
+  </a>
+  {% endfor %}
+
   {% for r in requests %}
   <a class="card item u-p-18px-20px" href="/requests/{{ r.id }}">
     <span class="what"><span class="title">{{ r.summary }}</span>

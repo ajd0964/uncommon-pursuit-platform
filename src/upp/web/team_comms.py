@@ -194,7 +194,7 @@ def broadcasts_page(
             d,
             **_base(d, "broadcasts"),
             channels=CHANNELS,
-            purposes=PURPOSES,
+            purposes=[x for x in PURPOSES if x[0] != "survey"],
             channel=channel,
             purpose=purpose,
             to=to,
