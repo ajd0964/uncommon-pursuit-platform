@@ -32,6 +32,7 @@ from upp.conversion import convert, load_pull
 from upp.db import make_engine
 from upp.entity.models import EntityKind
 from upp.entity.service import create_entity, record_ownership
+from upp.frontdesk import demo as frontdesk_demo
 from upp.identity.service import create_account, create_person, grant_role, sign_in
 from upp.ledger import ledger_engine
 from upp.ledger.books import use_books
@@ -855,6 +856,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _reviews(s, prop, now.date(), logins)
         _surveys(s, prop, now, logins)
         _floor_plans(s, prop)
+        frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
         s.commit()
     return {"property": prop, "logins": logins}
 
