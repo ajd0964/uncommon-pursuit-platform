@@ -185,6 +185,8 @@ SELECT
   (SELECT count(*) FROM service.vendor v WHERE v.retired_at IS NULL
       AND (v.home_property_id = ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp
            WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors,
+  (SELECT count(*) FROM amenity.amenity am WHERE am.property_id = ANY(:p)
+      AND am.retired_at IS NULL) AS amenities,
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
       AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
   (SELECT count(*) FROM survey.survey v WHERE v.property_id = ANY(:p) AND v.kind = 'poll'
@@ -882,7 +884,7 @@ def billing(request: Request, month: str | None = None):
         billed = d.row(
             "SELECT count(DISTINCT agreement_id) AS leases, coalesce(sum(amount), 0) AS total "
             "FROM ledger.charge WHERE property_id = ANY(:p) AND charge_schedule_id IS NOT NULL "
-            "AND lower(period) >= :m AND lower(period) < :n",
+            "AND code NOT LIKE 'amenity\\_%' AND lower(period) >= :m AND lower(period) < :n",
             p=d.team_properties,
             m=chosen,
             n=(chosen + timedelta(days=32)).replace(day=1),
@@ -890,7 +892,8 @@ def billing(request: Request, month: str | None = None):
         due = d.row(
             "SELECT count(DISTINCT a.id) AS leases, coalesce(sum(cs.amount), 0) AS total "
             "FROM agreement.agreement a JOIN agreement.charge_schedule cs "
-            "ON cs.agreement_id = a.id AND cs.frequency = 'monthly' AND cs.effective @> "
+            "ON cs.agreement_id = a.id AND cs.frequency = 'monthly' "
+            "AND cs.code NOT LIKE 'amenity\\_%' AND cs.effective @> "
             "CAST(:m AS date) WHERE a.property_id = ANY(:p) "
             "AND a.status IN ('active', 'notice_given')",
             p=d.team_properties,

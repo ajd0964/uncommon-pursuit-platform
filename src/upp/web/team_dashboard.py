@@ -10,7 +10,7 @@ that misleads. Every contact carries Call, Text and Email (Ara 2026-12-08, stand
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -18,6 +18,7 @@ from fastapi import APIRouter, Request
 
 from upp.access.catalog import BY_KEY
 from upp.access.widgets import BY_WIDGET, assemble
+from upp.amenity import service as am
 from upp.web.core import SCOPE_COOKIE, Door, page
 from upp.web.team import STAGE_WORDS, _base, clock_state, residents, team_door
 from upp.web.team_portfolio import portfolio
@@ -137,6 +138,41 @@ def k_unsigned(f: Figures):
     return str(t["unsigned"]), f"{t['signed']} signed", "/team/residents?show=waiting"
 
 
+# Amenities (decision 0042): the bookings of every property in scope, in its own time. ------
+
+
+def _amenity_props(f: Figures) -> list[tuple]:
+    rows = f.d.rows(
+        "SELECT pp.entity_id AS id, pp.time_zone FROM inventory.property_profile pp "
+        "WHERE pp.entity_id = ANY(:p)",
+        p=f.ids,
+    )
+    return [(r["id"], datetime.now(UTC).astimezone(ZoneInfo(r["time_zone"]))) for r in rows]
+
+
+def k_amenity_today(f: Figures):
+    conn = f.d.session.connection()
+    today = next7 = due = 0
+    for pid, now in _amenity_props(f):
+        s = am.summary(conn, pid, now)
+        today, next7, due = today + s["today"], next7 + s["next7"], due + s["deposits_due"]
+    detail = f"{next7} more in the next 7 days"
+    if due:
+        detail += f" · {due} deposit{'s' if due != 1 else ''} to settle"
+    return str(today), detail, "/team/amenities?show=today"
+
+
+def c_amenities(f: Figures):
+    conn = f.d.session.connection()
+    rows: list[dict] = []
+    due = 0
+    for pid, now in _amenity_props(f):
+        rows += am.bookings(conn, pid, now, show="upcoming", limit=6)
+        due += am.summary(conn, pid, now)["deposits_due"]
+    rows.sort(key=lambda b: b["during"].lower)
+    return {"rows": rows[:6], "deposits_due": due}
+
+
 KPIS: dict[str, Callable[[Figures], tuple]] = {
     "k.occupancy": k_occupancy,
     "k.vacant": k_vacant,
@@ -148,6 +184,7 @@ KPIS: dict[str, Callable[[Figures], tuple]] = {
     "k.deposits": k_deposits,
     "k.cash": k_cash,
     "k.unsigned": k_unsigned,
+    "k.amenity_today": k_amenity_today,
 }
 
 
@@ -323,6 +360,7 @@ CARDS: dict[str, Callable[[Figures], dict]] = {
     "c.legal": c_legal,
     "c.deposits": c_deposits,
     "c.noi": c_noi,
+    "c.amenities": c_amenities,
 }
 
 ACTION_LINKS = {
@@ -332,6 +370,7 @@ ACTION_LINKS = {
     "Report Something": "/field",
     "New Role": "/team/admin/roles#new",
     "New Entry": "/team/ledger",
+    "New Booking": "/team/amenities",
 }
 
 
