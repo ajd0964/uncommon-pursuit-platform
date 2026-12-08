@@ -88,7 +88,8 @@ def upgrade() -> None:
            IS DISTINCT FROM
            (OLD.id, OLD.property_id, OLD.agreement_id, OLD.party_id, OLD.amount, OLD.method,
             OLD.processor, OLD.token, OLD.created_at, OLD.created_by)
-           OR (OLD.processor_ref IS NOT NULL AND NEW.processor_ref IS DISTINCT FROM OLD.processor_ref)
+           OR (OLD.processor_ref IS NOT NULL
+               AND NEW.processor_ref IS DISTINCT FROM OLD.processor_ref)
            OR (OLD.payment_id IS NOT NULL AND NEW.payment_id IS DISTINCT FROM OLD.payment_id)
         THEN
             RAISE EXCEPTION 'a card payment is recorded once; only its status moves on'
@@ -179,9 +180,7 @@ def upgrade() -> None:
     """
     )
     for table in ("intent", "intent_event", "settlement", "settlement_line"):
-        extra = (
-            " OR party_id = (SELECT governance.actor_party())" if table == "intent" else ""
-        )
+        extra = " OR party_id = (SELECT governance.actor_party())" if table == "intent" else ""
         op.execute(
             f"""
         ALTER TABLE payments.{table} ENABLE ROW LEVEL SECURITY;
