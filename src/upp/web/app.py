@@ -35,8 +35,10 @@ from upp.web import (
     team_frontdesk,
     team_ledger,
     team_legal,
+    team_maintenance,
     team_market,
     team_payments,
+    team_polls,
     team_portfolio,
     team_reports,
     team_reviews,
@@ -151,6 +153,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_portfolio.router)
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)
+    app.include_router(team_maintenance.router)
     app.include_router(team_sitemap.router)
     app.include_router(team_ledger.router)
     app.include_router(team_reports.router)
@@ -166,6 +169,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_amenities.router)
     app.include_router(resident_amenities.router)
     app.include_router(resident_reviews.router)
+    app.include_router(team_polls.router)
     app.include_router(team_surveys.router)
     app.include_router(survey_pages.router)
     app.include_router(resident_frontdesk.router)

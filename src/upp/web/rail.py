@@ -1,4 +1,4 @@
-"""The console sidebar as a tree (decision 0043): sections that fold, pages that carry their
+"""The console sidebar as a tree (decision 0044): sections that fold, pages that carry their
 own sub-pages, and the branch holding the page in view always open.
 
 The rail is data, not markup, so the template draws every level the same way and the role
@@ -77,6 +77,14 @@ TREE: tuple[Section, ...] = (
                 children=(Entry("walks", "Unit Inspections", "/team/walks", "walks"),),
             ),
             Entry(
+                "maintenance",
+                "Maintenance",
+                "/team/maintenance",
+                "maintenance",
+                "pm_overdue",
+                hide_zero=True,
+            ),
+            Entry(
                 "frontdesk",
                 "Front Desk",
                 "/team/front-desk",
@@ -134,6 +142,7 @@ TREE: tuple[Section, ...] = (
         (
             Entry("reports", "Reports", "/team/reports", "reports"),
             Entry("surveys", "Surveys", "/team/surveys", "surveys", "follow_ups", hide_zero=True),
+            Entry("polls", "Polls", "/team/polls", "polls", "polls", hide_zero=True),
         ),
     ),
 )
@@ -159,6 +168,7 @@ FEATURES = {
     "field": "service.field",
     "requests": "service.requests",
     "walks": "service.inspections",
+    "maintenance": "service.preventive",
     "frontdesk": "service.frontdesk",
     "broadcasts": "comms.broadcasts",
     "billing": "acct.billing",
@@ -174,6 +184,7 @@ FEATURES = {
     "onboarding": "pay.merchant",
     "reports": "insight.reports",
     "surveys": "insight.surveys",
+    "polls": "insight.polls",
     "roles": "admin.roles",
 }
 

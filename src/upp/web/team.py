@@ -45,6 +45,7 @@ from upp.receivables.methods import METHODS as PAY_METHODS
 from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.survey.poll import mine as polls_for
 from upp.survey.service import follow_ups as survey_follow_ups
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
 
@@ -188,6 +189,11 @@ SELECT
       AND am.retired_at IS NULL) AS amenities,
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
       AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
+  (SELECT count(*) FROM survey.survey v WHERE v.property_id = ANY(:p) AND v.kind = 'poll'
+      AND v.status = 'live' AND v.closes_on >= current_date) AS polls,
+  (SELECT count(*) FROM service.pm_occurrence o JOIN service.pm_plan pl ON pl.id = o.plan_id
+      WHERE pl.property_id = ANY(:p) AND o.completed_at IS NULL AND o.skipped_at IS NULL
+      AND o.due_on < current_date) AS pm_overdue,
   (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
       AND k.property_id = ANY(:p)) AS packages
 """
@@ -344,6 +350,7 @@ def today(request: Request):
                 for f in survey_follow_ups(d.session, d.team_properties, limit=8)
                 if f["kind"] == "recovery"
             ],
+            polls_for_me=polls_for(d.session, d.party_id, _today(tz)),
         )
 
 
@@ -828,13 +835,26 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             p=i["property_id"],
             e=i["equipment_id"],
         )
+        from upp.service import pm
         from upp.web.team_assets import KIND_WORDS
 
+        pmo = pm.occurrence_for_issue(d.session, issue_id)
         return page(
             request,
             "team/request.html",
             d,
             **ctx,
+            pmo=pmo,
+            checks=pm.checklist(d.session, pmo["id"]) if pmo else [],
+            found_on=d.row(
+                "SELECT o.issue_id, t.name FROM service.pm_occurrence o JOIN service.pm_plan pl "
+                "ON pl.id = o.plan_id JOIN service.pm_template t ON t.id = pl.template_id "
+                "WHERE o.id = :o",
+                o=i["found_on_pm"],
+            )
+            if i.get("found_on_pm")
+            else None,
+            problem=request.query_params.get("problem"),
             i=i,
             events=events,
             tz=tz,
@@ -854,6 +874,16 @@ async def request_act(request: Request, issue_id: uuid.UUID, act: str):
             raise HTTPException(404)
         if not note:
             return go(f"/team/requests/{issue_id}")
+        from upp.service import pm
+
+        pmo = pm.occurrence_for_issue(d.session, issue_id) if act == "resolve" else None
+        if pmo and pmo["completed_at"] is None and pmo["skipped_at"] is None:
+            # Preventive work is resolved by finishing its checklist (decision 0043).
+            try:
+                pm.complete(d.session, pmo["id"], by_party=d.party_id, words=note)
+            except pm.ChecklistOpen:
+                return go(f"/team/requests/{issue_id}?problem=checklist")
+            return go(f"/team/requests/{issue_id}", "resolved")
         (respond if act == "respond" else resolve)(
             d.session, issue_id, note=note, by_party=d.party_id
         )

@@ -6,13 +6,16 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from upp.service import field as fs
+from upp.service import pm
 from upp.service.service import next_standard_of_the_day
 from upp.web.core import form_of, go, page
 from upp.web.team import REQUEST_SQL, SERVICE_SQL, _base, clock_state, team_door
@@ -180,11 +183,14 @@ def request_on_site(request: Request, issue_id: uuid.UUID):
         v = fs.visit(d.session, issue_id)
         tz = ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"
         rc = d.row(RECOVERY_SQL, i=issue_id)
+        pmo = pm.occurrence_for_issue(d.session, issue_id)
         return page(
             request,
             "field/request.html",
             d,
             **ctx,
+            pmo=pmo,
+            checks=pm.checklist(d.session, pmo["id"]) if pmo else [],
             i=i,
             v=v,
             tz=tz,
@@ -278,6 +284,66 @@ async def resolve(request: Request, issue_id: uuid.UUID):
         except fs.FieldStepMissing:
             return go(f"/field/requests/{issue_id}", "steps_missing")
     return go("/field", "resolved")
+
+
+@router.post("/requests/{issue_id}/check/{position}")
+async def check(request: Request, issue_id: uuid.UUID, position: int):
+    """Mark one step of a preventive checklist, with its reading and photo when it asks."""
+    back = f"/field/requests/{issue_id}#step-{position}"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        i = _issue_or_404(d, issue_id)
+        o = pm.occurrence_for_issue(d.session, issue_id)
+        if o is None:
+            raise HTTPException(404)
+        if i["status"] not in ("open", "responded") or o["completed_at"] or o["skipped_at"]:
+            return go(f"/field/requests/{issue_id}")
+        if position not in [s["position"] for s in pm.open_steps_rows(d.session, o["id"])]:
+            return go(back)
+        result = form.get("result", "")
+        reading = None
+        if (form.get("reading") or "").strip():
+            try:
+                reading = Decimal(form.get("reading").replace(",", "").strip())
+            except InvalidOperation:
+                return go(back, "check_refused")
+        try:
+            at = _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go(back)
+        photo_id = None
+        upload = form.get("photo")
+        if upload is not None and not isinstance(upload, str):
+            content = await upload.read()
+            if content:
+                try:
+                    photo_id = fs.add_photo(
+                        d.session,
+                        issue_id,
+                        stage="after",
+                        content=content,
+                        media_type=(upload.content_type or "").lower(),
+                        by_party=d.party_id,
+                        at=at,
+                    )
+                except ValueError:
+                    return go(back, "photo_refused")
+        try:
+            with d.session.begin_nested():
+                pm.mark(
+                    d.session,
+                    o["id"],
+                    position,
+                    result,
+                    by_party=d.party_id,
+                    note=form.get("note"),
+                    reading=reading,
+                    photo_id=photo_id,
+                    at=at,
+                )
+        except (ValueError, DBAPIError):
+            return go(back, "check_refused")
+    return go(back, "pm_checked")
 
 
 @router.get("/photos/{photo_id}")

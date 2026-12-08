@@ -10,13 +10,42 @@
   </div>
 </header>
 {% if problem == 'retire' %}<p class="note guidance u-mb-20px" role="alert">Say why it is retired.</p>{% endif %}
+{% if problem in ('plan', 'plan_exists') %}<p class="note guidance u-mb-20px" role="alert">{{ 'That template already runs on this piece or its kind.' if problem == 'plan_exists' else 'Choose a template for this kind of equipment.' }}</p>{% endif %}
+{% if problem == 'reading' %}<p class="note guidance u-mb-20px" role="alert">A meter reading is a figure no lower than the last one.</p>{% endif %}
+{% if problem == 'lifecycle' %}<p class="note guidance u-mb-20px" role="alert">Expected life is between half a year and 100 years, the cost is a dollar figure, and the meter unit cannot change once it has readings.</p>{% endif %}
+{% set spill = {'overdue': 'attn', 'open': '', 'due': 'attn', 'upcoming': 'ok', 'no_reading': ''} %}
 <div class="cols c-main-rail">
   <div class="colstack">
+    <section class="pcard" id="pm">
+      <header><h2>Preventive Maintenance</h2><span class="mini">{{ pm_done.done }} done{% if pm_done.last %} · last {{ pm_done.last|day('short') }}{% endif %}{% if pm_done.overdue %} · <b>{{ pm_done.overdue }} overdue</b>{% endif %}</span></header>
+      {% if plans %}
+      <div class="tscroll">
+      <table class="t"><thead><tr><th>Work</th><th>How Often</th><th>Due</th><th>State</th><th class="hp">Who</th><th></th></tr></thead><tbody>
+      {% for r in plans %}<tr><td class="wrap">{% if r.open_issue %}<a class="n" href="/team/requests/{{ r.open_issue }}">{{ r.template }}</a>{% else %}{{ r.template }}{% endif %}</td><td>{{ r.every_words }}</td>
+        <td>{% if r.due_on %}{{ r.due_on|day('short') }}{% elif r.next_meter is not none %}At {{ '{:,.0f}'.format(r.next_meter) }} {{ r.meter_unit }}{% else %}<span class="mini">After a reading</span>{% endif %}</td>
+        <td><span class="pill {{ spill[r.state] }}">{{ r.state_words }}</span></td><td class="hp">{{ r.who or 'Unassigned' }}</td>
+        <td><details><summary class="link small">Retire</summary><form class="u-mt-10px" method="post" action="/team/maintenance/plans/{{ r.plan_id }}/retire">{% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team/assets/equipment/{{ e.id }}"><input class="input" name="why" required placeholder="Why" autocomplete="off"><button class="btn small quiet" type="submit">Retire plan</button></form></details></td></tr>{% endfor %}
+      </tbody></table>
+      </div>
+      {% else %}<p class="pbody mini">No preventive plan runs on this piece yet.</p>{% endif %}
+      {% if not e.retired_at %}
+      {% if offered %}
+      <form class="pbody grid-form" method="post" action="/team/assets/equipment/{{ e.id }}/plans">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Template</span><select class="select" name="template_id">{% for t in offered %}<option value="{{ t.id }}">{{ t.name }} · {{ t.every_words }}{% if t.make %} · {{ t.make }}{% endif %}</option>{% endfor %}</select></label>
+        <label class="field"><span class="label">Applies to</span><select class="select" name="scope"><option value="piece">This piece</option><option value="kind">Every community-owned {{ e.kind_words|lower }} at this property</option></select></label>
+        <label class="field"><span class="label">Who does it</span><select class="select" name="assignee"><option value="">Leave unassigned</option>{% for m in team %}<option value="team:{{ m.id }}">{{ m.name }}</option>{% endfor %}{% for v in vendors %}<option value="vendor:{{ v.id }}">{{ v.name }} (vendor)</option>{% endfor %}</select></label>
+        <label class="field"><span class="label">Starts</span><input class="input" type="date" name="starts_on" value="{{ today }}"></label>
+        <div class="field span"><button class="btn small" type="submit">Apply template</button> <a class="link small" href="/team/maintenance/templates#add">Write a template for this {{ e.kind_words|lower }}</a></div>
+      </form>
+      {% else %}<p class="pbody mini">No template fits this {{ e.kind_words|lower }} yet. <a href="/team/maintenance/templates#add">Write one from its manual</a>.</p>{% endif %}
+      {% endif %}
+    </section>
     <section class="pcard">
-      <header><h2>Service History</h2><span class="mini">Requests that name this piece</span></header>
+      <header><h2>Service History</h2><span class="mini">Requests and preventive work that name this piece</span></header>
       {% if history %}
       <table class="t"><thead><tr><th>Request</th><th>Reported</th><th>Status</th></tr></thead><tbody>
-      {% for r in history %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a></td><td>{{ r.reported_at|day('short') }}</td><td>{{ r.status|replace('_', ' ')|capitalize }}</td></tr>{% endfor %}
+      {% for r in history %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a>{% if r.category == 'preventive_maintenance' %} <span class="pill">Preventive</span>{% endif %}</td><td>{{ r.reported_at|day('short') }}</td><td>{{ r.status|replace('_', ' ')|capitalize }}{% if r.minutes %} · {{ r.minutes }} min{% endif %}</td></tr>{% endfor %}
       </tbody></table>
       {% else %}<p class="pbody mini">No request has named this piece yet.</p>{% endif %}
     </section>
@@ -33,6 +62,7 @@
         <div><dt>Serial</dt><dd class="mono">{{ e.serial_number or 'Not on file' }}</dd></div>
         <div><dt>Installed</dt><dd>{{ e.installed_on|day if e.installed_on else 'Not on file' }}</dd></div>
         <div><dt>Warranty</dt><dd>{% if e.warranty == 'none' %}Not on file{% else %}{{ {'covered': 'Covered to', 'soon': 'Ends', 'expired': 'Ended'}[e.warranty] }} {{ e.warranty_until|day }}{% endif %}</dd></div>
+        <div><dt>Shut-off</dt><dd>{{ e.shut_off_location or 'Not on file' }}</dd></div>
         <div><dt>Added</dt><dd>{{ e.created_at|day('short') }}</dd></div>
         {% if e.retired_at %}<div><dt>Retired</dt><dd>{{ e.retired_at|day('short') }} · {{ e.retired_why }}</dd></div>{% endif %}
       </dl>
@@ -45,6 +75,41 @@
         </form>
       </details>{% endif %}
     </section>
+    <section class="pcard" id="life">
+      <header><h2>Lifecycle</h2></header>
+      <dl class="kv">
+        <div><dt>Planning life</dt><dd>{% if life_years %}{{ '{:g}'.format(life_years|float) }} years{% if not e.expected_life_years and life %}{% if life.low_years != life.high_years %} · midpoint of {{ '{:g}'.format(life.low_years|float) }} to {{ '{:g}'.format(life.high_years|float) }}{% endif %} (InterNACHI){% endif %}{% else %}Not on file{% endif %}</dd></div>
+        <div><dt>Life ends</dt><dd>{% if life_ends %}{{ life_ends|day }}{% if life_ends < today %} <span class="pill attn">Past life</span>{% endif %}{% else %}Needs an install date{% endif %}</dd></div>
+        <div><dt>Replacement cost</dt><dd>{{ e.replacement_cost|money if e.replacement_cost is not none else 'Not on file' }}</dd></div>
+        <div><dt>Preventive time</dt><dd>{{ pm_done.minutes }} minutes on record</dd></div>
+      </dl>
+      {% if not e.retired_at %}
+      <details class="pbody"><summary class="link small">Edit lifecycle, shut-off and vendor</summary>
+        <form class="u-mt-10px" method="post" action="/team/assets/equipment/{{ e.id }}/lifecycle">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Shut-off location</span><input class="input" name="shut_off_location" value="{{ e.shut_off_location or '' }}" autocomplete="off"><span class="hint">With directions, as the supplement's shut-off map gives it</span></label>
+          <label class="field"><span class="label">Preferred vendor</span><select class="select" name="preferred_vendor_id"><option value="">None</option>{% for v in vendors %}<option value="{{ v.id }}" {% if v.id == e.preferred_vendor_id %}selected{% endif %}>{{ v.name }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Expected life in years</span><input class="input" name="expected_life_years" inputmode="decimal" value="{{ e.expected_life_years or '' }}"><span class="hint">Leave empty to use the planning life for its kind</span></label>
+          <label class="field"><span class="label">Replacement cost</span><input class="input" name="replacement_cost" inputmode="decimal" value="{{ e.replacement_cost or '' }}"></label>
+          <label class="field"><span class="label">Meter</span><select class="select" name="meter_unit"><option value="">No meter</option>{% for k, l in meter_units %}<option value="{{ k }}" {% if e.meter_unit == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+          <div class="field"><button class="btn small" type="submit">Save</button></div>
+        </form>
+      </details>{% endif %}
+    </section>
+    {% if vendor %}
+    <section class="pcard">
+      <header><h2>Preferred Vendor</h2></header>
+      <div class="pbody"><p><a class="n" href="/team/vendors/{{ vendor.id }}">{{ vendor.name }}</a></p>
+        <div class="actions">{% if vendor.phone %}<a class="btn small quiet" href="tel:{{ vendor.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ vendor.phone|dial }}">Text</a>{% endif %}{% if vendor.email %}<a class="btn small quiet" href="mailto:{{ vendor.email }}">Email</a>{% endif %}{% if not vendor.phone and not vendor.email %}<span class="mini">No phone or email on file</span>{% endif %}</div></div>
+    </section>
+    {% endif %}
+    {% if e.meter_unit %}
+    <section class="pcard" id="meter">
+      <header><h2>Meter</h2><span class="mini">{{ e.meter_unit|capitalize }}</span></header>
+      {% if readings %}<table class="t"><tbody>{% for r in readings %}<tr><td>{{ '{:,.1f}'.format(r.reading) }}</td><td class="mini">{{ r.read_at|day('short') }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="pbody mini">No reading yet.</p>{% endif %}
+      {% if not e.retired_at %}<form class="pbody" method="post" action="/team/assets/equipment/{{ e.id }}/reading">{% include "team/_csrf.html" %}<label class="field"><span class="label">New reading</span><input class="input" name="reading" inputmode="decimal" required></label><button class="btn small" type="submit">Save reading</button></form>{% endif %}
+    </section>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}

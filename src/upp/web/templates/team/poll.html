@@ -1,0 +1,124 @@
+{% extends "team/base.html" %}
+{% block title %}{{ ques.prompt if ques else p.name }} · Polls{% endblock %}
+{% block styles %}{{ super() }}{% if st == 'open' %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<a href="/team/polls">Polls</a><span>/</span><span aria-current="page">{{ p.name|truncate(60) }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Polls · {{ 'The Team' if p.audience == 'team' else 'Residents' }}</p>
+    <h1 class="serif">{{ ques.prompt if ques else p.name }}</h1>
+    <p class="facts-line"><span><span class="pill {{ 'attn' if st == 'draft' else ('dark' if st == 'open' else '') }}">{{ state_words[st] }}</span></span>
+      {% if st != 'draft' %}<span>To <b>{{ p.audience_label }}</b></span><span>Sent {{ p.published_at|day('short') }}</span><span>{% if st == 'open' %}Open until <b>{{ p.closes_on|day('short') }}</b>{% elif p.retired_at %}Closed {{ p.retired_at|day('short') }}{% else %}Closed {{ p.closes_on|day('short') }}{% endif %}</span><span>Results {{ 'shown' if p.show_results else 'not shown' }} to those who answered</span>{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if st == 'open' %}<form method="post" action="/team/polls/{{ p.id }}/retire">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Close Now</button></form>{% endif %}
+    {% if st == 'draft' %}<form method="post" action="/team/polls/{{ p.id }}/withdraw">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Discard Draft</button></form>{% endif %}
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if st == 'open' %}<p class="note u-mb-20px" role="status">Live. This page refreshes every 30 seconds as answers arrive.</p>{% endif %}
+
+{% if st == 'draft' %}
+<div class="cols c-main-rail">
+  <section class="pcard">
+    <header><h2>Send It</h2><span class="mini">Sending publishes the poll; its question never changes after</span></header>
+    <div class="pbody">
+      <form method="post" action="/team/polls/{{ p.id }}/send">
+        {% include "team/_csrf.html" %}
+        {% if p.audience == 'team' %}
+        <p class="mini">Every member of the {{ prop.name }} team is asked in the console, on their Today screen and here.</p>
+        {% else %}
+        <label class="field"><span class="label">To</span><select class="input" name="to">
+          <option value="all">Every household</option>
+          <option value="owing">Households with an open balance</option>
+          {% for s in streets %}<option value="street:{{ s.id }}" {% if given.get('to') == 'street:' ~ s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          <option value="sites" {% if given.get('to') == 'sites' %}selected{% endif %}>Home sites I list</option>
+        </select></label>
+        <label class="field"><span class="label">Home Sites</span><input class="input" name="sites" value="{{ given.get('sites', '') }}" placeholder="12, 14, 31" autocomplete="off"><span class="hint">Only when sending to home sites you list.</span></label>
+        <label class="field"><span class="label">How They Hear of It</span><select class="input" name="channel">
+          {% for k, l in channels %}<option value="{{ k }}" {% if given.get('channel', 'sms') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select><span class="hint">Recorded as a broadcast. Anyone the channel cannot reach finds it in their portal.</span></label>
+        {% endif %}
+        <label class="field"><span class="label">Closes</span><input class="input" type="date" name="closes_on" value="{{ given.get('closes_on', default_close.isoformat()) }}" min="{{ today.isoformat() }}" max="{{ last_close.isoformat() }}" required></label>
+        <label class="check u-mt-12px"><input type="checkbox" name="show_results" value="yes" {% if given.get('show_results', 'yes') == 'yes' %}checked{% endif %}> Show the results to people once they answer (from {{ min_shown }} answers)</label>
+        <div class="field"><button class="btn small" type="submit">Send Poll</button></div>
+        {% if not live and p.audience != 'team' %}<p class="mini u-mt-6px">Messaging keys are not set yet: texts and emails are written on each household's record but not sent.</p>{% endif %}
+      </form>
+    </div>
+  </section>
+
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>The Question</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/polls/{{ p.id }}/save">
+          {% include "team/_csrf.html" %}<input type="hidden" name="for" value="{{ p.audience }}">
+          <label class="field"><span class="label">Question</span><textarea class="textarea" name="question" rows="2" maxlength="300" required>{{ given.get('question', ques.prompt if ques else '') }}</textarea></label>
+          <label class="field"><span class="label">Answered by</span><select class="input" name="ask">
+            {% for k, l in asks %}<option value="{{ k }}" {% if given.get('ask', ques.kind if ques else 'choice') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select></label>
+          <label class="field"><span class="label">Choices</span><textarea class="textarea" name="choices" rows="4">{{ given.get('choices', (ques.choices or [])|join('\n') if ques else '') }}</textarea><span class="hint">Two to eight, one to a line.</span></label>
+          <div class="field"><button class="btn quiet small" type="submit">Save Draft</button></div>
+        </form>
+      </div>
+    </section>
+    {% if preview and p.audience != 'team' %}
+    <section class="pcard">
+      <header><h2>The Text They Receive</h2></header>
+      <div class="pbody"><p class="mini poll-preview">{{ preview }}</p></div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<section class="kpis k4" aria-label="Poll figures">
+  <div class="kpi"><p class="eyebrow">Answered</p><p class="v">{{ tally.answered }}</p><p class="d">Of {{ tally.invited }} asked</p></div>
+  <div class="kpi"><p class="eyebrow">Response Rate</p>{% if tally.rate is not none %}<p class="v">{{ '%.0f'|format(tally.rate) }}<span class="of">%</span></p>{% else %}<p class="v nym">None asked</p>{% endif %}<p class="d">{{ reach.via_text }} by text reply · {{ reach.via_link }} by link · {{ reach.via_portal }} in the portal</p></div>
+  <div class="kpi"><p class="eyebrow">Reached by Message</p><p class="v">{{ reach.sent + reach.logged }}</p><p class="d">{% if reach.logged %}{{ reach.logged }} logged, not sent (keys not set){% else %}Sent by {{ 'text or email' }}{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Portal Only</p><p class="v">{{ reach.portal + reach.not_sent }}</p><p class="d">No contact on the channel, or opted out of surveys</p></div>
+</section>
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Answers</h2><span class="mini">Newest first, with the person's name{% if answers|length < tally.answered %} · latest {{ answers|length }} of {{ tally.answered }}{% endif %}</span></header>
+    {% if answers %}
+    <div class="tscroll">
+    <table class="t">
+      <thead><tr><th data-sort="text">When</th><th data-sort="text">Who</th><th data-sort="text">Answer</th><th class="hp" data-sort="text">By</th></tr></thead>
+      <tbody>{% for a in answers %}<tr>
+        <td data-v="{{ a.submitted_at.isoformat() }}">{{ a.submitted_at|clock(prop.time_zone) }}</td>
+        <td>{% if a.agreement_id %}<a class="n" href="/team/residents/{{ a.agreement_id }}">{{ a.person }}</a>{% else %}{{ a.person }}{% endif %}{% if a.site %} <span class="mini">Site {{ a.site }}</span>{% endif %}</td>
+        <td>{{ a.choice }}</td>
+        <td class="hp">{{ via_words[a.via] }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    {% if answers|length < tally.answered %}<p class="pbody mini"><a href="/team/polls/{{ p.id }}?all=1">Show all {{ tally.answered }} answers</a></p>{% endif %}
+    {% else %}<p class="pbody mini">No answers yet.</p>{% endif %}
+  </section>
+
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Results</h2><span class="mini">{{ 'Live' if st == 'open' else 'Final' }}</span></header>
+      <div class="pbody">
+        <ul class="sv-tally">
+          {% for c in tally.choices %}
+          <li{% if c.leads %} class="leads"{% endif %}>
+            <span class="sv-tally-label">{{ c.choice }}</span>
+            <span class="sv-tally-figure">{{ c.n }} · {{ '%.0f'|format(c.pct) }}%</span>
+            <svg class="sv-tally-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="track" x="0" y="0" width="100" height="8"/><rect class="fill" x="0" y="0" height="8" width="{{ '%.2f'|format(c.pct) }}"/></svg>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    <section class="pcard">
+      <header><h2>The Question</h2></header>
+      <div class="pbody"><p>{{ ques.prompt }}</p><p class="mini u-mt-6px">{{ 'Yes or no' if ques.kind == 'confirm' else (ques.choices|join(' · ')) }}</p>
+        {% if p.broadcast_id %}<p class="mini u-mt-6px"><a href="/team/broadcasts/{{ p.broadcast_id }}">Open the broadcast record</a></p>{% endif %}</div>
+    </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
