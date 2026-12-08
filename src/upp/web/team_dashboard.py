@@ -10,7 +10,7 @@ that misleads. Every contact carries Call, Text and Email (Ara 2026-12-08, stand
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -333,6 +333,16 @@ def c_legal(f: Figures):
     return {"rows": rows[:8]}
 
 
+def c_benchmarks(f: Figures):
+    """The largest gaps to benchmark in scope (decision 0048), one line per gap."""
+    from upp.benchmark import service as bench
+    from upp.web.team_portfolio import UNIT_TYPES
+
+    data = bench.portfolio(f.d.session.connection(), f.ids, today=date.today(),
+                           unit_types=UNIT_TYPES)  # fmt: skip
+    return {"rows": data["gaps"][:5], "more": max(len(data["gaps"]) - 5, 0)}
+
+
 def c_recovery(f: Figures):
     rows = f.d.rows(
         "SELECT rc.issue_id, rc.opened_at, i.summary FROM service.recovery_case rc "
@@ -361,6 +371,7 @@ CARDS: dict[str, Callable[[Figures], dict]] = {
     "c.deposits": c_deposits,
     "c.noi": c_noi,
     "c.amenities": c_amenities,
+    "c.benchmarks": c_benchmarks,
 }
 
 ACTION_LINKS = {
