@@ -24,6 +24,7 @@ KINDS = (
     ("notice", "Notices"),
     ("service", "Service"),
     ("lease", "Lease"),
+    ("amenity", "Amenities"),
     ("document", "Documents"),
     ("change", "Changes"),
 )
@@ -322,6 +323,71 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
         out.append(
             _entry(m["created_at"], "communication", what, detail, href, who=m["created_by"], tz=tz)
         )
+
+    for b in d.rows(
+        "SELECT b.*, a.name AS amenity, a.unit, s.code AS unit_code FROM amenity.booking b "
+        "JOIN amenity.amenity a ON a.id = b.amenity_id JOIN inventory.space s "
+        "ON s.id = b.space_id WHERE b.agreement_id = :a",
+        a=agreement_id,
+    ):
+        from upp.amenity.service import describe
+
+        href = f"/team/amenities/bookings/{b['id']}"
+        when = describe(dict(b), tz)["when"]
+        verb = "Rented" if b["kind"] == "rental" else "Booked"
+        out.append(
+            _entry(
+                b["booked_at"],
+                "amenity",
+                f"{verb} {b['amenity']}" + (f" {b['unit_code']}" if b["kind"] == "rental" else ""),
+                " · ".join(
+                    x
+                    for x in (
+                        when,
+                        "in the portal" if b["channel"] == "portal" else None,
+                        b["reference"],
+                    )
+                    if x
+                ),
+                href,
+                who=b["booked_by"],
+                tz=tz,
+            )
+        )
+        if b["cancelled_at"]:
+            out.append(
+                _entry(
+                    b["cancelled_at"],
+                    "amenity",
+                    f"Booking cancelled · {b['amenity']}",
+                    b["cancel_why"],
+                    href,
+                    who=b["cancelled_by"],
+                    tz=tz,
+                )
+            )
+        if b["ended_on"]:
+            out.append(
+                _entry(
+                    b["ended_on"], "amenity", f"Rental ended · {b['amenity']}", None, href, tz=tz
+                )
+            )
+        if b["deposit_settled_at"] and b["deposit_status"] in ("returned", "kept", "part_kept"):
+            out.append(
+                _entry(
+                    b["deposit_settled_at"],
+                    "amenity",
+                    {
+                        "returned": "Deposit returned",
+                        "kept": "Deposit kept",
+                        "part_kept": f"Deposit settled · ${b['deposit_kept']:,.2f} kept",
+                    }[b["deposit_status"]]
+                    + f" · {b['amenity']}",
+                    b["deposit_note"],
+                    href,
+                    tz=tz,
+                )
+            )
 
     out.sort(key=lambda e: e["at"], reverse=True)
     return out

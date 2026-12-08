@@ -38,6 +38,7 @@
   <a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
   <span class="section">{{ prop.name if prop else 'Property' }}</span>
   <a href="/team/community" {% if nav == 'community' %}aria-current="page"{% endif %}>Community</a>
+  <a class="rail-only" href="/team/amenities" {% if nav == 'amenities' %}aria-current="page"{% endif %}>Amenities{% if nc.get('amenities') is not none %}<span class="count">{{ nc.amenities }}</span>{% endif %}</a>
   <a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open Balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>
   <span class="section">Accounting</span>
   <a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General Ledger</a>

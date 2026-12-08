@@ -1,0 +1,225 @@
+{% extends "team/base.html" %}
+{% from "team/_amenity.html" import reach, booking_rows, deposit_pill %}
+{% block title %}{{ a.name }} · Amenities{% endblock %}
+{% block main %}
+{% set per = unit_words[a.unit]|lower if a.unit else '' %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><a href="/team/amenities">Amenities</a><span>/</span><span aria-current="page">{{ a.name }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Amenity · {{ a.kind_words }}</p>
+    <h1 class="serif">{{ a.name }} <span class="code big">{{ a.code }}</span></h1>
+    <p class="facts-line">{% if a.status == 'open' %}<span class="pill ok">Open</span>{% else %}<span class="pill attn">Closed{% if a.status_note %} · {{ a.status_note }}{% endif %}</span>{% endif %}<span>{{ a.access_words }}</span><span><b>{{ a.price }}</b></span>{% if a.deposit %}<span>Deposit <b>{{ a.deposit|money }}</b>, refundable</span>{% endif %}{% if a.capacity %}<span>Holds <b>{{ a.capacity }}</b></span>{% endif %}{% if a.access != 'open' %}<span><b>{{ a.unit_count }}</b> unit{{ '' if a.unit_count == 1 else 's' }}</span>{% endif %}{% if a.location %}<span>{{ a.location }}</span>{% endif %}</p>
+  </div>
+  <div class="actions no-print">{% if a.access != 'open' and a.status == 'open' %}<a class="btn small" href="#book">Book for a household</a>{% endif %}<a class="btn quiet small" href="#edit">Edit</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard" id="photos">
+      <header><h2>About</h2><span class="mini">{{ a.photo_count }} photo{{ '' if a.photo_count == 1 else 's' }}</span></header>
+      {% if a.photos %}
+      <ul class="amphotos">{% for ph in a.photos %}<li><img src="/amenity-photos/{{ ph.id }}" alt="{{ ph.caption or a.name }}" loading="lazy">{% if ph.caption %}<span class="mini">{{ ph.caption }}</span>{% endif %}
+        <form class="inline" method="post" action="/team/amenities/{{ a.id }}/photos/{{ ph.id }}/remove">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Take down</button></form></li>{% endfor %}</ul>
+      {% else %}<p class="pbody mini">No photos yet. Residents see the first photo on the amenity's card in their portal.</p>{% endif %}
+      <div class="pbody">
+        {% if a.description %}<p class="rbody">{{ a.description }}</p>{% endif %}
+        {% if a.rules %}<p class="eyebrow u-mt-10px">House Rules</p><p class="rbody">{{ a.rules }}</p>{% endif %}
+        <form class="u-mt-10px" method="post" action="/team/amenities/{{ a.id }}/photos" enctype="multipart/form-data">
+          {% include "team/_csrf.html" %}
+          <div class="row2">
+            <label class="field"><span class="label">Add a Photo</span><input class="input" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+            <label class="field"><span class="label">Caption</span><input class="input" name="caption" maxlength="160" autocomplete="off"></label>
+          </div>
+          <div class="field"><button class="btn small quiet" type="submit">Add photo</button></div>
+        </form>
+      </div>
+    </section>
+
+    {% if a.access != 'open' %}
+    <section class="pcard flat" id="calendar">
+      <header><h2>Calendar</h2><span class="mini">Week of {{ first|day('short') }} · every unit</span><span class="sp"></span>
+        <nav class="vs inhead" aria-label="Week"><a href="/team/amenities/{{ a.id }}?week={{ prev_week.isoformat() }}#calendar">Previous</a><a href="/team/amenities/{{ a.id }}#calendar" {% if first <= today < next_week %}aria-current="true"{% endif %}>This Week</a><a href="/team/amenities/{{ a.id }}?week={{ next_week.isoformat() }}#calendar">Next</a></nav></header>
+      <div class="tscroll">
+      <table class="t wk">
+        <thead><tr><th>Unit</th>{% for d in days %}<th {% if d == today %}class="is-today"{% endif %}>{{ d.strftime('%a') }} <span class="mini">{{ d.strftime('%b') }} {{ d.day }}</span></th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in week %}
+          <tr><td><b>{{ row.unit.code }}</b></td>
+          {% for cell in row.cells %}<td {% if days[loop.index0] == today %}class="is-today"{% endif %}>{% for x in cell %}<a class="slot" href="{{ '/team/amenities/bookings/' ~ x.booking_id if x.booking_id else '#' }}"><span>{{ x.span }}</span>{{ x.holder }}</a>{% else %}<span class="free">Free</span>{% endfor %}</td>{% endfor %}</tr>
+        {% else %}<tr><td colspan="8" class="mini wrap">No units on the inventory yet. Add them under Units.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    {% if a.access == 'rent' %}
+    <section class="pcard flat" id="roster">
+      <header><h2>Unit Roster</h2><span class="mini">Who holds each unit today</span></header>
+      <div class="tscroll">
+      <table class="t">
+        <thead><tr><th data-sort="text">Unit</th><th data-sort="text">Household</th><th class="hp">Reach</th><th>Since</th><th class="r">Monthly</th><th></th></tr></thead>
+        <tbody>
+        {% set held = {} %}{% for r in rentals %}{% set _ = held.update({r.unit_code: r}) %}{% endfor %}
+        {% for u in unit_rows %}{% set r = held.get(u.code) %}
+          <tr><td><b>{{ u.code }}</b></td>
+            {% if r %}<td><a href="/team/residents/{{ r.agreement_id }}">{{ r.holder }}</a>{% if r.home_site %} <span class="mini">· {{ r.home_site }}</span>{% endif %}</td><td class="hp">{{ reach(r) }}</td><td>{{ r.start|day('short') }}</td><td class="r">{{ r.rate|money }}</td><td><a class="link small" href="/team/amenities/bookings/{{ r.id }}">Open</a></td>
+            {% else %}<td><span class="pill ok">Available</span></td><td class="hp"></td><td></td><td class="r"></td><td></td>{% endif %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <footer class="tf">Each rental is a monthly line on the household's lease, billed by the rent run with everything else.</footer>
+    </section>
+    {% else %}
+    <section class="pcard flat" id="upcoming">
+      <header><h2>Upcoming Bookings</h2><span class="mini">{{ upcoming|length }} to come</span></header>
+      {{ booking_rows(upcoming, 'upcoming', amenity_col=False) }}
+    </section>
+    {% endif %}
+
+    <section class="pcard flat">
+      <header><h2>Recent Bookings</h2><span class="mini">Ended, newest first</span></header>
+      {{ booking_rows(recent, 'past', amenity_col=False) }}
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="colstack">
+    {% if a.access != 'open' %}
+    <section class="pcard">
+      <header><h2>Booking Terms</h2></header>
+      <dl class="kv wide">
+        <div><dt>Price</dt><dd>{{ a.price }}</dd></div>
+        <div><dt>Deposit</dt><dd>{{ a.deposit|money if a.deposit else 'None' }}{% if a.deposit %}, refundable{% endif %}</dd></div>
+        {% if a.access == 'reserve' %}
+        <div><dt>Shortest</dt><dd>{{ a.min_units }} {{ per if a.min_units == 1 else unit_plural[a.unit] }}</dd></div>
+        <div><dt>Longest</dt><dd>{% if a.max_units %}{{ a.max_units }} {{ per if a.max_units == 1 else unit_plural[a.unit] }}{% else %}No limit{% endif %}</dd></div>
+        {% if a.unit == 'night' %}<div><dt>Stay</dt><dd>Check-in 3 PM · check-out 11 AM</dd></div>{% endif %}
+        <div><dt>Booked Ahead</dt><dd>{{ a.notice_hours }} hours to {{ a.lead_days }} days</dd></div>
+        <div><dt>Free Cancellation</dt><dd>Until {{ a.cancel_hours }} hours before</dd></div>
+        {% endif %}
+        <div><dt>Residents Book Online</dt><dd>{{ 'Yes' if a.residents_book else 'No, through the office' }}</dd></div>
+        <div><dt>Waiver</dt><dd>{{ a.waiver_title if a.waiver_required else 'None' }}</dd></div>
+      </dl>
+    </section>
+
+    {% if a.status == 'open' %}
+    <section class="pcard" id="book">
+      <header><h2>Book for a Household</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/amenities/{{ a.id }}/book">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Household</span><select class="select" name="agreement_id" required><option value="">Choose a household</option>{% for h in homes %}<option value="{{ h.id }}">{{ h.site }} · {{ h.names }}</option>{% endfor %}</select></label>
+          {% if a.unit == 'hour' %}
+          <label class="field"><span class="label">Day</span><input class="input" type="date" name="day" min="{{ today.isoformat() }}" required></label>
+          <div class="row2">
+            <label class="field"><span class="label">From</span><input class="input" type="time" name="start" step="1800" required></label>
+            <label class="field"><span class="label">To</span><input class="input" type="time" name="end" step="1800" required></label>
+          </div>
+          {% elif a.unit == 'month' %}
+          <label class="field"><span class="label">Rental Starts</span><input class="input" type="date" name="day" min="{{ today.isoformat() }}" value="{{ today.isoformat() }}" required><span class="hint">The first, part month is billed now; then monthly on the lease.</span></label>
+          {% else %}
+          <div class="row2">
+            <label class="field"><span class="label">{{ 'Check-in' if a.unit == 'night' else 'First Day' }}</span><input class="input" type="date" name="day" min="{{ today.isoformat() }}" required></label>
+            <label class="field"><span class="label">{{ 'Check-out' if a.unit == 'night' else 'Last Day' }}</span><input class="input" type="date" name="last_day" min="{{ today.isoformat() }}" required></label>
+          </div>
+          {% endif %}
+          {% if a.access == 'reserve' %}
+          <div class="row2">
+            <label class="field"><span class="label">Guests</span><input class="input num" name="guests" inputmode="numeric" autocomplete="off"></label>
+            <label class="field"><span class="label">Occasion</span><input class="input" name="purpose" maxlength="240" autocomplete="off"></label>
+          </div>
+          {% endif %}
+          {% if a.waiver_required %}
+          <details class="rform"><summary>{{ a.waiver_title }}</summary><p class="rbody mini">{{ a.waiver_text }}</p></details>
+          <label class="field check"><input type="checkbox" name="waiver" value="yes" required> <span>The resident has read and accepted the {{ a.waiver_title }}</span></label>
+          {% endif %}
+          <div class="field"><button class="btn small" type="submit">Book</button></div>
+          <p class="mini u-mt-6px">{% if a.access == 'rent' %}The monthly charge is added to the lease, and the first, part month{% if a.deposit %} and the {{ a.deposit|money }} deposit{% endif %} go on the household's account at once.{% else %}The fee{% if a.deposit %} and the {{ a.deposit|money }} deposit{% endif %} go on the household's account at once.{% endif %}</p>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+    {% endif %}
+
+    <section class="pcard" id="hours">
+      <header><h2>Hours</h2>{% if a.access == 'rent' %}<span class="mini">Rentals are not bound by hours</span>{% endif %}</header>
+      <dl class="kv wide">{% for label, span in hours_lines %}<div><dt>{{ label }}</dt><dd>{{ span }}</dd></div>{% endfor %}</dl>
+      <details class="pbody" {% if panel == 'hours' %}open{% endif %}><summary class="link small">Set the hours</summary>
+        <form class="u-mt-10px hoursform" method="post" action="/team/amenities/{{ a.id }}/hours">
+          {% include "team/_csrf.html" %}
+          <label class="field check"><input type="checkbox" name="always" value="yes" {% if not a.hours %}checked{% endif %}> <span>Open at all hours</span></label>
+          {% for n, name in weekdays %}{% set h = a.hours.get(n) %}
+          <div class="hrow"><span>{{ name[:3] }}</span><input class="input" type="time" name="opens_{{ n }}" value="{{ h[0].strftime('%H:%M') if h else '' }}" aria-label="{{ name }} opens"><input class="input" type="time" name="closes_{{ n }}" value="{{ h[1].strftime('%H:%M') if h else '' }}" aria-label="{{ name }} closes"><label class="check"><input type="checkbox" name="closed_{{ n }}" value="yes" {% if a.hours and not h %}checked{% endif %}> Closed</label></div>
+          {% endfor %}
+          <div class="field"><button class="btn small" type="submit">Save hours</button></div>
+        </form>
+      </details>
+    </section>
+
+    {% if a.access != 'open' %}
+    <section class="pcard" id="units">
+      <header><h2>Units</h2><span class="mini">On the inventory · one calendar</span></header>
+      <table class="t compact">
+        <thead><tr><th>Unit</th><th>Today</th><th></th></tr></thead>
+        <tbody>{% for u in unit_rows %}<tr><td><b>{{ u.code }}</b></td><td>{% if u.booking_id %}<a href="/team/amenities/bookings/{{ u.booking_id }}">{{ u.holder }}</a>{% else %}<span class="mini">Free</span>{% endif %}</td><td class="r">{% if not u.booking_id and unit_rows|length > 1 %}<form class="inline" method="post" action="/team/amenities/{{ a.id }}/units/{{ u.id }}/retire">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Retire</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      <form class="pbody" method="post" action="/team/amenities/{{ a.id }}/units">
+        {% include "team/_csrf.html" %}
+        <div class="row2">
+          <label class="field"><span class="label">Add Units</span><input class="input num" name="count" value="1" inputmode="numeric" autocomplete="off"></label>
+          <label class="field"><span class="label">Code Prefix</span><input class="input" name="prefix" value="{{ a.code }}" maxlength="10" autocomplete="off"></label>
+        </div>
+        <div class="field"><button class="btn small quiet" type="submit">Add units</button></div>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="pcard" id="edit">
+      <header><h2>Details and Terms</h2></header>
+      <details class="pbody" {% if panel == 'edit' %}open{% endif %}><summary class="link small">Edit this amenity</summary>
+        <form class="u-mt-10px" method="post" action="/team/amenities/{{ a.id }}/edit">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ a.name }}" maxlength="80" required autocomplete="off"></label>
+          <div class="row2">
+            <label class="field"><span class="label">Kind</span><select class="select" name="kind">{% for k, l in kinds %}<option value="{{ k }}" {% if a.kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">Status</span><select class="select" name="status"><option value="open" {% if a.status == 'open' %}selected{% endif %}>Open</option><option value="closed" {% if a.status == 'closed' %}selected{% endif %}>Closed</option></select></label>
+          </div>
+          <label class="field"><span class="label">Why Closed</span><input class="input" name="status_note" value="{{ a.status_note or '' }}" maxlength="240" placeholder="Closed for the season" autocomplete="off"></label>
+          <div class="row2">
+            <label class="field"><span class="label">How It Is Used</span><select class="select" name="access">{% for k, l in access %}<option value="{{ k }}" {% if a.access == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">Reserved By</span><select class="select" name="unit"><option value="">Not reserved</option>{% for k, l in units if k != 'month' %}<option value="{{ k }}" {% if a.unit == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">Fee</span><input class="input num" name="fee" value="{{ a.fee }}" inputmode="decimal" autocomplete="off"></label>
+            <label class="field"><span class="label">Deposit</span><input class="input num" name="deposit" value="{{ a.deposit }}" inputmode="decimal" autocomplete="off"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">Shortest Booking</span><input class="input num" name="min_units" value="{{ a.min_units }}" inputmode="numeric" autocomplete="off"></label>
+            <label class="field"><span class="label">Longest Booking</span><input class="input num" name="max_units" value="{{ a.max_units or '' }}" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">Notice, Hours</span><input class="input num" name="notice_hours" value="{{ a.notice_hours }}" inputmode="numeric" autocomplete="off"></label>
+            <label class="field"><span class="label">Booked Ahead, Days</span><input class="input num" name="lead_days" value="{{ a.lead_days }}" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">Free Cancellation, Hours</span><input class="input num" name="cancel_hours" value="{{ a.cancel_hours }}" inputmode="numeric" autocomplete="off"></label>
+            <label class="field"><span class="label">Capacity</span><input class="input num" name="capacity" value="{{ a.capacity or '' }}" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <label class="field"><span class="label">Residents Book Online</span><select class="select" name="residents_book"><option value="yes" {% if a.residents_book %}selected{% endif %}>Yes</option><option value="no" {% if not a.residents_book %}selected{% endif %}>No, through the office</option></select></label>
+          <label class="field"><span class="label">Location</span><input class="input" name="location" value="{{ a.location or '' }}" maxlength="120" autocomplete="off"></label>
+          <label class="field"><span class="label">Description</span><textarea class="textarea" name="description" rows="3" maxlength="1200">{{ a.description or '' }}</textarea></label>
+          <label class="field"><span class="label">House Rules</span><textarea class="textarea" name="rules" rows="3" maxlength="4000">{{ a.rules or '' }}</textarea></label>
+          <label class="field check"><input type="checkbox" name="waiver_required" value="yes" {% if a.waiver_required %}checked{% endif %}> <span>A waiver must be accepted to book</span></label>
+          <label class="field"><span class="label">Waiver Title</span><input class="input" name="waiver_title" value="{{ a.waiver_title or '' }}" maxlength="120" autocomplete="off"></label>
+          <label class="field"><span class="label">Waiver Words</span><textarea class="textarea" name="waiver_text" rows="4" maxlength="8000">{{ a.waiver_text or '' }}</textarea><span class="hint">Each booking keeps a fingerprint of the words accepted, so a later change never alters what was agreed.</span></label>
+          <div class="field"><button class="btn small" type="submit">Save</button></div>
+        </form>
+        <form class="u-mt-10px" method="post" action="/team/amenities/{{ a.id }}/retire">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Retire this amenity</button></form>
+      </details>
+    </section>
+  </aside>
+</div>
+{% endblock %}

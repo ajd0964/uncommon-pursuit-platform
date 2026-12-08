@@ -1,0 +1,37 @@
+{% extends "resident/base.html" %}
+{% block title %}Amenities{% endblock %}
+{% block main %}
+<header class="u-mb-24px">{% if home %}<p class="eyebrow">{{ home.community }}</p>{% endif %}<h1 class="serif u-mt-8px">Amenities</h1><p class="muted u-mt-4px">Everything the community offers, and what you have booked.</p></header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+{% if mine %}
+<h2 class="label u-mb-10px">My Bookings</h2>
+<ul class="list flush u-mb-28px">
+  {% for b in mine %}
+  <li class="item amb">
+    <span class="what"><span class="title">{{ b.amenity }}{% if b.kind == 'rental' %} · {{ b.unit_code }}{% endif %}</span>
+      <span class="meta">{{ b.when }}{% if b.status == 'cancelled' %} · Cancelled{% elif b.kind == 'rental' %} · {{ b.rate|money }} a month{% elif b.fee_total %} · {{ b.fee_total|money }}{% endif %}{% if b.deposit and b.status != 'cancelled' %} · {{ b.deposit|money }} deposit, refundable{% endif %}</span></span>
+    {% if b.can_cancel %}
+    <form class="end" method="post" action="/amenities/bookings/{{ b.id }}/cancel">
+      <input type="hidden" name="csrf" value="{{ me.csrf }}">
+      <button class="linkbtn small" type="submit" title="{{ 'Cancelled now, everything is credited back.' if b.free_cancel else 'Inside ' ~ b.cancel_hours ~ ' hours of the start, the fee stands; the deposit is credited back.' }}">Cancel</button>
+    </form>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<div class="amgrid">
+  {% for a in items %}
+  <a class="card amcard" href="/amenities/{{ a.id }}">
+    {% if a.cover_id %}<img src="/amenity-photos/{{ a.cover_id }}" alt="" loading="lazy">{% endif %}
+    <span class="what"><span class="title">{{ a.name }}</span>
+      <span class="meta">{% if a.status != 'open' %}Closed for now{% elif a.access == 'open' %}{{ a.hours_lines[0][0] }} · {{ a.hours_lines[0][1] }}{% else %}{{ a.price }}{% endif %}</span>
+      {% if a.location %}<span class="meta">{{ a.location }}</span>{% endif %}</span>
+    <span class="end">{% if a.access == 'reserve' and a.status == 'open' %}<span class="chip">Book</span>{% elif a.access == 'rent' and a.status == 'open' %}<span class="chip">Rent</span>{% else %}<span class="chev"></span>{% endif %}</span>
+  </a>
+  {% else %}
+  <div class="card quiet"><p>The community hasn't listed its amenities here yet. The office can tell you what's available.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

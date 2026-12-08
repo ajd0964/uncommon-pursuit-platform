@@ -110,8 +110,9 @@ def _render(request: Request, d, type_id: uuid.UUID, problem: str | None = None,
     occupied = [u for u in units if u["agreement_id"]]
     monthly = [u["monthly"] for u in occupied if u["monthly"]]
     others = d.rows(
-        "SELECT id, name, code FROM inventory.space_category WHERE property_id = :p "
-        "AND retired_at IS NULL ORDER BY name",
+        "SELECT id, name, code FROM inventory.space_category c WHERE property_id = :p "
+        "AND retired_at IS NULL AND NOT EXISTS (SELECT 1 FROM amenity.amenity am "
+        "WHERE am.category_id = c.id) ORDER BY name",
         p=t["property_id"],
     )
     response = page(

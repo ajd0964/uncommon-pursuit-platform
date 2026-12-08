@@ -387,3 +387,17 @@
 .inst details.rform { margin-top: 6px; }
 .inst details.rform summary { cursor: pointer; font-size: 12.5px; color: var(--plum); font-weight: 500; }
 .inst details.rform form { margin-top: 8px; }
+/* Amenities (decision 0039): photos, a week's calendar by unit, the hours form. */
+.inst ul.amphotos { list-style: none; margin: 0; padding: 12px var(--inset) 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.inst ul.amphotos li { display: grid; gap: 4px; }
+.inst ul.amphotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; border: 1px solid var(--rule-2); display: block; }
+.inst table.wk th, .inst table.wk td { vertical-align: top; min-width: 96px; }
+.inst table.wk th:first-child, .inst table.wk td:first-child { min-width: 64px; }
+.inst table.wk .is-today { background: #FAF8F4; }
+.inst table.wk a.slot { display: block; padding: 3px 6px; margin: 0 0 3px; border-radius: 4px; background: #EEE8F5; color: var(--plum); text-decoration: none; font-size: 11.5px; line-height: 1.35; white-space: normal; }
+.inst table.wk a.slot span { display: block; font-weight: 600; }
+.inst table.wk .free { color: var(--slate); font-size: 11.5px; }
+.inst .hoursform .hrow { display: grid; grid-template-columns: 36px 1fr 1fr auto; gap: 6px; align-items: center; margin-top: 6px; font-size: 12.5px; }
+.inst .hoursform .hrow .input { min-height: 32px; padding: 4px 6px; font-size: 13px; }
+.inst .pcard label.check, .inst .hoursform label.check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+.inst .pcard label.field.check { margin-top: 12px; }
