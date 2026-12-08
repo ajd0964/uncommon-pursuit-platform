@@ -333,6 +333,12 @@ def portfolio_page(request: Request, vs: str | None = None):
     with team_door(request) as d:
         ctx = _base(d, "portfolio")
         data = portfolio(d)
+        from upp.benchmark import service as bench
+
+        today = data["as_of"].date() if data["as_of"] else date.today()
+        bench_gaps = bench.portfolio(
+            d.session.connection(), d.all_properties, today=today, unit_types=UNIT_TYPES
+        )["gaps"]
         series = [r["receivable"] for r in data["trend"]]
         first = data["trend"][0]["m"] if data["trend"] else None  # the first month held
         if first is not None:  # its month end: the last day of that month
@@ -344,6 +350,7 @@ def portfolio_page(request: Request, vs: str | None = None):
             **{**ctx, "scope": None},
             **data,
             receivable_spark=spark(series),
+            bench_gaps=bench_gaps,
             vs=basis,
             bases=compare.BASES,
             basis_words=compare.BASIS_WORDS,

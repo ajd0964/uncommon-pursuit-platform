@@ -382,6 +382,65 @@ def response_clock(d: Door, scope: dict, month: date | None = None) -> dict:
     }
 
 
+def benchmark_variance(d: Door, scope: dict, month: date | None = None) -> dict:
+    """Every gap to benchmark in scope (decision 0039), one line per property and metric,
+    ranked by what closing it is worth, with the benchmark's source, period and confidence."""
+    from upp.benchmark import service as bench
+    from upp.web.team_benchmarks import show
+    from upp.web.team_portfolio import UNIT_TYPES
+
+    data = bench.portfolio(
+        d.session.connection(), d.team_properties, today=date.today(), unit_types=UNIT_TYPES
+    )
+    rows = []
+    for s in data["gaps"]:
+        m, r = s["metric"], s["reading"]
+        if s["against"] == "industry":
+            against = f"{r['source_name']} · {r['statistic']} · {r['period_end']:%b %Y}"
+            conf = r["confidence"].capitalize()
+        elif s["against"] == "peer":
+            against, conf = f"Peer median of {s['peer_n']}", "Derived"
+        else:
+            against, conf = "Local market comps", "Derived"
+        imp = s["impact"]
+        rows.append(
+            _row(
+                [
+                    _t(s["property"]["shortcode"]),
+                    _t(m.label),
+                    (show(m, s["ours"]), f"{s['ours']:.2f}"),
+                    (show(m, s["theirs"]), f"{s['theirs']:.2f}"),
+                    _t(against),
+                    _t(conf),
+                    _d(imp["amount"]) if imp else ("Not priced", ""),
+                    _t(("a year" if imp["kind"] == "annual" else "cash, once") if imp else ""),
+                    _t(s["action"].title),
+                ]
+            )
+        )
+    return {
+        "columns": [
+            ("Property", ""),
+            ("Metric", ""),
+            ("Ours", "r"),
+            ("Benchmark", "r"),
+            ("Against", "hp"),
+            ("Confidence", "hp"),
+            ("Worth", "r"),
+            ("", "hp"),
+            ("First action", ""),
+        ],
+        "rows": rows,
+        "basis": "Each property against industry figures on file, its peer cohort and its "
+        "local market · today",
+        "stem": "BenchmarkVariance",
+        "note": "Gaps overlap, so they are ranked, never added. A gap is priced from the "
+        "property's own figures; synthetic figures are demonstration only."
+        if rows
+        else "No gaps: every property is at or ahead of each benchmark on file.",
+    }
+
+
 # The library -------------------------------------------------------------------------------
 # key: (group, title, builder, has a period)
 
@@ -396,14 +455,16 @@ LIBRARY = {
     "aging": ("Receivables", "Aging by household", aging_by_household, False),
     "rent-roll": ("Occupancy and leasing", "Rent roll", rent_roll, False),
     "response-clock": ("Service", "Response clock compliance", response_clock, False),
+    "benchmark-variance": ("Benchmarks", "Benchmark Variance", benchmark_variance, False),
 }
-GROUPS = ["Financial", "Receivables", "Occupancy and leasing", "Service"]
+GROUPS = ["Financial", "Receivables", "Occupancy and leasing", "Service", "Benchmarks"]
 # Where each report's own screen lives, for the reader who wants to act on a row.
 SCREENS = {
     "trial-balance": ("/team/ledger", "Open the general ledger"),
     "aging": ("/team/balances", "Open the open balance"),
     "rent-roll": ("/team/residents", "Open residents"),
     "response-clock": ("/team/requests", "Open service"),
+    "benchmark-variance": ("/team/benchmarks", "Open benchmarks"),
 }
 
 

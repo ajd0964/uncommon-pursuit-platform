@@ -69,6 +69,19 @@
 </div>
 
 <section class="pcard flat">
+  <header><h2>Largest Gaps to Benchmark</h2><span class="mini">Ranked by what closing each is worth · advisory; a person decides</span><span class="sp"></span><a class="btn quiet small" href="/team/benchmarks">Open Benchmarks</a></header>
+  {% if bench_gaps %}
+  <ul class="signals worth">
+    {% for s in bench_gaps[:5] %}
+    <li><span class="pill {{ 'urgent' if s.impact else 'attn' }}">{% if s.impact %}${{ '{:,.0f}'.format(s.impact.amount) }}{{ '/yr' if s.impact.kind == 'annual' else '' }}{% else %}Not priced{% endif %}</span><a href="/team/scope/{{ s.property.id }}?next=/team/community/benchmarks%23suggestions"><b>{{ s.metric.label }} · {{ s.action.title }}</b><span class="mini">vs {{ 'peer median' if s.against == 'peer' else ('local market' if s.against == 'market' else s.reading.source_name ~ ' (' ~ s.reading.confidence ~ ')') }}</span></a><span class="code">{{ s.property.shortcode }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="pbody">No gaps to benchmark today, or no benchmark figures on file yet.</p>
+  {% endif %}
+</section>
+
+<section class="pcard flat">
   <header><h2>Properties</h2><span class="mini">Grouped by class · totals are the sum of the rows</span><span class="sp"></span><a class="btn small" href="/team/portfolio.csv">Export CSV</a></header>
   <div class="tscroll">
   <table class="t">
