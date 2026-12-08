@@ -861,7 +861,302 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _floor_plans(s, prop)
         frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
         s.commit()
+    _amenities(plain, ledger, prop, homes, logins)
     return {"property": prop, "logins": logins}
+
+
+# Invented amenities (decision 0042). Fees, deposits and windows are demonstration values;
+# each property sets its own.
+CLUBHOUSE_WAIVER = (
+    "I am responsible for the clubhouse and everyone I invite while it is booked to me. I "
+    "will leave it as I found it, keep to the house rules and the hours booked, and pay for "
+    "any damage or extra cleaning, which may be taken from the deposit. No glass by the "
+    "pool, no smoking indoors, and music down by 10 PM."
+)
+SUITE_WAIVER = (
+    "The guest suite is for the visiting family and friends of residents. I will be "
+    "responsible for my guests and the suite during their stay, check-in is from 3 PM and "
+    "check-out by 11 AM, and damage or extra cleaning may be taken from the deposit."
+)
+AMENITIES = [
+    # code, name, kind, access, unit, fee, deposit, units, capacity, min, max, location,
+    # description, rules, hours (weekday range, opens, closes), waiver
+    (
+        "CLUB",
+        "Clubhouse",
+        "clubhouse",
+        "reserve",
+        "hour",
+        "25",
+        "150",
+        1,
+        80,
+        2,
+        8,
+        "Central green",
+        "The great room with a kitchen, seating for 80 and a covered porch facing the green.",
+        "Bookings include setup and cleanup time. Decorations without "
+        "tape on the walls. Music down by 10 PM.",
+        ((1, 7), "08:00", "22:00"),
+        ("Clubhouse Use Agreement", CLUBHOUSE_WAIVER),
+    ),
+    (
+        "POOL",
+        "Pool",
+        "pool",
+        "open",
+        None,
+        "0",
+        "0",
+        0,
+        40,
+        1,
+        None,
+        "Beside the clubhouse",
+        "Heated pool with a shallow end and shaded seating.",
+        "No lifeguard on duty. Children under 14 with an adult. No glass in the pool area.",
+        ((1, 7), "09:00", "21:00"),
+        None,
+    ),
+    (
+        "FIT",
+        "Fitness Room",
+        "fitness",
+        "open",
+        None,
+        "0",
+        "0",
+        0,
+        12,
+        1,
+        None,
+        "Clubhouse, lower level",
+        "Treadmills, bikes, free weights and a stretching area.",
+        "Wipe down equipment after use. Residents 16 and over.",
+        ((1, 7), "05:00", "23:00"),
+        None,
+    ),
+    (
+        "SUITE",
+        "Guest Suite",
+        "guest_suite",
+        "reserve",
+        "night",
+        "75",
+        "100",
+        1,
+        4,
+        1,
+        7,
+        "Clubhouse, east wing",
+        "A furnished one-bedroom suite for visiting family and "
+        "friends, with a kitchenette and a private entrance.",
+        "Up to four guests. Seven nights at most. No pets.",
+        None,
+        ("Guest Suite Agreement", SUITE_WAIVER),
+    ),
+    (
+        "STOR",
+        "Storage Units",
+        "storage",
+        "rent",
+        "month",
+        "45",
+        "0",
+        12,
+        None,
+        1,
+        None,
+        "North lot",
+        "Ten by ten storage units with roll-up doors and lights.",
+        "No flammable liquids. Your own lock.",
+        None,
+        None,
+    ),
+    (
+        "RVB",
+        "RV and Boat Lot",
+        "rv_boat",
+        "rent",
+        "month",
+        "60",
+        "0",
+        8,
+        None,
+        1,
+        None,
+        "Behind the maintenance shop",
+        "Gated, gravel spaces for RVs, boats and trailers up to 40 feet.",
+        "Registered vehicles only. No living in vehicles.",
+        None,
+        None,
+    ),
+    (
+        "PLAY",
+        "Playground",
+        "playground",
+        "open",
+        None,
+        "0",
+        "0",
+        0,
+        None,
+        1,
+        None,
+        "Central green",
+        "Play structure and swings for ages 2 to 12.",
+        "Children with an adult.",
+        ((1, 7), "08:00", "20:00"),
+        None,
+    ),
+    (
+        "LAUNDRY",
+        "Laundry Room",
+        "laundry",
+        "open",
+        None,
+        "0",
+        "0",
+        0,
+        6,
+        1,
+        None,
+        "Clubhouse, lower level",
+        "Four washers and four dryers.",
+        None,
+        ((1, 7), "06:00", "22:00"),
+        None,
+    ),
+]
+
+
+def _amenities(plain: Engine, ledger: Engine, prop, homes, logins) -> None:
+    from zoneinfo import ZoneInfo
+
+    from upp.amenity import service as am
+
+    with Session(plain) as s:
+        conn = s.connection()
+        made = {}
+        for (
+            code,
+            name,
+            kind,
+            access,
+            unit,
+            fee,
+            deposit,
+            n,
+            cap,
+            mn,
+            mx,
+            where,
+            about,
+            rules,
+            hours,
+            waiver,
+        ) in AMENITIES:
+            form = {
+                "code": code,
+                "name": name,
+                "kind": kind,
+                "access": access,
+                "unit": unit,
+                "fee": fee,
+                "deposit": deposit,
+                "unit_count": str(n or 1),
+                "capacity": str(cap) if cap else "",
+                "min_units": str(mn),
+                "max_units": str(mx) if mx else "",
+                "location": where,
+                "description": about,
+                "rules": rules,
+                "waiver_required": "yes" if waiver else "",
+                "waiver_title": waiver[0] if waiver else "",
+                "waiver_text": waiver[1] if waiver else "",
+            }
+            made[code] = am.create(conn, prop, form)
+            if hours:
+                (d0, d1), opens, closes = hours
+                am.set_hours(
+                    conn,
+                    made[code],
+                    prop,
+                    {
+                        **{f"opens_{d}": opens for d in range(d0, d1 + 1)},
+                        **{f"closes_{d}": closes for d in range(d0, d1 + 1)},
+                    },
+                )
+        tz = ZoneInfo(
+            s.execute(
+                text("SELECT time_zone FROM inventory.property_profile WHERE entity_id = :p"),
+                {"p": prop},
+            ).scalar_one()
+        )
+        s.commit()
+    now = datetime.now(UTC)
+    today = now.astimezone(tz).date()
+    active = [h for h in homes if h.id not in {x.id for _, x in logins}]
+    first = (today.replace(day=1) - timedelta(days=1)).replace(day=1)  # since last month
+    # A few bookings and rentals, so the register, calendar and timeline can be shown.
+    plan = [
+        (
+            "CLUB",
+            logins[5][1],
+            today + timedelta(days=3),
+            "14:00",
+            "18:00",
+            None,
+            40,
+            "Birthday party",
+        ),
+        (
+            "CLUB",
+            active[12],
+            today + timedelta(days=10),
+            "10:00",
+            "13:00",
+            None,
+            25,
+            "Book club brunch",
+        ),
+        (
+            "SUITE",
+            logins[6][1],
+            today + timedelta(days=6),
+            None,
+            None,
+            today + timedelta(days=9),
+            2,
+            "Daughter visiting",
+        ),
+        ("STOR", active[20], first, None, None, None, None, None),
+        ("STOR", active[33], first, None, None, None, None, None),
+        ("STOR", active[5], first, None, None, None, None, None),
+        ("RVB", active[41], first, None, None, None, None, None),
+    ]
+    for code, h, day, start, end, last, guests, purpose in plan:
+        try:
+            am.book(
+                ledger,
+                amenity_id=made[code],
+                agreement_id=h.id,
+                party_id=h.party_id,
+                day=max(day, today) if code != "STOR" and code != "RVB" else day,
+                start=start,
+                end=end,
+                last_day=last,
+                guests=guests,
+                purpose=purpose,
+                channel="team",
+                waiver_accepted=True,
+                actor="demo",
+                now=datetime.combine(day, datetime.min.time().replace(hour=9), tz)
+                if day < today
+                else now,
+            )
+        except am.AmenityRefused:
+            continue  # a demonstration household whose lease is not in force
 
 
 # Invented reviews and site ratings (decision 0036). Reviewer names are initials only.

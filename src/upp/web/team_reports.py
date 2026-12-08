@@ -262,7 +262,7 @@ def aging_by_household(d: Door, scope: dict, month: date | None = None) -> dict:
 RENT_ROLL_SQL = """
 SELECT cs.agreement_id, coalesce(sum(cs.amount), 0) AS monthly
   FROM agreement.charge_schedule cs
- WHERE cs.agreement_id = ANY(:ids) AND cs.frequency = 'monthly'
+ WHERE cs.agreement_id = ANY(:ids) AND cs.frequency = 'monthly' AND cs.code NOT LIKE 'amenity\\_%'
    AND cs.effective @> current_date
  GROUP BY cs.agreement_id
 """

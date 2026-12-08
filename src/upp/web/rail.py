@@ -1,4 +1,4 @@
-"""The console sidebar as a tree (decision 0042): sections that fold, pages that carry their
+"""The console sidebar as a tree (decision 0043): sections that fold, pages that carry their
 own sub-pages, and the branch holding the page in view always open.
 
 The rail is data, not markup, so the template draws every level the same way and the role
@@ -104,6 +104,7 @@ TREE: tuple[Section, ...] = (
                     Entry("market", "Market", "/team/community/market"),
                 ),
             ),
+            Entry("amenities", "Amenities", "/team/amenities", "amenities", "amenities"),
             Entry("balances", "Open Balance", "/team/balances", "balances", "owing"),
         ),
     ),
@@ -165,6 +166,7 @@ FEATURES = {
     "sitemap": "units.sitemap",
     "reviews": "portfolio.reviews",
     "market": "portfolio.market",
+    "amenities": "service.amenities",
     "balances": "residents.collections",
     "ledger": "acct.gl",
     "books": "acct.trial_balance",

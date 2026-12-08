@@ -72,6 +72,7 @@ SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name,
        (SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs
            JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = e.id
            AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly'
+           AND cs.code NOT LIKE 'amenity\\_%'
            AND cs.effective @> current_date) AS monthly_charges,
        (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = e.id
            AND a.status IN ('draft', 'pending_signature')) AS unsigned,
@@ -466,7 +467,7 @@ def toggle_rail(request: Request, next: str | None = None):
 
 @router.get("/rail/fold")
 def fold_rail(request: Request, key: str = "", next: str | None = None):
-    """Fold or unfold one sidebar section or one page's sub-pages (decision 0042), for a
+    """Fold or unfold one sidebar section or one page's sub-pages (decision 0043), for a
     browser without script; console.js does the same in place."""
     where = next if next and next.startswith("/team") and "//" not in next else "/team/portfolio"
     response = RedirectResponse(where, status_code=303)
