@@ -23,6 +23,7 @@ from upp.agreement.signing import (
     signing_packet,
 )
 from upp.config import environment
+from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
 from upp.service.service import report_issue
 from upp.web.core import Door, door, form_of, go, page
@@ -131,7 +132,15 @@ def pay(request: Request):
     with resident_door(request) as d:
         ctx = _ctx(d, "pay")
         due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
-        return page(request, "resident/pay.html", d, **ctx, due=due, demo=demo_payments())
+        return page(
+            request,
+            "resident/pay.html",
+            d,
+            **ctx,
+            due=due,
+            demo=demo_payments(),
+            ways=PAY_ONLINE,
+        )
 
 
 @router.post("/pay")
@@ -147,6 +156,9 @@ async def pay_submit(request: Request):
             amount = Decimal(0)
         if amount <= 0:
             return go("/pay", "nothing_due")
+        method = form.get("method", "ach")
+        if method not in dict(PAY_ONLINE):
+            method = "ach"
         today = datetime.now(ZoneInfo(home_["time_zone"])).date()
     # The resident's own agreement is confirmed above under row-level security; the bank
     # account it pays into is the community's, which the resident cannot read.
@@ -166,7 +178,7 @@ async def pay_submit(request: Request):
         request.app.state.ledger,
         home_["agreement_id"],
         amount=amount,
-        method="ach",
+        method=method,
         received_on=today,
         bank_account_id=bank,
         party_id=d.party_id,

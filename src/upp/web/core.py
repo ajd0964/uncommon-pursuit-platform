@@ -29,6 +29,8 @@ from sqlalchemy.orm import Session
 
 from upp.agreement.signing import charge_label
 from upp.config import SecretMissing, get_secret, is_production
+from upp.receivables.methods import in_sentence as method_in_sentence
+from upp.receivables.methods import words as method_words
 
 COOKIE = "upp_session"
 SCOPE_COOKIE = "upp_scope"
@@ -90,7 +92,14 @@ def dial(number: str) -> str:
     return f"+1{digits}" if len(digits) == 10 else digits
 
 
-templates.env.filters.update(money=money, day=day, clock=clock, dial=dial)
+templates.env.filters.update(
+    money=money,
+    day=day,
+    clock=clock,
+    dial=dial,
+    paid_by=method_words,
+    paid_by_mid=method_in_sentence,
+)
 templates.env.globals.update(charge_label=charge_label)
 templates.env.globals.update(greeting=greeting)
 

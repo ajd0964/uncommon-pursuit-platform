@@ -117,7 +117,7 @@ def test_a_receipt_not_yet_at_the_bank_is_a_deposit_in_transit(kb):  # noqa: F81
         eng,
         ids["lease2"],
         amount=D("50.00"),
-        method="check",
+        method="cashiers_check",
         received_on=date(2027, 1, 31),
         bank_account_id=ids["operating"],
     )

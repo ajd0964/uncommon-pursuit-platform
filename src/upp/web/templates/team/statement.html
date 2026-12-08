@@ -31,7 +31,7 @@
     <tbody>
       {% for x in lines %}{% set carried = x.narration.startswith('Opening balance') %}
       <tr><td>{{ x.at|day('short') }} {{ x.at.year }}</td>
-        <td class="wrap">{% if carried %}Balance carried over <span class="mini">From Rent Manager at conversion, {{ x.at|day }}</span>{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|replace('_', ' ') }}{% if x.ref %} <span class="mini">Reference {{ x.ref }}</span>{% endif %}{% else %}{{ x.narration }}{% endif %}</td>
+        <td class="wrap">{% if carried %}Balance carried over <span class="mini">From Rent Manager at conversion, {{ x.at|day }}</span>{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}Payment, {{ x.method|paid_by }}{% if x.ref %} <span class="mini">Reference {{ x.ref }}</span>{% endif %}{% else %}{{ x.narration }}{% endif %}</td>
         <td class="hp"><a href="/team/ledger/entry/{{ x.id }}">{{ x.transaction_no or x.id }}</a></td>
         <td class="r">{{ x.amount|money if x.amount > 0 else '' }}</td>
         <td class="r">{{ (-x.amount)|money if x.amount < 0 else '' }}</td>

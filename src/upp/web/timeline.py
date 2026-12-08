@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from upp.agreement.legal import OUTCOME_WORDS, REASON_WORDS, STAGE_WORDS
 from upp.agreement.promise import promises as promises_for
+from upp.receivables.methods import words as method_words
 
 KINDS = (
     ("all", "Everything"),
@@ -81,7 +82,7 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
     for line in statement_lines(d, agreement_id):
         amt = line["amount"]
         if line["method"]:
-            what = f"Payment received · {line['method'].replace('_', ' ')}"
+            what = f"Payment received · {method_words(line['method'])}"
         elif amt < 0:
             what = line["narration"] or "Credit"
         else:

@@ -28,7 +28,7 @@
     <header><h2>Source</h2></header>
     <dl class="kv">
       {% if ctx and ctx.agreement_id %}<div><dt>Household</dt><dd><a href="/team/residents/{{ ctx.agreement_id }}/statement">{{ ctx.names or ctx.lease }}</a></dd></div><div><dt>Lease</dt><dd>{{ ctx.lease }}</dd></div>{% endif %}
-      {% if payment %}<div><dt>Payment</dt><dd>{{ payment.method|replace('_', ' ')|capitalize }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</dd></div><div><dt>Received</dt><dd>{{ payment.received_on|day }}</dd></div><div><dt>Recorded by</dt><dd>{{ payment.created_by or 'Not recorded' }}</dd></div>{% endif %}
+      {% if payment %}<div><dt>Payment</dt><dd>{{ payment.method|paid_by }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</dd></div><div><dt>Received</dt><dd>{{ payment.received_on|day }}</dd></div><div><dt>Recorded by</dt><dd>{{ payment.created_by or 'Not recorded' }}</dd></div>{% endif %}
       {% if charge %}<div><dt>Charge</dt><dd>{{ charge.description }}</dd></div><div><dt>Due</dt><dd>{{ charge.due_on|day }}</dd></div><div><dt>Posted by</dt><dd>{{ charge.created_by or 'Rent run' }}</dd></div>{% endif %}
       {% if not payment and not charge %}<div><dt>Kind</dt><dd>{{ 'Carried in at conversion' if source == 'Carried' else 'Journal entry' }}</dd></div>{% endif %}
       {% if t.reference %}<div><dt>Reference</dt><dd>{{ t.reference }}</dd></div>{% endif %}

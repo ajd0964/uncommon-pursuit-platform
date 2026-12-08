@@ -30,6 +30,9 @@ from upp.agreement.promise import STATUS_WORDS as PROMISE_WORDS
 from upp.agreement.promise import current as current_promise
 from upp.agreement.promise import promises as promises_for
 from upp.agreement.signing import SigningRefused, record_welcome_moment, send_lease
+from upp.receivables.methods import ALSO_ACCEPTED as PAY_ALSO
+from upp.receivables.methods import METHODS as PAY_METHODS
+from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
@@ -54,7 +57,6 @@ CATEGORIES = [
     ("noise_neighbor", "A neighbor concern"),
     ("other", "Something else"),
 ]
-PAYMENT_METHODS = [("check", "Check"), ("money_order", "Money order"), ("cash", "Cash")]
 
 
 class team_door:
@@ -469,7 +471,8 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             status_words=STATUS_WORDS,
             categories=CATEGORIES,
             channels=TEAM_CHANNELS,
-            methods=PAYMENT_METHODS,
+            methods_preferred=PAY_PREFERRED,
+            methods_also=PAY_ALSO,
             problem=request.query_params.get("problem"),
         )
 
@@ -539,7 +542,7 @@ async def take_payment(request: Request, agreement_id: uuid.UUID):
         amount = _amount(form.get("amount"))
         method = form.get("method")
         reference = (form.get("reference") or "").strip() or None
-        if bank is None or amount is None or method not in dict(PAYMENT_METHODS):
+        if bank is None or amount is None or method not in dict(PAY_METHODS):
             return go(f"/team/residents/{agreement_id}?problem=amount")
         tz = next(p for p in properties(d) if p["id"] == a["property_id"])["time_zone"]
     record_payment(
