@@ -26,6 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from upp.access.store import assign_role
 from upp.agreement.signing import send_lease, sign_lease, signing_packet
 from upp.config import environment
 from upp.conversion import convert, load_pull
@@ -709,6 +710,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         jordan = create_person(s, "Jordan", "Reyes", registered_at=prop)
         grant_role(s, jordan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, jordan, "jordan@kingsbrook.example", "team_member", prop)
+        assign_role(s, jordan, "property_manager", prop, datetime(2026, 1, 1, tzinfo=UTC))
         # Residents with sign-ins: the first few current leases by home site.
         homes = s.execute(
             text(
@@ -726,6 +728,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         for h in homes[:8]:
             login = f"{h.given_name}.{h.family_name}@kingsbrook.example".lower().replace("'", "")
             _account(s, h.party_id, login, "resident", prop)
+            assign_role(s, h.party_id, "resident", prop, datetime(2026, 1, 1, tzinfo=UTC))
             logins.append((login, h))
         s.commit()
 
@@ -1190,6 +1193,7 @@ def build_companions(plain: Engine, ledger: Engine, seed: int = 11) -> list:
         avery = create_person(s, "Avery", "Morgan", registered_at=made[0])
         for prop in everyone:
             grant_role(s, avery, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+            assign_role(s, avery, "asset_manager", prop, datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, avery, ASSET_MANAGER, "team_member", made[0])
         s.commit()
     return made
