@@ -1,0 +1,15 @@
+{% macro plan_svg(m, show='all', labels=True, place=False) -%}
+{% set p = m.plan %}
+<svg class="plan{% if place %} placing{% endif %}" viewBox="0 0 {{ p.width }} {{ p.height }}" role="img" aria-label="Site map: {{ p.title }}"{% if place %} data-place="1"{% endif %}>
+  <image href="/team/sitemap/plan/{{ p.id }}" x="0" y="0" width="{{ p.width }}" height="{{ p.height }}"/>
+  {% for s in m.pins %}{% if show == 'all' or show == s.state %}
+  <a href="/team/sites/{{ s.id }}" class="pin {{ s.state }}"><title>Home site {{ s.code }}{% if s.agreement_id %}, {{ s.names or s.reference }}{% if s.state == 'owes' %}, owes {{ s.balance|money }}{% endif %}{% else %}, open{% endif %}</title>
+    <circle cx="{{ '%.1f'|format(s.cx) }}" cy="{{ '%.1f'|format(s.cy) }}" r="{{ m.r }}"/>
+    {% if labels %}<text x="{{ '%.1f'|format(s.cx) }}" y="{{ '%.1f'|format(s.cy + m.font * 0.36) }}" font-size="{{ m.font }}">{{ s.code|int if s.code.isdigit() else s.code }}</text>{% endif %}
+  </a>{% endif %}{% endfor %}
+</svg>
+{%- endmacro %}
+
+{% macro plan_legend(m) -%}
+<p class="legend"><span><i class="noir"></i>Occupied, current {{ m.counts.occupied }}</span><span><i class="bronze"></i>Occupied, owes {{ m.counts.owes }}</span><span><i class="line"></i>Open {{ m.counts.open }}</span>{% if m.unplaced and m.plan %}<span>{{ m.unplaced|length }} not yet placed</span>{% endif %}</p>
+{%- endmacro %}

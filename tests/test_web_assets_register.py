@@ -6,6 +6,7 @@ a request. Synthetic communities only."""
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -210,3 +211,58 @@ def test_add_renew_and_retire_a_vendor(world):
     assert "Demo Roofing" not in c.get("/team/vendors").text
     with world["plain"].begin() as conn, pytest.raises(DBAPIError):
         conn.execute(text("DELETE FROM service.vendor WHERE id = :v"), {"v": vid})
+
+
+def test_the_asset_record_shows_the_site_plan_with_every_site_placed(world):
+    c = client(world)
+    page = c.get("/team/community").text
+    assert 'class="plan"' in page and "/team/sitemap/plan/" in page
+    sites = q(world, "SELECT count(*) FROM inventory.space WHERE space_type = 'lot'")
+    full = c.get("/team/sitemap").text
+    assert full.count('class="pin ') == sites
+    assert f"<b>{sites}</b> of {sites} home sites placed" in full
+    plan = re.search(r"/team/sitemap/plan/([0-9a-f-]+)", full).group(1)
+    img = c.get(f"/team/sitemap/plan/{plan}")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+    owes = c.get("/team/sitemap?show=owes").text
+    assert 0 < owes.count('class="pin owes"') == owes.count('class="pin ')
+
+
+def test_a_new_plan_is_filed_and_a_site_moved(world):
+    from upp.web.siteplan import demo_plan
+
+    c = client(world)
+    token = csrf(c, "/team/sitemap")
+    bad = c.post(
+        "/team/sitemap/plan",
+        data={"csrf": token, "title": "Plat"},
+        files={"plan": ("plat.pdf", b"%PDF-1.4 not an image", "application/pdf")},
+        follow_redirects=False,
+    )
+    assert "problem=plan" in bad.headers["location"]
+    r = c.post(
+        "/team/sitemap/plan",
+        data={"csrf": token, "title": "Recorded plat", "carry": "yes"},
+        files={"plan": ("plat.png", demo_plan(10), "image/png")},
+        follow_redirects=False,
+    )
+    assert "done=plan_filed" in r.headers["location"]
+    assert q(world, "SELECT count(*) FROM inventory.site_plan WHERE superseded_at IS NULL") == 1
+    assert q(world, "SELECT count(*) FROM inventory.site_plan") == 2
+    full = c.get("/team/sitemap").text
+    assert "Recorded plat" in full and "home sites placed" in full
+    c.post("/team/sitemap/place", data={"csrf": token, "site": "001", "x": "0.5", "y": "0.5"})
+    assert q(
+        world,
+        "SELECT pc.x FROM inventory.space_position_current pc JOIN inventory.site_plan p "
+        "ON p.id = pc.plan_id AND p.superseded_at IS NULL JOIN inventory.space s "
+        "ON s.id = pc.space_id WHERE s.code = '001'",
+    ) == Decimal("0.50000")
+    bad = c.post(
+        "/team/sitemap/place",
+        data={"csrf": token, "site": "001", "x": "1.5", "y": "0.5"},
+        follow_redirects=False,
+    )
+    assert "problem=place" in bad.headers["location"]
+    with world["plain"].begin() as conn, pytest.raises(DBAPIError):
+        conn.execute(text("DELETE FROM inventory.space_position"))

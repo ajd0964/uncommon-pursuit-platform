@@ -258,6 +258,12 @@ def _today_at(prop: dict) -> date:
     return datetime.now(ZoneInfo(prop["time_zone"])).date()
 
 
+def _site_map(d, prop, sites):
+    from upp.web.team_sitemap import site_map
+
+    return site_map(d, prop, sites)
+
+
 @router.get("/community")
 def community(request: Request):
     """The asset record (decision 0017): header, tabs, eight figures with their basis, the
@@ -283,6 +289,7 @@ def community(request: Request):
             aging=aging(d, owing),
             activity=activity(d, prop),
             status_words=STATUS_WORDS,
+            sm=_site_map(d, prop, c["site_map"]),
         )
 
 

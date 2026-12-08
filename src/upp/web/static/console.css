@@ -295,3 +295,18 @@
 @media (min-width: 900px) { .inst form.grid-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .inst form.grid-form .field + .field { margin-top: 0; }
 .inst form.grid-form .span { grid-column: 1 / -1; }
+
+/* Site map (decision 0029) ------------------------------------------------------------------ */
+.inst .planbox { overflow-x: auto; }
+.inst .planbox svg.plan { display: block; width: 100%; min-width: 640px; height: auto; border: 1px solid var(--limestone); border-radius: 4px; background: #F4F2ED; }
+.inst svg.plan .pin circle { fill: var(--plum); stroke: #FFFFFF; stroke-width: 2; }
+.inst svg.plan .pin.owes circle { fill: var(--gold); }
+.inst svg.plan .pin.open circle { fill: #FFFFFF; stroke: var(--plum); stroke-width: 2.5; }
+.inst svg.plan .pin text { fill: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.inst svg.plan .pin.owes text { fill: var(--noir); }
+.inst svg.plan .pin.open text { fill: var(--plum); }
+.inst svg.plan .pin:hover circle, .inst svg.plan .pin:focus circle { stroke: var(--noir); stroke-width: 4; }
+.inst svg.plan.placing { cursor: crosshair; }
+.inst svg.plan .mark { fill: none; stroke: var(--plum); stroke-width: 3; stroke-dasharray: 6 4; }
+/* On a phone, Today leads the tab bar (decision 0029). */
+@media (max-width: 1023px) { .inst .tabbar a[href="/team"] { order: -1; } }

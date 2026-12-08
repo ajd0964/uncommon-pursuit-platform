@@ -48,3 +48,23 @@
   });
   document.querySelectorAll("form.filterbar .apply").forEach(function (b) { b.hidden = true; });
 })();
+
+/* Site map placing (decision 0029): with a home site chosen, a tap on the plan fills in
+   where it sits and places it. Without script, the fields take the numbers by hand. */
+(function () {
+  var svg = document.querySelector('svg.plan[data-place]');
+  var form = document.querySelector('form[data-placeform]');
+  if (!svg || !form) return;
+  svg.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('a.pin') && !e.altKey) return;
+    var pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    var vb = svg.viewBox.baseVal;
+    var x = Math.min(1, Math.max(0, p.x / vb.width));
+    var y = Math.min(1, Math.max(0, p.y / vb.height));
+    form.elements.x.value = x.toFixed(5);
+    form.elements.y.value = y.toFixed(5);
+    form.submit();
+  });
+})();
