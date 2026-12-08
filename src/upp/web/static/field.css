@@ -129,3 +129,14 @@ body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
 .field .gesture .amt input { border: 0; font: inherit; font-size: 17px; font-weight: 600; text-align: right; width: 140px; min-height: 40px; }
 .field .gesture input[type="text"], .field .gesture textarea { width: 100%; box-sizing: border-box; flex: none !important; }
 .field .steps input[type="datetime-local"] { min-height: 44px; padding: 8px 10px; border: 1px solid var(--limestone); border-radius: 8px; font: inherit; flex: 1 1 100%; }
+
+/* Preventive checklist inside a request's steps (decision 0043). */
+.field .steps .pmlist { list-style: decimal; margin: 10px 0 0; padding-left: 20px; }
+.field .steps .pmlist li { display: list-item; padding: 10px 0; border-bottom: 1px solid var(--rule-2); }
+.field .steps .pmlist li:last-child { border-bottom: 0; }
+.field .steps .pmlist li.done b { color: var(--slate); font-weight: 500; }
+.field .steps .pmlist form { display: grid; gap: 8px; margin-top: 8px; }
+.field .steps .pmlist .big.s { width: 100%; position: relative; }
+.field .steps .pmlist label input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.field .steps .pmlist .pmbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.field .steps .pmlist .pmbtns .btn { min-height: 44px; padding: 0 16px; }
