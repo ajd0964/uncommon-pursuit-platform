@@ -30,6 +30,7 @@ from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
 from upp.service.service import report_issue
+from upp.survey.service import my_open as open_surveys
 from upp.web.core import Door, door, form_of, go, page
 
 router = APIRouter()
@@ -125,6 +126,9 @@ def home(request: Request):
             **ctx,
             due=due,
             requests=[r for r in my_requests(d, 3) if r["status"] in ("open", "responded")],
+            surveys=open_surveys(d.session, d.party_id, datetime.now(ZoneInfo(ctx["tz"])).date())
+            if ctx["tz"]
+            else [],
         )
 
 

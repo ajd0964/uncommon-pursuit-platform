@@ -1,4 +1,4 @@
-"""Amenities in the resident portal (decision 0039): what the community offers, with photos,
+"""Amenities in the resident portal (decision 0040): what the community offers, with photos,
 hours and house rules; each bookable amenity's availability for a chosen day; booking in a
 few taps with the waiver, if one is needed, read and accepted; and the household's own
 bookings, which it can cancel. A resident sees when an amenity is taken, never by whom."""

@@ -43,6 +43,7 @@ from upp.receivables.methods import METHODS as PAY_METHODS
 from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.survey.service import follow_ups as survey_follow_ups
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
 
 router = APIRouter(prefix="/team")
@@ -177,7 +178,9 @@ SELECT
       AND (v.home_property_id = ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp
            WHERE vp.vendor_id = v.id AND vp.property_id = ANY(:p)))) AS vendors,
   (SELECT count(*) FROM amenity.amenity am WHERE am.property_id = ANY(:p)
-      AND am.retired_at IS NULL) AS amenities
+      AND am.retired_at IS NULL) AS amenities,
+  (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
+      AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups
 """
 
 
@@ -327,6 +330,11 @@ def today(request: Request):
             occupied=len(everyone),
             lots=lots,
             active=sum(1 for r in everyone if r["status"] == "active"),
+            survey_follow=[
+                f
+                for f in survey_follow_ups(d.session, d.team_properties, limit=8)
+                if f["kind"] == "recovery"
+            ],
         )
 
 

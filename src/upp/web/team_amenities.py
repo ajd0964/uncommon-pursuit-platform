@@ -1,4 +1,4 @@
-"""Amenities in the team console (decision 0039): the register of every amenity at the
+"""Amenities in the team console (decision 0040): the register of every amenity at the
 property, each amenity's record (photos, hours, rules, terms, units, a week's calendar and
 its bookings), booking on a household's behalf, and each booking's record, where it is
 cancelled, a rental ended or a deposit settled. Residents book in the portal

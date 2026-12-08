@@ -1,4 +1,4 @@
-{% set kind_words = {'money': 'Money', 'communication': 'Communication', 'notice': 'Notice', 'service': 'Service', 'lease': 'Lease', 'document': 'Document', 'change': 'Change'} %}
+{% set kind_words = {'money': 'Money', 'communication': 'Communication', 'notice': 'Notice', 'service': 'Service', 'survey': 'Survey', 'lease': 'Lease', 'document': 'Document', 'change': 'Change'} %}
 <ol class="timeline">{% for e in activity %}
   <li class="k-{{ e.kind }}">
     <span class="when">{{ e.day|day('short') }}{% if not e.day_only %}<br><span class="mini">{{ e.at.strftime('%-I:%M %p') }}</span>{% endif %}</span>

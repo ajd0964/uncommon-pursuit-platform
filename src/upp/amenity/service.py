@@ -1,4 +1,4 @@
-"""Amenities and rentable amenities (decision 0039).
+"""Amenities and rentable amenities (decision 0040).
 
 The register: every amenity a property offers, with its photos, hours, rules and capacity.
 An amenity is open (used without booking), reserved (by the hour, day or night) or rented
@@ -13,7 +13,7 @@ billed at once. Cancelling credits the charges (ledger.charge_credit); nothing i
 Residents book in the portal and the team books on their behalf; guests will use the same
 engine once the guest door is built.
 
-Rulings held for the owner's veto (decision 0039):
+Rulings held for the owner's veto (decision 0040):
 - A booking's fee and deposit are due the day it is booked.
 - Cancelling at least `cancel_hours` before the start (48 by default) credits the fee; later,
   the fee stands unless the team credits it, which is recorded with its reason. The deposit

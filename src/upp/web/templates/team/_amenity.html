@@ -1,4 +1,4 @@
-{# Shared pieces for the amenity screens (decision 0039). #}
+{# Shared pieces for the amenity screens (decision 0040). #}
 {% macro reach(b) -%}
 <span class="reach" role="group" aria-label="Reach {{ b.holder }}">
   {% if b.phone %}<a class="btn quiet small" href="tel:{{ b.phone|dial }}" title="Call {{ b.holder }} · {{ b.phone }}">Call</a><a class="btn quiet small" href="sms:{{ b.phone|dial }}" title="Text {{ b.holder }} · {{ b.phone }}">Text</a>{% else %}<span class="btn quiet small is-off" aria-disabled="true" title="No phone number on file">Call</span><span class="btn quiet small is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif %}

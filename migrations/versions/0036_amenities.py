@@ -1,4 +1,4 @@
-"""Amenities and rentable amenities (decision 0039).
+"""Amenities and rentable amenities (decision 0040).
 
 Every property keeps a register of its amenities: clubhouse, pool, fitness room, storage,
 RV and boat lots, garages, guest suites, event spaces, laundry and the rest, each with its
@@ -13,15 +13,15 @@ boat lot) adds a monthly line to the household's lease, so the rent run bills it
 everything else. Charges are never deleted: a cancelled booking's charges are credited
 (ledger.charge_credit), and the open amount of a charge now allows for its credits.
 
-Revision ID: 0035
-Revises: 0034
+Revision ID: 0036
+Revises: 0035
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0035"
-down_revision = "0034"
+revision = "0036"
+down_revision = "0035"
 branch_labels = None
 depends_on = None
 

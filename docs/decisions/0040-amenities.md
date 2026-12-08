@@ -1,4 +1,4 @@
-# 0039. Amenities and rentable amenities
+# 0040. Amenities and rentable amenities
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: the owner's direction of 2026-12-08. The inventory's single calendar (mig
 
 ## Decision
 
-1. **A register per property** (migration 0035, schema `amenity`, `upp.amenity.service`). Each amenity keeps its name, kind, location, capacity, description, house rules, photos and weekly opening hours. It is one of three kinds of access: open (used without booking: pool, fitness room, playground, laundry), reserved by the hour, day or night (clubhouse, guest suite, event space, sport court), or rented by the month (storage, RV and boat lots, garages, parking). Amenities are retired, never deleted.
+1. **A register per property** (migration 0036, schema `amenity`, `upp.amenity.service`). Each amenity keeps its name, kind, location, capacity, description, house rules, photos and weekly opening hours. It is one of three kinds of access: open (used without booking: pool, fitness room, playground, laundry), reserved by the hour, day or night (clubhouse, guest suite, event space, sport court), or rented by the month (storage, RV and boat lots, garages, parking). Amenities are retired, never deleted.
 2. **Units on the inventory.** A reserved or rented amenity holds its units as inventory spaces under one category, with two new occupancy modes and claim reasons, `amenity_booking` and `amenity_rental`. Every booking is an occupancy claim, so the database refuses a second booking that overlaps the first on the same unit. Amenity categories never count as home sites or unit types.
 3. **Booking engine.** One unit of work places the claim, picks the first free unit under a lock on the amenity, bills the fee (client invoice to Amenity revenue) and the refundable deposit (journal entry to Amenity deposits held), and records the booking with the waiver it accepted, by its words' fingerprint. Both accounts are added to an entity's books on first use. A monthly rental adds a monthly line to the household's lease, so the rent run bills it; the first, part month is billed at once with the period the run would use, so it is never billed twice.
 4. **Credits, never deletions** (`ledger.charge_credit`). Cancelling credits the charges with their reason and posting; the open amount of every charge now allows for its credits. Ending a rental stops the lease line and credits any month billed past the end for the days unused. A deposit is returned as a credit on the household's account; any part kept is posted to Damage recoveries with its reason.
