@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 
+from upp.access.catalog import guard_for
+from upp.access.store import rights_of
 from upp.agreement.legal import (
     OUTCOME_WORDS,
     OUTCOMES,
@@ -78,6 +80,11 @@ class team_door:
         if not d.is_team:
             self.cm.__exit__(None, None, None)
             raise HTTPException(303, headers={"Location": "/"})
+        d.held = rights_of(d.session, is_team=True)
+        need = guard_for(self.request.url.path, self.request.method)
+        if need and not d.can(*need):
+            self.cm.__exit__(None, None, None)
+            raise HTTPException(403, "Your role does not include this. Ask your administrator.")
         apply_scope(d, self.request.cookies.get(SCOPE_COOKIE))
         return d
 
