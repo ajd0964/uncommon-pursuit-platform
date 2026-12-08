@@ -1,4 +1,4 @@
-"""The metrics the platform benchmarks (decision 0043), each defined the way the platform
+"""The metrics the platform benchmarks (decision 0044), each defined the way the platform
 measures it, so a published figure is loaded against the same definition, and the
 improvement actions offered when a property trails its benchmark.
 
