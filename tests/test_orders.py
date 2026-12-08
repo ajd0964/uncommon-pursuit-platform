@@ -229,3 +229,53 @@ def test_a_matching_invoice_waits_for_payables_to_enter_it(world):
         orders.enter_invoice(s, r["id"])
     assert balance(world, "Vendor payables") - before == Decimal("-25.00")
     assert q(world, "SELECT status FROM supply.purchase_order WHERE id = :o", o=po) == "closed"
+
+
+def test_a_matched_invoice_is_received_in_payables_and_entered_there(world):
+    """Decision 0050: the matched invoice becomes stage 1 of accounts payable; approval and
+    entry there post through enter_invoice, once."""
+    from upp.payables import service as ap
+
+    po, _ = draft(world, [(2, "6.25", True)])
+    with Session(world["plain"]) as s:
+        orders.place(s, po)
+        line = orders.lines(s, po)[0]
+        s.commit()
+    orders.receive(world["ledger"], po, {line["id"]: Decimal(2)})
+    before = balance(world, "Vendor payables")
+    r = orders.record_invoice(
+        world["ledger"],
+        po,
+        invoice_number="INV-950",
+        invoice_date=date(2026, 12, 8),
+        amount=Decimal("12.50"),
+    )
+    bill = r["bill_id"]
+    assert bill is not None
+    assert q(world, "SELECT status::text FROM payables.bill WHERE id = :b", b=bill) == "received"
+    assert q(world, "SELECT po_invoice_id FROM payables.bill WHERE id = :b", b=bill) == r["id"]
+    assert (
+        q(world, "SELECT received_by_party FROM payables.bill WHERE id = :b", b=bill)
+        == (world["casey"])
+    )
+    ap.approve_invoice(
+        world["ledger"], bill, by_party=world["jordan"], is_principal=False, today=date.today()
+    )
+    ap.enter_invoice(world["ledger"], bill, lines=[], by_party=world["jordan"])
+    assert balance(world, "Vendor payables") - before == Decimal("-12.50")
+    assert q(world, "SELECT status::text FROM payables.bill WHERE id = :b", b=bill) == "entered"
+    assert q(
+        world,
+        "SELECT transaction_id IS NOT NULL FROM supply.vendor_invoice WHERE id = :i",
+        i=r["id"],
+    )
+    with pytest.raises(DBAPIError, match="unique|duplicate"), world["plain"].begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO payables.bill (property_id, vendor_id, number, bill_date, "
+                "received_on, due_on, amount, po_invoice_id, received_by_party) SELECT "
+                "property_id, vendor_id, number || '-B', bill_date, received_on, due_on, amount, "
+                "po_invoice_id, received_by_party FROM payables.bill WHERE id = :b"
+            ),
+            {"b": bill},
+        )

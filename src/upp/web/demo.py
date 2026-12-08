@@ -716,6 +716,11 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         grant_role(s, jordan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, jordan, "jordan@kingsbrook.example", "team_member", prop)
         assign_role(s, jordan, "property_manager", prop, datetime(2026, 1, 1, tzinfo=UTC))
+        # The controller who approves and issues vendor payments (decision 0050).
+        morgan = create_person(s, "Morgan", "Lee", registered_at=prop)
+        grant_role(s, morgan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+        _account(s, morgan, CONTROLLER, "team_member", prop)
+        assign_role(s, morgan, "controller", prop, datetime(2026, 1, 1, tzinfo=UTC))
         # Residents with sign-ins: the first few current leases by home site.
         homes = s.execute(
             text(
@@ -870,6 +875,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         s.commit()
     _parts(plain, ledger, prop)
     _amenities(plain, ledger, prop, homes, logins)
+    _payables(plain, ledger, prop, jordan, morgan, now)
     return {"property": prop, "logins": logins}
 
 
@@ -2196,6 +2202,177 @@ def _maintenance(s: Session, prop, today: date) -> None:
     s.execute(text("SELECT set_config('upp.actor', 'demo', true)"))
 
 
+CONTROLLER = "morgan@kingsbrook.example"
+
+
+def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime) -> None:
+    """Invented invoices at each of the seven stages (decision 0050), simulated ACH settings,
+    and verified bank accounts for two vendors. Routing numbers are published test values
+    with valid check digits; account numbers are invented. No money moves."""
+    from upp.payables import service as ap
+
+    today = now.date()
+    with plain.connect() as c:
+        funding = c.execute(
+            text(
+                "SELECT id FROM ledger.bank_account WHERE entity_id = :p AND purpose = 'operating'"
+            ),
+            {"p": prop},
+        ).scalar_one()
+        vendors = dict(
+            c.execute(
+                text(
+                    "SELECT p.organization_name, v.id FROM service.vendor v JOIN identity.party p "
+                    "ON p.id = v.party_id WHERE v.home_property_id = :p"
+                ),
+                {"p": prop},
+            ).all()
+        )
+    ap.set_origination(
+        ledger,
+        property_id=prop,
+        rail="ach",
+        funding_account_id=funding,
+        odfi_routing="011000015",
+        odfi_name="Demonstration Bank",
+        company_id="9000000001",
+        company_name="KINGSBROOK EST",
+    )
+    earlier = now - timedelta(days=10)
+    for name, account in (
+        ("Demo Plumbing Co.", "4100022233"),
+        ("Demo Heating & Cooling", "77004411"),
+    ):
+        bank = ap.add_bank(
+            ledger,
+            vendor_id=vendors[name],
+            property_id=prop,
+            routing="021000021",
+            account=account,
+            account_type="checking",
+            holder_name=name,
+            source="vendor_form",
+            by_party=jordan,
+        )
+        ap.verify_bank(ledger, bank, by_party=morgan, note="Confirmed with the owner", now=earlier)
+        with ledger.begin() as c:  # the signed form arrived the day before the call
+            c.execute(
+                text("UPDATE payables.vendor_bank SET added_at = :t WHERE id = :b"),
+                {"t": earlier - timedelta(days=1), "b": bank},
+            )
+
+    def received(vendor, number, amount, days_ago, memo):
+        d = today - timedelta(days=days_ago)
+        return ap.receive_invoice(
+            ledger,
+            property_id=prop,
+            vendor_id=vendors[vendor],
+            number=number,
+            bill_date=d,
+            received_on=d,
+            amount=Decimal(amount),
+            memo=memo,
+            by_party=jordan,
+        )
+
+    def approved(*args, principal=False):
+        b = received(*args)
+        ap.approve_invoice(ledger, b, by_party=morgan, is_principal=principal, today=today)
+        return b
+
+    def entered(*args, account="Repairs and maintenance", principal=False):
+        b = approved(*args, principal=principal)
+        amount = Decimal(args[2])
+        ap.enter_invoice(ledger, b, lines=[ap.Line(account, amount, args[4])], by_party=morgan)
+        return b
+
+    # A payment already made and cleared, and one waiting for approval.
+    entered("Demo Plumbing Co.", "DP-2211", "385.00", 26, "Main line repair, site 14")
+    entered(
+        "Demo Heating & Cooling",
+        "HC-0918",
+        "1240.00",
+        26,
+        "Clubhouse furnace service",
+        account="Contract services",
+        principal=True,
+    )
+    paid_run = ap.request_payment(
+        ledger,
+        property_id=prop,
+        pay_on=today - timedelta(days=3),
+        by_party=jordan,
+        now=now - timedelta(days=5),
+    )
+    ap.approve_payment(ledger, paid_run, by_party=morgan, now=now - timedelta(days=4))
+    ap.issue_payment(ledger, paid_run, by_party=morgan, now=now - timedelta(days=3))
+    ap.mark_paid(ledger, paid_run, on=today - timedelta(days=2))
+    entered("Demo Plumbing Co.", "DP-2240", "212.50", 12, "Water heater valve, site 31")
+    entered(
+        "Demo Heating & Cooling",
+        "HC-0944",
+        "460.00",
+        12,
+        "Pool heater inspection",
+        account="Contract services",
+    )
+    ap.request_payment(
+        ledger, property_id=prop, pay_on=today + timedelta(days=12), by_party=jordan, now=now
+    )
+    # Invoices at the earlier stages, and one the vendor has been told is delayed.
+    entered(
+        "Demo Electric LLC",
+        "DE-5102",
+        "640.00",
+        6,
+        "Street light heads, Aspen Way",
+        account="Common area expense",
+        principal=True,
+    )
+    approved("Demo Appliance Service", "AS-778", "175.00", 4, "Dryer repair, model home")
+    received("Demo Electric LLC", "DE-5119", "98.00", 1, "Clubhouse outlet")
+    received("Demo Lawn & Snow", "LS-1203", "1850.00", 2, "December plowing contract")
+    held = received("Demo Plumbing Co.", "DP-2252", "720.00", 3, "Sewer camera, Birch Lane")
+    # The invoices above are dated in the past; each was received and acknowledged that day.
+    with ledger.begin() as c:
+        c.execute(
+            text(
+                "UPDATE payables.bill SET received_at = received_on + interval '10 hours', "
+                "acknowledged_at = received_on + interval '10 hours' WHERE property_id = :p"
+            ),
+            {"p": prop},
+        )
+        # The paid invoices moved through their stages on the days they happened.
+        c.execute(
+            text(
+                "UPDATE payables.bill b SET approved_at = b.received_at + interval '1 day', "
+                "entered_at = b.received_at + interval '1 day 2 hours', "
+                "paid_at = r.paid_on + interval '16 hours' "
+                "FROM payables.payment_bill pb JOIN payables.payment pm ON pm.id = pb.payment_id "
+                "JOIN payables.run r ON r.id = pm.run_id "
+                "WHERE pb.bill_id = b.id AND r.id = :r"
+            ),
+            {"r": paid_run},
+        )
+        c.execute(
+            text(
+                "UPDATE payables.run SET requested_at = :n - interval '5 days', "
+                "approved_at = :n - interval '4 days', issued_at = :n - interval '3 days' "
+                "WHERE id = :r"
+            ),
+            {"r": paid_run, "n": now},
+        )
+    ap.hold_bill(
+        ledger,
+        held,
+        why="The camera report it covers has not reached us yet, and we pay when the work is "
+        "documented.",
+        until=today + timedelta(days=21),
+        by_party=morgan,
+        today=today,
+    )
+
+
 def _vendors(s: Session, prop, now) -> None:
     """An invented vendor register (decision 0028). Names, numbers and emails are invented:
     phones in the 555-01xx range, emails at vendor.example."""
@@ -2357,6 +2534,7 @@ def main(argv: list[str] | None = None) -> int:
     build_companions(plain, ledger)
     print("Synthetic Kingsbrook is ready. Password for every sign-in:", PASSWORD)
     print("  Team console:    jordan@kingsbrook.example")
+    print(f"  Controller:      {CONTROLLER} (approves and issues vendor payments)")
     print(f"  Asset manager:   {ASSET_MANAGER} (all three communities)")
     for login, h in result["logins"][:5]:
         print(f"  Resident, {h.code}: {login}")

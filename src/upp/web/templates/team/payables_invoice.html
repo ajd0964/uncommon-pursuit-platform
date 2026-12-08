@@ -1,0 +1,126 @@
+{% extends "team/base.html" %}
+{% block title %}Invoice {{ b.number }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/payables">Accounts Payable</a><span>/</span><span aria-current="page">{{ b.vendor_name }} · {{ b.number }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Vendor Invoice · {{ words[b.status] }}</p>
+    <h1 class="serif">{{ b.vendor_name }} · {{ b.number }}</h1>
+    <p class="facts-line"><span><b>{{ b.amount|money }}</b></span><span>Dated {{ b.bill_date|day('short') }}</span><span>Due <b>{{ b.due_on|day('short') }}</b></span>{% if b.po_invoice_id %}<span class="pill">Purchase order</span>{% endif %}</p>
+  </div>
+  <div class="actions">{% if b.vendor_phone %}<a class="btn small quiet" href="tel:{{ b.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ b.vendor_phone|dial }}">Text</a>{% endif %}{% if b.vendor_email %}<a class="btn small quiet" href="mailto:{{ b.vendor_email }}">Email</a>{% endif %}<a class="btn small quiet" href="/team/payables/vendors/{{ b.vendor_id }}">Terms And Bank</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'someone_other' %}A different person takes this step: the one who received an invoice does not approve it.{% elif problem == 'authority' %}This invoice is above the General Manager's authority of {{ limit|money }}. The Principal approves it (D17 §11).{% elif problem == 'come_to' %}The lines must come to the invoice's amount, {{ b.amount|money }}.{% else %}That step is not open for this invoice now. Give a reason and a date where asked.{% endif %}</p>{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Where It Stands</h2><span class="mini">What to tell the vendor if they call</span></header>
+  <p class="pbody">{{ stands }}</p>
+  <ol class="stages track">
+    {% for k, at, who in track %}
+    <li class="{% if at %}done{% elif b.status == k or (b.status == 'held' and b.held_from == k) %}now{% endif %}"><span class="n">{{ loop.index }}</span><span class="l">{{ words[k] }}</span>{% if at %}<span class="mini">{{ at|day('short') }}{% if who %} · {{ who }}{% endif %}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+
+<div class="cols c-main-rail">
+  <div class="colstack">
+    {% if b.status == 'received' %}
+    <section class="pcard">
+      <header><h2>Approve Invoice</h2><span class="mini">Stage 2 · by someone other than the person who received it</span></header>
+      <div class="pbody">
+        <p>{% if needs_principal %}Above the General Manager's authority of {{ limit|money }}: the Principal approves (D17 §11).{% else %}Within the General Manager's authority of {{ limit|money }} (D02 §06).{% endif %}</p>
+        {% if not needs_principal or is_principal %}
+        <form method="post" action="/team/payables/invoices/{{ b.id }}/approve">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Approve Invoice</button></form>
+        {% else %}<p class="mini">Waiting for the Principal.</p>{% endif %}
+      </div>
+    </section>
+    {% elif b.status == 'approved' %}
+    <section class="pcard">
+      <header><h2>Enter Invoice</h2><span class="mini">Stage 3 · coded to the books and posted to Vendor payables</span></header>
+      {% if b.po_invoice_id %}
+      <form class="pbody" method="post" action="/team/payables/invoices/{{ b.id }}/enter">{% include "team/_csrf.html" %}<p>Coded by its purchase order: Received not invoiced, against Vendor payables.</p><button class="btn small" type="submit">Enter Invoice</button></form>
+      {% else %}
+      <form class="pbody" method="post" action="/team/payables/invoices/{{ b.id }}/enter">
+        {% include "team/_csrf.html" %}
+        <table class="t"><thead><tr><th>Account</th><th>Description</th><th class="r">Amount</th></tr></thead><tbody>
+        {% for i in range(1, 5) %}
+          <tr><td><select class="select" name="account_{{ i }}">{% for a in coding %}<option {% if loop.first and i == 1 %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></td>
+            <td><input class="input" name="desc_{{ i }}" autocomplete="off" {% if i == 1 %}value="{{ b.memo or '' }}"{% endif %}></td>
+            <td class="r"><input class="input" name="amount_{{ i }}" inputmode="decimal" {% if i == 1 %}value="{{ b.amount }}"{% endif %} placeholder="0.00"></td></tr>
+        {% endfor %}
+        </tbody></table>
+        <p class="u-mt-12px"><button class="btn small" type="submit">Enter Invoice</button> <span class="hint">The lines must come to {{ b.amount|money }}.</span></p>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if lines %}
+    <section class="pcard">
+      <header><h2>Coding</h2><span class="mini">As entered</span></header>
+      <table class="t"><thead><tr><th>Account</th><th>Description</th><th class="r">Amount</th></tr></thead><tbody>
+      {% for ln in lines %}<tr><td>{{ ln.account_name }}</td><td class="wrap">{{ ln.description or '' }}</td><td class="r num">{{ ln.amount|money }}</td></tr>{% endfor %}
+      </tbody></table>
+    </section>
+    {% endif %}
+
+    {% if payment %}
+    <section class="pcard">
+      <header><h2>Payment</h2><a class="link small" href="/team/payables/requests/{{ payment.run_id }}">The payment request</a></header>
+      <dl class="kv wide pbody">
+        <div><dt>Pay date</dt><dd>{{ payment.pay_on|day }}</dd></div>
+        <div><dt>Method</dt><dd>{{ method_words[payment.method] if payment.method else 'Set when issued' }}</dd></div>
+        <div><dt>Payment total</dt><dd>{{ payment.amount|money }}</dd></div>
+        {% if payment.trace_number %}<div><dt>ACH trace</dt><dd class="mono">{{ payment.trace_number }}</dd></div>{% endif %}
+        {% if payment.return_code %}<div><dt>Returned</dt><dd>{{ payment.return_code }} on {{ payment.returned_at|day('short') }}</dd></div>{% endif %}
+      </dl>
+    </section>
+    {% endif %}
+
+    <section class="pcard">
+      <header><h2>Said To The Vendor</h2><span class="mini">Every word about its money, newest first</span></header>
+      {% if notices %}
+      <ul class="feed pbody">{% for n in notices %}<li><b>{{ n.subject }}</b> <span class="mini">{{ n.at|day('short') }} · {% if n.status == 'suppressed' %}not sent: {{ n.status_reason }}{% else %}to {{ n.to_value }}{% endif %}</span><p class="mini wrap">{{ n.body }}</p></li>{% endfor %}</ul>
+      {% else %}<p class="pbody mini">Nothing yet.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Details</h2></header>
+      <dl class="kv wide">
+        <div><dt>Received</dt><dd>{{ b.received_on|day }}</dd></div>
+        <div><dt>Acknowledged</dt><dd>{{ b.acknowledged_at|day('short') if b.acknowledged_at else 'Not yet' }}</dd></div>
+        <div><dt>Due</dt><dd>{{ b.due_on|day }}</dd></div>
+        {% if b.approval_basis %}<div><dt>Approval</dt><dd>{{ b.approval_basis }}</dd></div>{% endif %}
+        {% if b.memo %}<div><dt>For</dt><dd>{{ b.memo }}</dd></div>{% endif %}
+        {% if b.status == 'held' %}<div><dt>Held</dt><dd>{{ b.held_why }} · pay by {{ b.held_until|day('short') }}</dd></div>{% endif %}
+        {% if b.status == 'voided' %}<div><dt>Voided</dt><dd>{{ b.voided_why }}</dd></div>{% endif %}
+      </dl>
+    </section>
+    {% if b.status in ('received', 'approved', 'entered') %}
+    <section class="pcard">
+      <header><h2>Hold Payment</h2><span class="mini">The vendor is told why and when, at once</span></header>
+      <form class="pbody grid-form one" method="post" action="/team/payables/invoices/{{ b.id }}/hold">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Why, in words the vendor will read</span><textarea class="input" name="why" rows="3" required></textarea></label>
+        <label class="field"><span class="label">We will pay by</span><input class="input" type="date" name="until" min="{{ today }}" required></label>
+        <div class="field"><button class="btn small quiet" type="submit">Hold And Tell The Vendor</button></div>
+      </form>
+    </section>
+    {% elif b.status == 'held' %}
+    <section class="pcard"><header><h2>Held</h2></header><form class="pbody" method="post" action="/team/payables/invoices/{{ b.id }}/release-hold">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Release Hold</button></form></section>
+    {% endif %}
+    {% if b.status in ('received', 'approved', 'entered', 'held') and not b.po_invoice_id %}
+    <section class="pcard">
+      <header><h2>Void</h2><span class="mini">An entered invoice is reversed in the books</span></header>
+      <form class="pbody grid-form one" method="post" action="/team/payables/invoices/{{ b.id }}/void">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Why</span><input class="input" name="why" required></label>
+        <div class="field"><button class="btn small quiet" type="submit">Void Invoice</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -134,6 +134,22 @@ TREE: tuple[Section, ...] = (
                 children=(Entry("books", "Trial Balance", "/team/community/books", "books"),),
             ),
             Entry(
+                "payables",
+                "Accounts Payable",
+                "/team/payables",
+                "payables",
+                "ap_waiting",
+                hide_zero=True,
+                children=(
+                    Entry(
+                        "payment_requests",
+                        "Payment Requests",
+                        "/team/payables/requests",
+                        "payment_requests",
+                    ),
+                ),
+            ),
+            Entry(
                 "card_payments",
                 "Card Payments",
                 "/team/card-payments",
@@ -191,6 +207,8 @@ FEATURES = {
     "balances": "residents.collections",
     "ledger": "acct.gl",
     "books": "acct.trial_balance",
+    "payables": "acct.payables",
+    "payment_requests": "acct.vendor_payments",
     "card_payments": "pay.card",
     "onboarding": "pay.merchant",
     "reports": "insight.reports",

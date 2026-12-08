@@ -329,7 +329,13 @@ async def order_act(request: Request, po_id: uuid.UUID, act: str):
             return go(back, "order_received")
         if act == "invoice":
             r = po.record_invoice(
-                ledger, po_id, invoice_number=number, invoice_date=when, amount=amount, actor=actor
+                ledger,
+                po_id,
+                invoice_number=number,
+                invoice_date=when,
+                amount=amount,
+                actor=actor,
+                by_party=d.party_id,
             )
             return go(
                 back + "#invoice",

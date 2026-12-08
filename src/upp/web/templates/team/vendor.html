@@ -9,7 +9,7 @@
     <h1 class="serif">{{ v.name }}</h1>
     <p class="facts-line">{% if v.retired_at %}<span class="pill">Retired {{ v.retired_at|day('short') }}</span>{% endif %}<span class="pill {{ ipill[v.insurance] }}">{% if v.insurance == 'none' %}No insurance on file{% else %}Insurance {{ {'current': 'to', 'soon': 'ends', 'lapsed': 'lapsed'}[v.insurance] }} {{ v.insurance_until|day('short') }}{% endif %}</span><span>W-9 <b>{{ 'on file' if v.w9_on_file else 'missing' }}</b></span><span><b>{{ v.open_jobs }}</b> open of <b>{{ v.jobs }}</b> work orders</span></p>
   </div>
-  <div class="actions">{% if v.phone %}<a class="btn small quiet" href="tel:{{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="mailto:{{ v.email }}">Email</a>{% endif %}</div>
+  <div class="actions">{% if v.phone %}<a class="btn small quiet" href="tel:{{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="mailto:{{ v.email }}">Email</a>{% endif %}{% if me.can('acct.vendor_banking') %}<a class="btn small quiet" href="/team/payables/vendors/{{ v.id }}">Terms And Bank</a>{% endif %}</div>
 </header>
 {% if problem == 'retire' %}<p class="note guidance u-mb-20px" role="alert">Say why the vendor is retired.</p>{% elif problem == 'insurance' %}<p class="note guidance u-mb-20px" role="alert">Give the new certificate's date, or mark the W-9 as received.</p>{% endif %}
 <div class="cols c-main-rail">

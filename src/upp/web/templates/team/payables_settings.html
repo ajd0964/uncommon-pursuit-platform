@@ -1,0 +1,28 @@
+{% extends "team/base.html" %}
+{% block title %}Payment Settings{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/payables">Accounts Payable</a><span>/</span><span aria-current="page">Payment Settings</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Accounting · How Vendors Are Paid</p>
+    <h1 class="serif">Payment Settings</h1>
+    <p class="facts-line"><span>{{ prop.name if prop else '' }}</span><span>{% if o and o.connected %}Connected{% else %}<span class="pill">Simulated · no money moves</span>{% endif %}</span></p>
+  </div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">Choose the rail and the account payments leave from. A routing number is nine digits with a valid check digit; the company identification is up to ten characters.</p>{% endif %}
+<p class="note u-mb-20px">Both rails are simulated until a bank that originates ACH for this property, or a payables network, is under a signed agreement and its technology selection evaluation (D16 §03) is authorized by the Principal. Until then nothing leaves the platform.</p>
+<section class="pcard">
+  <header><h2>Rail</h2></header>
+  <form class="pbody grid-form" method="post" action="/team/payables/settings">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Pay vendors by</span><select class="select" name="rail">{% for k, w in rail_words.items() %}<option value="{{ k }}" {% if o and o.rail == k %}selected{% endif %}>{{ w }}</option>{% endfor %}</select><span class="hint">Direct ACH: a Nacha file to our bank. Payables network: the network (AvidPay-style) pays each vendor by ACH, card or check.</span></label>
+    <label class="field"><span class="label">Paid from</span><select class="select" name="funding_account_id">{% for a in accounts %}<option value="{{ a.id }}" {% if o and o.funding_account_id == a.id %}selected{% endif %}>{{ a.name }} · {{ a.institution }} ending {{ a.account_last4 }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Bank routing number (ODFI)</span><input class="input mono" name="odfi_routing" value="{{ o.odfi_routing if o and o.odfi_routing else '' }}" inputmode="numeric" maxlength="9"></label>
+    <label class="field"><span class="label">Bank name</span><input class="input" name="odfi_name" value="{{ o.odfi_name if o and o.odfi_name else '' }}"></label>
+    <label class="field"><span class="label">Company identification</span><input class="input mono" name="company_id" value="{{ (o.company_id or '')|trim if o else '' }}" maxlength="10"><span class="hint">Assigned by the bank</span></label>
+    <label class="field"><span class="label">Company name on the file</span><input class="input" name="company_name" value="{{ o.company_name if o and o.company_name else '' }}" maxlength="16"></label>
+    <label class="field"><span class="label">Network customer reference</span><input class="input" name="network_customer_ref" value="{{ o.network_customer_ref if o and o.network_customer_ref else '' }}"></label>
+    <div class="field span"><button class="btn small" type="submit">Save</button></div>
+  </form>
+</section>
+{% endblock %}
