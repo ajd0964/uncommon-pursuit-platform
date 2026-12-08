@@ -49,6 +49,7 @@ async def promise(request: Request, agreement_id: uuid.UUID):
                     their_words=form.get("their_words"),
                     by_party=d.party_id,
                     today=_today(prop["time_zone"]),
+                    pay_by=form.get("pay_by") or None,
                 )
         except PromiseRefused as refused:
             return go(back, str(refused))

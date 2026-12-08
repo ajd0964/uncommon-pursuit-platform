@@ -15,10 +15,15 @@
     <input type="hidden" name="amount" value="{{ '%.2f'|format(home.balance) }}">
   </div>
   {% if demo %}
+  <fieldset class="choices">
+    <legend class="eyebrow">Pay with</legend>
+    {% for k, l in ways %}<label class="choice"><input type="radio" name="method" value="{{ k }}"{% if loop.first %} checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}
+  </fieldset>
+  <p class="muted small">Money orders and cashier's checks are welcome at the community office. We don't take cash or personal checks.</p>
   <p class="note small">This is a demonstration. No money moves; the payment is recorded so you can see it applied.</p>
   <button class="btn block" type="submit">Pay {{ home.balance|money }}</button>
   {% else %}
-  <p class="note">To pay today, call or stop by the community office and we'll take care of it with you.</p>
+  <p class="note">To pay today, call or stop by the community office and we'll take care of it with you. We take bank transfer, credit and debit cards, money orders and cashier's checks.</p>
   {% endif %}
 </form>
 {% endif %}

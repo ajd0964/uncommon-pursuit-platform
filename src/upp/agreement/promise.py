@@ -18,6 +18,8 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from upp.receivables.methods import METHODS
+
 CHANNELS = (
     ("phone", "Phone call"),
     ("in_person", "In person"),
@@ -94,15 +96,19 @@ def record(
     their_words: str | None,
     by_party: uuid.UUID | None,
     today: date,
+    pay_by: str | None = None,
 ) -> uuid.UUID:
     if amount is None or amount <= 0 or promised_on is None or channel not in CHANNEL_WORDS:
+        raise PromiseRefused("promise_incomplete")
+    pay_by = pay_by or None
+    if pay_by is not None and pay_by not in dict(METHODS):
         raise PromiseRefused("promise_incomplete")
     if promised_on < today or promised_on > today + timedelta(days=LONGEST):
         raise PromiseRefused("promise_window")
     return s.execute(
         text(
             "INSERT INTO agreement.promise_to_pay (agreement_id, amount, made_on, promised_on, "
-            "channel, their_words, by_party) VALUES (:a, :amt, :made, :on, :c, :w, :p) "
+            "channel, their_words, by_party, pay_by) VALUES (:a, :amt, :made, :on, :c, :w, :p, :m) "
             "RETURNING id"
         ),
         {
@@ -113,6 +119,7 @@ def record(
             "c": channel,
             "w": (their_words or "").strip() or None,
             "p": by_party,
+            "m": pay_by,
         },
     ).scalar_one()
 

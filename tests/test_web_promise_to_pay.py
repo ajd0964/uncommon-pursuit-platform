@@ -127,7 +127,7 @@ def test_a_promise_is_recorded_kept_by_payment_and_replaced(world):
     page = c.get(url).text
     assert "Promised $100.00 by" in page and "Friday, after work." in page
     # A payment today counts toward it: kept.
-    r = post("/payment", amount="100.00", method="check", reference="1001")
+    r = post("/payment", amount="100.00", method="money_order", reference="1001")
     assert r.status_code == 303
     page = c.get(url).text
     assert "Promise kept" in page and "$100.00 received toward it" in page

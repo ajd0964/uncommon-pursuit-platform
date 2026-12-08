@@ -64,7 +64,7 @@
           {% for x in recent %}{% set carried = x.narration.startswith('Opening balance') %}
           <tr><td>{{ x.at|day('short') }}</td>
             <td class="hp"><span class="pill src-{{ 'carried' if carried else ('payment' if x.amount < 0 else 'charge') }}">{{ 'Carried' if carried else ('Payment' if x.method else ('Credit' if x.amount < 0 else 'Charge')) }}</span></td>
-            <td class="wrap">{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}{{ x.method|replace('_', ' ')|capitalize }}{% if x.ref %} · {{ x.ref }}{% endif %}{% else %}{{ x.narration }}{% endif %}</td>
+            <td class="wrap">{% if carried %}Balance carried over{% elif x.code %}{{ charge_label(x.code, x.charge_what) }}{% elif x.method %}{{ x.method|paid_by }}{% if x.ref %} · {{ x.ref }}{% endif %}{% else %}{{ x.narration }}{% endif %}</td>
             <td class="hp"><a href="/team/ledger/entry/{{ x.id }}">{{ x.transaction_no or x.id }}</a></td>
             <td class="r">{{ x.amount|money if x.amount > 0 else '' }}</td>
             <td class="r">{{ (-x.amount)|money if x.amount < 0 else '' }}</td>
@@ -94,7 +94,7 @@
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">What is it about</span><select class="select" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">How it reached you</span><select class="select" name="channel">{% for k, l in channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <label class="field"><span class="label">In their words</span><textarea class="textarea" name="their_words" required></textarea><span class="hint">Write it the way they said it. The response clock starts when you save.</span></label>
+            <label class="field"><span class="label">In their words</span><textarea class="textarea" name="their_words" required></textarea><span class="hint">Write it the way they said it. The response clock starts when you save.</span></label>
           <div class="field"><button class="btn small" type="submit">Save request</button></div>
         </form>
       </details>
@@ -128,7 +128,7 @@
         {% if promise %}
         <p class="pline"><b>{{ promise.amount|money }}</b> by <b>{{ promise.promised_on|day }}</b></p>
         <svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{ promise.paid_toward|money }} of {{ promise.amount|money }} received"><rect class="track" x="0" y="0" width="100" height="6"/><rect class="fill" x="0" y="0" height="6" width="{{ '%.2f'|format([100 * promise.paid_toward / promise.amount, 100]|min) }}"/></svg>
-        <p class="mini">{{ promise.paid_toward|money }} received toward it{% if promise.short > 0 %} · {{ promise.short|money }} to go{% endif %} · made {{ promise.made_on|day('short') }} by {{ promise_channel_words[promise.channel]|lower }}{% if promise.their_words %} · &ldquo;{{ promise.their_words }}&rdquo;{% endif %}</p>
+        <p class="mini">{{ promise.paid_toward|money }} received toward it{% if promise.short > 0 %} · {{ promise.short|money }} to go{% endif %} · made {{ promise.made_on|day('short') }} by {{ promise_channel_words[promise.channel]|lower }}{% if promise.pay_by %} · paying by {{ promise.pay_by|paid_by_mid }}{% endif %}{% if promise.their_words %} · &ldquo;{{ promise.their_words }}&rdquo;{% endif %}</p>
         {% else %}<p class="mini">No promise on file.</p>{% endif %}
         {% if promises|length > 1 or (promises and not promise) %}
         <details><summary class="link small">Earlier promises ({{ promises|length - (1 if promise else 0) }})</summary>
@@ -141,6 +141,7 @@
             <label class="field"><span class="label">Amount</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) }}" required></label>
             <label class="field"><span class="label">Will be paid by</span><input class="input" type="date" name="promised_on" min="{{ today_local.isoformat() }}" max="{{ promise_latest.isoformat() }}" required><span class="hint">Today or within 45 days. Payments recorded from now through that day count toward it.</span></label>
             <label class="field"><span class="label">How it was made</span><select class="select" name="channel">{% for k, l in promise_channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">How they plan to pay</span><select class="select" name="pay_by"><option value="">Not said</option><optgroup label="Preferred">{% for k, l in methods_preferred %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup><optgroup label="Also accepted">{% for k, l in methods_also %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup></select><span class="hint">Bank transfer, credit card and debit card are preferred. No cash or personal checks.</span></label>
             <label class="field"><span class="label">In their words</span><input class="input" name="their_words" autocomplete="off"><span class="hint">Optional</span></label>
             <div class="field"><button class="btn small" type="submit">Record promise</button></div>
           </form>
@@ -160,8 +161,8 @@
         <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/payment">
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
-          <label class="field"><span class="label">Paid by</span><select class="select" name="method">{% for k, l in methods %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <label class="field"><span class="label">Check or receipt number</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional</span></label>
+          <label class="field"><span class="label">Paid by</span><select class="select" name="method"><optgroup label="Preferred">{% for k, l in methods_preferred %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup><optgroup label="Also accepted">{% for k, l in methods_also %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup></select><span class="hint">Bank transfer, credit card and debit card are preferred. No cash or personal checks.</span></label>
+          <label class="field"><span class="label">Reference</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional. Money order or cashier's check number, or the card's last four digits; never the full card number.</span></label>
           <div class="field"><button class="btn small" type="submit">Record payment</button></div>
         </form>
       </details>

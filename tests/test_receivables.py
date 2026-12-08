@@ -167,7 +167,7 @@ def test_a_partial_payment_then_a_late_fee_then_the_rest(kb):
         eng,
         ids["lease1"],
         amount=D("300.00"),
-        method="check",
+        method="cashiers_check",
         received_on=date(2027, 1, 9),
         bank_account_id=ids["operating"],
     )
