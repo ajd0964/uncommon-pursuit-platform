@@ -1,0 +1,73 @@
+{% extends "team/base.html" %}
+{% block title %}Daily Digest · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><span aria-current="page">Daily Digest</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Resident Communication</p>
+    <h1 class="serif">Daily Digest</h1>
+    <p class="facts-line"><span>The evening before, every evening (D04 §05A)</span><span>Written by the General Manager, never assembled</span><span>Households by salutation only</span></p>
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Digest figures">
+  <div class="kpi"><p class="eyebrow">Tomorrow's Digest</p>
+    {% if day == tomorrow %}{% if e and e.sent_at %}<p class="v">Sent</p><p class="d">{{ e.sent_at|clock(tz) }} · {{ e.published_by }}</p>{% elif entries %}<p class="v">Draft</p><p class="d">{{ entries|length }} entr{{ 'y' if entries|length == 1 else 'ies' }}, not yet sent</p>{% else %}<p class="v nym">Not started</p><p class="d"><span class="pill urgent">Due this evening</span></p>{% endif %}
+    {% else %}<p class="v">{{ day|day('short') }}</p><p class="d">{{ 'Sent' if e and e.sent_at else 'Draft' if entries else 'Not started' }}</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Missed · 30 Days</p><p class="v">{{ missed }}</p><p class="d">{% if missed %}<span class="pill urgent">The Digest never skips</span>{% else %}Every evening since the first{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Last Edition Reached</p>{% if last %}<p class="v">{{ last.reached }}</p><p class="d">Residents, for {{ last.day|day('short') }}</p>{% else %}<p class="v nym">None yet</p><p class="d">No Digest has gone out</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Residents Receiving</p><p class="v">{{ subs.daily }}</p><p class="d">Daily · {{ subs.weekly }} weekly · {{ subs.off }} chose none</p></div>
+</section>
+
+<div class="cols c-main-rail">
+  <div class="colstack">
+  <section class="pcard flat">
+    <header><h2>Tomorrow at {{ prop.name }} · {{ day.strftime('%A') }}, {{ day|day('short') }}</h2>
+      <nav class="vs inhead" aria-label="Day">{% for dd in pick %}<a href="/team/digest?day={{ dd.isoformat() }}" {% if dd == day %}aria-current="true"{% endif %}>{{ dd.strftime('%a') }} {{ dd.day }}</a>{% endfor %}</nav></header>
+    {% if entries %}
+    <ol class="shiftlog">{% for i in entries %}<li><p class="mini"><span class="pill">{{ category_words[i.category] }}</span> {{ i.added_by or '' }}</p><p>{{ i.body }}</p>
+      {% if not (e and e.published_at) %}<form method="post" action="/team/digest/{{ day.isoformat() }}/entries/{{ i.id }}/remove">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Remove</button></form>{% endif %}</li>{% endfor %}</ol>
+    {% else %}<p class="pbody mini">Nothing written for this day yet.</p>{% endif %}
+    {% if e and e.sent_at %}<p class="pbody mini">Sent {{ e.sent_at|day('short') }} at {{ e.sent_at|clock(tz) }} by {{ e.published_by }}. A Digest that has gone out is not changed.</p>
+    {% else %}
+    <div class="pbody">
+      <form method="post" action="/team/digest/{{ day.isoformat() }}/entries">
+        {% include "team/_csrf.html" %}
+        <div class="row2">
+          <label class="field"><span class="label">Kind</span><select class="input" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <span></span>
+        </div>
+        <label class="field"><span class="label">Entry</span><textarea class="textarea" name="body" rows="3" maxlength="600" required>{{ draft }}</textarea><span class="hint">Warm, not casual. Short, specific, never promotional. Name a household by salutation only, never its home site.</span></label>
+        <div class="field"><button class="btn small quiet" type="submit">Add entry</button></div>
+      </form>
+      {% if entries %}
+      <form method="post" action="/team/digest/{{ day.isoformat() }}/send" class="u-mt-14px">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Publish and send to {{ subs.daily }} resident{{ '' if subs.daily == 1 else 's' }}</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  <section class="pcard flat">
+    <header><h2>The Last 30 Evenings</h2><span class="mini">Newest first</span></header>
+    <div class="tscroll"><table class="t compact sortable">
+      <thead><tr><th>For</th><th>Status</th><th class="r">Entries</th><th class="r">Reached</th><th>Sent</th><th>By</th></tr></thead>
+      <tbody>{% for h in hist %}<tr><td>{{ h.day.strftime('%a') }} {{ h.day|day('short') }}</td><td>{% if h.sent %}<span class="pill ok">Sent</span>{% elif h.missed %}<span class="pill urgent">Missed</span>{% else %}<span class="mini">Not yet due</span>{% endif %}</td><td class="r num">{{ h.entries or '' }}</td><td class="r num">{{ h.reached or '' }}</td><td>{% if h.sent_at %}{{ h.sent_at|clock(tz) }}{% endif %}</td><td>{{ h.by or '' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  </div>
+  <section class="pcard">
+    <header><h2>What the Record Shows</h2><span class="mini">Prompts, in your words</span></header>
+    <div class="pbody">
+      <p class="label">Moving In</p>
+      {% if facts.move_ins %}<ul class="plain">{% for f in facts.move_ins %}<li>{{ f }}</li>{% endfor %}</ul>{% else %}<p class="mini">No move-ins on record.</p>{% endif %}
+      <p class="label u-mt-14px">Moving Out</p>
+      {% if facts.move_outs %}<ul class="plain">{% for f in facts.move_outs %}<li>{{ f }}</li>{% endfor %}</ul>{% else %}<p class="mini">No move-outs on record.</p>{% endif %}
+      <p class="label u-mt-14px">Open Maintenance</p>
+      <p class="mini">{{ facts.open_maintenance }} open request{{ '' if facts.open_maintenance == 1 else 's' }}. Mention only work that changes shared spaces.</p>
+      <p class="label u-mt-14px">Also Worth a Line</p>
+      <p class="mini">Community events, weather that matters, building reminders, and one neighborhood partner, rotating.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
