@@ -16,7 +16,10 @@ from sqlalchemy.exc import DBAPIError
 
 from upp.service import field as fs
 from upp.service import pm
+from upp.service.access import access_now
 from upp.service.service import next_standard_of_the_day
+from upp.service.voice import VoiceRefused, add_voice, seconds_of
+from upp.service.voice import notes as voice_notes
 from upp.web import team_parts
 from upp.web.core import form_of, go, page
 from upp.web.team import REQUEST_SQL, SERVICE_SQL, _base, clock_state, team_door
@@ -206,6 +209,8 @@ def request_on_site(request: Request, issue_id: uuid.UUID):
             open_=i["status"] in ("open", "responded"),
             rc=rc,
             tab="today",
+            acc=access_now(d.session, issue_id),
+            voices=voice_notes(d.session, issue_id),
         )
 
 
@@ -295,6 +300,55 @@ async def add_photo(request: Request, issue_id: uuid.UUID):
         except ValueError:
             return go(f"/field/requests/{issue_id}", "photo_refused")
     return go(f"/field/requests/{issue_id}", "photo_saved")
+
+
+@router.post("/requests/{issue_id}/voice")
+async def add_voice_note(request: Request, issue_id: uuid.UUID):
+    """A voice note from the field phone (decision 0051), transcribed beside it."""
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        i = _issue_or_404(d, issue_id)
+        upload = form.get("voice")
+        if upload is None or isinstance(upload, str) or not upload.filename:
+            return go(f"/field/requests/{issue_id}")
+        if i["status"] not in ("open", "responded"):
+            return go(f"/field/requests/{issue_id}")
+        content = await upload.read()
+        try:
+            _once(d, request, i["reported_at"])
+        except Duplicate:
+            return go(f"/field/requests/{issue_id}")
+        try:
+            add_voice(
+                d.session,
+                issue_id,
+                content=content,
+                media_type=upload.content_type or "",
+                by_party=d.party_id,
+                seconds=seconds_of(form.get("voice_seconds")),
+            )
+        except VoiceRefused:
+            return go(f"/field/requests/{issue_id}", "voice_refused")
+    return go(f"/field/requests/{issue_id}", "voice_saved")
+
+
+@router.get("/voice/{voice_id}")
+def voice(request: Request, voice_id: uuid.UUID):
+    with team_door(request) as d:
+        v = d.row(
+            "SELECT v.media_type, v.content FROM service.issue_voice v "
+            "JOIN service.service_issue i ON i.id = v.issue_id "
+            "WHERE v.id = :v AND i.property_id = ANY(:p)",
+            v=voice_id,
+            p=d.team_properties,
+        )
+        if v is None:
+            raise HTTPException(404)
+        return Response(
+            bytes(v["content"]),
+            media_type=v["media_type"],
+            headers={"Cache-Control": "private, max-age=86400"},
+        )
 
 
 @router.post("/requests/{issue_id}/resolve")

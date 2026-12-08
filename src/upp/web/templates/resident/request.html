@@ -9,7 +9,32 @@
   {% elif r.latest %}
   <div class="card"><p class="eyebrow">{{ 'From the team' if r.status == 'responded' else 'Resolved' }}</p><p class="u-mt-8px u-fs-17px">{{ r.latest }}</p></div>
   {% endif %}
+  {% if rate %}<a class="card item u-p-18px-20px" href="/surveys/{{ rate }}"><span class="what"><span class="title">Tell Us How We Did</span><span class="meta">Two minutes at most. It goes to your community manager.</span></span><span class="end"><span class="chev"></span></span></a>{% endif %}
   {% if words %}<div class="card quiet"><p class="eyebrow">What you told us</p><p class="u-mt-8px">{{ words }}</p></div>{% endif %}
+  {% if voices %}<div class="card quiet"><p class="eyebrow">Voice Notes</p>
+    <ul class="voicenotes u-mt-8px">{% for v in voices %}<li>
+      <span class="small muted">{{ 'You' if v.theirs else (v.who or 'The team') }}, {{ v.recorded_at|clock(tz) }}</span>
+      <audio controls preload="none" src="/request-voice/{{ v.id }}"></audio>
+      {% if v.words %}<p class="heard">“{{ v.words }}”</p>{% else %}<p class="heard muted waiting">Its words will appear here once it is transcribed.</p>{% endif %}
+    </li>{% endfor %}</ul></div>{% endif %}
+  {% if pics %}<div class="card quiet"><p class="eyebrow">Your photos</p><div class="thumbs u-mt-8px">{% for p in pics %}<a href="/request-photos/{{ p.id }}"><img src="/request-photos/{{ p.id }}" alt="Photo {{ loop.index }} you sent" width="96" height="96" loading="lazy"></a>{% endfor %}</div></div>{% endif %}
+  {% if r.status in ('open', 'responded') or acc %}
+  <div class="card quiet"><p class="eyebrow">Coming in</p>
+    {% if acc %}<p class="u-mt-8px">{{ acc.entry_words }}.</p>
+    {% if acc.window_words %}<p class="muted small u-mt-6px">{{ acc.window_words|join('; ') }}</p>{% endif %}
+    {% if acc.pets %}<p class="muted small u-mt-6px">Pets: {{ acc.pets }}</p>{% endif %}
+    {% if acc.note %}<p class="muted small u-mt-6px">{{ acc.note }}</p>{% endif %}
+    {% else %}<p class="u-mt-8px muted">You haven't told us how you'd like us to come in. We'll call before we visit.</p>{% endif %}
+    {% if r.status in ('open', 'responded') %}<p class="u-mt-10px"><a class="link" href="/requests/{{ r.id }}/details">{{ 'Change' if acc else 'Tell us' }}</a></p>{% endif %}
+  </div>{% endif %}
+  {% if r.status in ('open', 'responded') %}
+  <form class="card quiet stack" method="post" action="/requests/{{ r.id }}/attach" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ me.csrf }}">
+    <p class="eyebrow">Add a Photo or Voice Note</p>
+    <label class="field"><span class="label">Photos</span><input class="input" type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/heic" multiple capture="environment"></label>
+    <div class="field"><span class="label">Voice note</span>{% include "_voice_input.html" %}</div>
+    <button class="btn" type="submit">Add to request</button>
+  </form>{% endif %}
   <p class="muted small">Sent {{ r.reported_at|clock(tz) }}.</p>
 </div>
 {% endblock %}

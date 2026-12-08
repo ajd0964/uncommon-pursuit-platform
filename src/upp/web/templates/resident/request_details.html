@@ -1,0 +1,12 @@
+{% extends "resident/base.html" %}
+{% block title %}Coming In{% endblock %}
+{% block main %}
+<p class="small"><a class="link" href="/requests/{{ r.id }}">{{ r.summary }}</a></p>
+<header class="u-m-14px-0-24px"><h1 class="u-fs-28px">Coming In</h1><p class="muted u-mt-6px">How you'd like us to come in, and when. The technician sees this before they arrive.</p></header>
+<form method="post" action="/requests/{{ r.id }}/details" class="stack-lg">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  {% if problem %}<p class="note guidance" role="alert">{{ problem }}</p>{% endif %}
+  {% include "resident/_access_fields.html" %}
+  <button class="btn block" type="submit">Save</button>
+</form>
+{% endblock %}

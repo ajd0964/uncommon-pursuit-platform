@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import text
 
 from upp.agreement.signing import (
@@ -29,7 +29,19 @@ from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
 from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
+from upp.service.access import (
+    ENTRY,
+    WINDOWS,
+    AccessRefused,
+    access_now,
+    add_resident_photo,
+    rating_link,
+    set_access,
+)
+from upp.service.access import photos as issue_photos
 from upp.service.service import report_issue
+from upp.service.voice import VoiceRefused, add_voice, seconds_of
+from upp.service.voice import notes as voice_notes
 from upp.survey.service import my_open as open_surveys
 from upp.web.core import Door, door, form_of, go, page
 
@@ -298,6 +310,9 @@ def new_request(request: Request, kind: str = "routine_maintenance"):
             **_ctx(d, "requests"),
             asks=ASKS,
             kind=kind if kind in {a[0] for a in ASKS} else "routine_maintenance",
+            entry_words=ENTRY,
+            window_words=WINDOWS,
+            acc=None,
         )
 
 
@@ -310,7 +325,9 @@ async def new_request_submit(request: Request):
         kind = form.get("kind")
         if home_ is None or kind not in {a[0] for a in ASKS}:
             raise HTTPException(400)
-        if not words:
+        raw_first = await request.form()
+        spoke = any(not isinstance(up, str) and up.filename for up in raw_first.getlist("voice"))
+        if not words and not spoke:
             return page(
                 request,
                 "resident/request_new.html",
@@ -319,20 +336,84 @@ async def new_request_submit(request: Request):
                 asks=ASKS,
                 kind=kind,
                 problem="words",
+                entry_words=ENTRY,
+                window_words=WINDOWS,
+                acc=None,
             )
-        first = words.splitlines()[0].strip()
+        # A resident may speak instead of type (decision 0051): the voice note carries their
+        # words, and its transcript appears beside it.
+        first = words.splitlines()[0].strip() if words else ""
+        if not first:
+            first = "Voice note: " + next(a[1] for a in ASKS if a[0] == kind).lower()
         issue = report_issue(
             d.session,
             property_id=home_["property_id"],
             category=kind,
             channel="portal",
             summary=first if len(first) <= 80 else first[:77].rsplit(" ", 1)[0] + "...",
-            their_words=words,
+            their_words=words or None,
             party_id=d.party_id,
             agreement_id=home_["agreement_id"],
             actor=f"party:{d.party_id}",
         )
-    return go(f"/requests/{issue.id}", "reported")
+        # How to come in and when, and any photos (decision 0051). A refused photo never
+        # loses the request: it is already recorded, and the resident is told on its page.
+        raw = await request.form()
+        flash = "reported"
+        try:
+            if form.get("entry"):
+                set_access(
+                    d.session,
+                    issue.id,
+                    entry=form["entry"],
+                    windows=raw.getlist("windows"),
+                    pets=form.get("pets"),
+                    note=form.get("note"),
+                    by_party=d.party_id,
+                )
+        except AccessRefused:
+            flash = "reported_some"
+        if not await _attach(d, issue.id, raw):
+            flash = "reported_some"
+    return go(f"/requests/{issue.id}", flash)
+
+
+async def _attach(d: Door, issue_id: uuid.UUID, raw) -> bool:
+    """Save the photos and voice notes a resident sent with a request. Each is saved on its
+    own, so one refused file never loses the others or the request. False if any was
+    refused."""
+    ok = True
+    for up in raw.getlist("photos"):
+        if isinstance(up, str) or not up.filename:
+            continue
+        try:
+            with d.session.begin_nested():
+                add_resident_photo(
+                    d.session,
+                    issue_id,
+                    content=await up.read(),
+                    media_type=(up.content_type or "").lower(),
+                    by_party=d.party_id,
+                )
+        except AccessRefused:
+            ok = False
+    for up in raw.getlist("voice"):
+        if isinstance(up, str) or not up.filename:
+            continue
+        try:
+            with d.session.begin_nested():
+                add_voice(
+                    d.session,
+                    issue_id,
+                    content=await up.read(),
+                    media_type=up.content_type or "",
+                    by_party=d.party_id,
+                    seconds=seconds_of(raw.get("voice_seconds")),
+                    resident=True,
+                )
+        except VoiceRefused:
+            ok = False
+    return ok
 
 
 @router.get("/requests/{issue_id}")
@@ -342,14 +423,122 @@ def request_detail(request: Request, issue_id: uuid.UUID):
         if r is None:
             raise HTTPException(404)
         full = d.row("SELECT their_words FROM service.service_issue WHERE id = :i", i=issue_id)
+        ctx = _ctx(d, "requests")
+        today = datetime.now(ZoneInfo(ctx["tz"])).date()
         return page(
             request,
             "resident/request.html",
             d,
-            **_ctx(d, "requests"),
+            **ctx,
             r=r,
             words=full["their_words"] if full else None,
             status=STATUS,
+            acc=access_now(d.session, issue_id),
+            pics=[p for p in issue_photos(d.session, issue_id) if p["by_party"] == d.party_id],
+            rate=rating_link(d.session, issue_id, d.party_id, today),
+            voices=voice_notes(d.session, issue_id),
+        )
+
+
+@router.post("/requests/{issue_id}/attach")
+async def request_attach(request: Request, issue_id: uuid.UUID):
+    with resident_door(request) as d:
+        await form_of(request, d)
+        r = next((x for x in my_requests(d, 200) if x["id"] == issue_id), None)
+        if r is None or r["status"] not in ("open", "responded"):
+            raise HTTPException(404)
+        ok = await _attach(d, issue_id, await request.form())
+    return go(f"/requests/{issue_id}", "attached" if ok else "attached_some")
+
+
+@router.get("/requests/{issue_id}/details")
+def request_details(request: Request, issue_id: uuid.UUID):
+    with resident_door(request) as d:
+        r = next((x for x in my_requests(d, 200) if x["id"] == issue_id), None)
+        if r is None or r["status"] not in ("open", "responded"):
+            raise HTTPException(404)
+        return page(
+            request,
+            "resident/request_details.html",
+            d,
+            **_ctx(d, "requests"),
+            r=r,
+            acc=access_now(d.session, issue_id),
+            entry_words=ENTRY,
+            window_words=WINDOWS,
+        )
+
+
+@router.post("/requests/{issue_id}/details")
+async def request_details_save(request: Request, issue_id: uuid.UUID):
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        r = next((x for x in my_requests(d, 200) if x["id"] == issue_id), None)
+        if r is None or r["status"] not in ("open", "responded"):
+            raise HTTPException(404)
+        raw = await request.form()
+        try:
+            set_access(
+                d.session,
+                issue_id,
+                entry=form.get("entry", ""),
+                windows=raw.getlist("windows"),
+                pets=form.get("pets"),
+                note=form.get("note"),
+                by_party=d.party_id,
+            )
+        except AccessRefused as e:
+            resp = page(
+                request,
+                "resident/request_details.html",
+                d,
+                **_ctx(d, "requests"),
+                r=r,
+                acc=access_now(d.session, issue_id),
+                entry_words=ENTRY,
+                window_words=WINDOWS,
+                problem=str(e),
+            )
+            resp.status_code = 422
+            return resp
+    return go(f"/requests/{issue_id}", "details_saved")
+
+
+@router.get("/request-voice/{voice_id}")
+def my_voice(request: Request, voice_id: uuid.UUID):
+    with resident_door(request) as d:
+        v = d.row(
+            "SELECT v.media_type, v.content FROM service.issue_voice v "
+            "JOIN service.service_issue i ON i.id = v.issue_id "
+            "WHERE v.id = :v AND i.party_id = :p",
+            v=voice_id,
+            p=d.party_id,
+        )
+        if v is None:
+            raise HTTPException(404)
+        return Response(
+            bytes(v["content"]),
+            media_type=v["media_type"],
+            headers={"Cache-Control": "private, max-age=86400"},
+        )
+
+
+@router.get("/request-photos/{photo_id}")
+def my_photo(request: Request, photo_id: uuid.UUID):
+    with resident_door(request) as d:
+        p = d.row(
+            "SELECT ph.media_type, ph.content FROM service.issue_photo ph "
+            "JOIN service.service_issue i ON i.id = ph.issue_id "
+            "WHERE ph.id = :ph AND i.party_id = :p AND ph.by_party = :p",
+            ph=photo_id,
+            p=d.party_id,
+        )
+        if p is None:
+            raise HTTPException(404)
+        return Response(
+            bytes(p["content"]),
+            media_type=p["media_type"],
+            headers={"Cache-Control": "private, max-age=86400"},
         )
 
 

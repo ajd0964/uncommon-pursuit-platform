@@ -60,12 +60,42 @@
         {% if i.status == 'open' %}<button class="linkbtn" formaction="/team/requests/{{ i.id }}/resolve" type="submit">Resolve now instead</button>{% endif %}</div>
     </form>
     {% endif %}
+    <div class="card">
+      <h2 class="u-mb-6px">Photos And Voice Notes</h2>
+      {% if voices %}<ul class="voicenotes">{% for v in voices %}<li>
+        <span class="small muted">{{ 'Resident' if v.theirs else (v.who or 'Team') }}{% if v.theirs and i.who %} ({{ i.who }}){% endif %} · {{ v.recorded_at|clock(tz) }}{% if v.seconds %} · {{ '%d:%02d'|format(v.seconds // 60, v.seconds % 60) }}{% endif %}</span>
+        <audio controls preload="none" src="/field/voice/{{ v.id }}"></audio>
+        {% if v.words %}<p class="heard">“{{ v.words }}”</p><p class="small muted">{% if v.kind == 'typed' %}Typed by {{ v.typed_by or 'a team member' }}{% else %}Transcribed by {{ v.engine }}{% endif %}, {{ v.heard_at|clock(tz) }}</p>
+        {% else %}<p class="heard muted waiting">Waiting for its transcript.</p>{% endif %}
+        <details class="rform"><summary>{{ 'Correct the transcript' if v.words else 'Type the transcript' }}</summary>
+          <form method="post" action="/team/requests/{{ i.id }}/voice/{{ v.id }}/transcript">{% include "team/_csrf.html" %}
+            <label class="field"><span class="label">What the note says</span><textarea class="textarea" name="words" required>{{ v.words or '' }}</textarea><span class="hint">Saved beside the recording with your name; the earlier transcript stays on the record.</span></label>
+            <div class="field"><button class="btn small" type="submit">Save transcript</button></div></form></details>
+      </li>{% endfor %}</ul>{% else %}<p class="muted small">No voice notes yet.</p>{% endif %}
+      {% if shots %}<div class="thumbs u-mt-10px">{% for p in shots %}<a href="/field/photos/{{ p.id }}" title="{{ p.stage|capitalize }}, {{ p.taken_at|clock(tz) }}"><img src="/field/photos/{{ p.id }}" alt="{{ p.stage|capitalize }} photo, {{ p.taken_at|clock(tz) }}" width="96" height="96" loading="lazy"></a>{% endfor %}</div>{% endif %}
+      <form class="u-mt-14px stack" method="post" action="/team/requests/{{ i.id }}/attach" enctype="multipart/form-data">{% include "team/_csrf.html" %}
+        <div class="cols c2"><label class="field"><span class="label">Photo</span><input class="input" type="file" name="photo" accept="image/*"></label>
+        <label class="field"><span class="label">Taken</span><select class="select" name="stage"><option value="before">Before the work</option><option value="after">After the work</option></select></label></div>
+        <div class="field"><span class="label">Voice note</span>{% include "_voice_input.html" %}</div>
+        <div class="field"><button class="btn small" type="submit">Add to request</button></div>
+      </form>
+    </div>
     {% if events %}
     <div><h2 class="u-mb-6px">History</h2>
       <ul class="list flush">{% for e in events %}<li class="item"><span class="what"><span class="title">{{ e.kind|replace('_', ' ')|capitalize }}{% if e.who %} by {{ e.who }}{% endif %}</span>{% if e.note %}<span class="meta u-ws-normal">{{ e.note }}</span>{% endif %}</span><span class="end small muted">{{ e.at|clock(tz) }}</span></li>{% endfor %}</ul></div>
     {% endif %}
   </section>
   <aside class="stack">
+    <div class="card">
+      <p class="eyebrow">Coming In</p>
+      {% if acc %}<p class="u-mt-6px"><span class="pill {{ acc.tone }}">{{ acc.entry_short }}</span> <span class="small">{{ acc.entry_words }}</span></p>
+      {% if acc.window_words %}<p class="small u-mt-6px">{{ acc.window_words|join('; ') }}</p>{% endif %}
+      {% if acc.pets %}<p class="small u-mt-6px">Pets: {{ acc.pets }}</p>{% endif %}
+      {% if acc.note %}<p class="small u-mt-6px">“{{ acc.note }}”</p>{% endif %}
+      <p class="muted small u-mt-6px">From the resident, {{ acc.created_at|clock(tz) }}.</p>
+      {% else %}<p class="muted small u-mt-6px">The resident gave no entry permission. Call before you go.</p>{% endif %}
+      {% if sent %}<div class="thumbs u-mt-10px">{% for p in sent %}<a href="/field/photos/{{ p.id }}"><img src="/field/photos/{{ p.id }}" alt="Sent by the resident" width="72" height="72" loading="lazy"></a>{% endfor %}</div>{% endif %}
+    </div>
     <div class="card">
       <p class="eyebrow">The clocks</p>
       <ul class="list flush u-mt-6px">
