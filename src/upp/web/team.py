@@ -201,7 +201,9 @@ SELECT
   (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
       AND k.property_id = ANY(:p)) AS packages,
   (SELECT count(*) FROM payables.bill b WHERE b.property_id = ANY(:p)
-      AND b.status = 'received') AS ap_waiting
+      AND b.status = 'received') AS ap_waiting,
+  (SELECT count(*) FROM fairhousing.request r WHERE r.property_id = ANY(:p)
+      AND r.status = 'open') AS accommodations
 """
 
 

@@ -22,7 +22,7 @@
   <div class="card quiet"><p class="eyebrow">Coming in</p>
     {% if acc %}<p class="u-mt-8px">{{ acc.entry_words }}.</p>
     {% if acc.window_words %}<p class="muted small u-mt-6px">{{ acc.window_words|join('; ') }}</p>{% endif %}
-    {% if acc.pets %}<p class="muted small u-mt-6px">Pets: {{ acc.pets }}</p>{% endif %}
+    {% if acc.pets %}<p class="muted small u-mt-6px">Animals: {{ acc.pets }}</p>{% endif %}
     {% if acc.note %}<p class="muted small u-mt-6px">{{ acc.note }}</p>{% endif %}
     {% else %}<p class="u-mt-8px muted">You haven't told us how you'd like us to come in. We'll call before we visit.</p>{% endif %}
     {% if r.status in ('open', 'responded') %}<p class="u-mt-10px"><a class="link" href="/requests/{{ r.id }}/details">{{ 'Change' if acc else 'Tell us' }}</a></p>{% endif %}

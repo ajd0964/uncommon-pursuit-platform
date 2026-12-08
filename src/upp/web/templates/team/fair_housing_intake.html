@@ -1,0 +1,40 @@
+{% extends "team/base.html" %}
+{% block title %}Record a Request · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/community">{{ prop.name }}</a><span>/</span>{% if log %}<a href="/team/fair-housing">Fair Housing</a><span>/</span>{% endif %}<span aria-current="page">Record a Request</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Compliance · Reasonable Accommodation</p>
+    <h1 class="serif">Record a Request</h1>
+    <p class="facts-line"><span>Write it down the day it is made</span><span>In the person's own words</span><span>The Principal and counsel decide</span></p>
+  </div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+<div class="cols c-main-rail">
+<section class="pcard flat">
+  <header><h2>What Was Asked</h2></header>
+  <form class="pbody" method="post" action="/team/fair-housing/requests/new">{% include "team/_csrf.html" %}
+    <div class="row2">
+      <label class="field"><span class="label">Household</span><select class="select" name="household"><option value="">Not a resident yet</option>{% for h in homes %}<option value="{{ h.id }}" {% if form.household == h.id|string %}selected{% endif %}>{{ h.site }} · {{ h.names or 'Household' }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">Or their name</span><input class="input" name="name" maxlength="120" value="{{ form.name or '' }}"><span class="hint">For a prospect or someone asking for a resident.</span></label>
+    </div>
+    <div class="row2">
+      <label class="field"><span class="label">They asked for</span><select class="select" name="kind" required>{% for k, l in fh.KINDS %}<option value="{{ k }}" {% if form.kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">How</span><select class="select" name="channel" required>{% for k, l in fh.CHANNELS if k != 'portal' %}<option value="{{ k }}" {% if form.channel == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="field"><span class="label">In their words</span><textarea class="textarea" name="asked" rows="5" maxlength="2000" required>{{ form.asked or '' }}</textarea><span class="hint">What they asked for and why it helps them. Never a diagnosis or medical detail.</span></label>
+    <div class="field"><button class="btn small" type="submit">Record the request</button></div>
+  </form>
+</section>
+<section class="pcard">
+  <header><h2>How to Receive a Request</h2></header>
+  <div class="pbody rules">
+    <p>Any words count. No form, no magic words and no writing are needed (HUD/DOJ Joint Statement, Q12).</p>
+    <p>Thank them and write it down today. Do not decide, promise or refuse: the request goes to the Principal and counsel (D02).</p>
+    <p>Never ask what the disability is, for medical records or for a demonstration (D04; D22).</p>
+    <p>No fee or deposit is ever charged for an accommodation or an assistance animal.</p>
+    <p>A response is due within 10 days. Delay counts as a refusal.</p>
+  </div>
+</section>
+</div>
+{% endblock %}

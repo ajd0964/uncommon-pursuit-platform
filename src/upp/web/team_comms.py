@@ -25,6 +25,7 @@ from upp.comms.service import (
     set_preference,
 )
 from upp.config import get_secret
+from upp.fairhousing import service as fh
 from upp.survey.poll import answer_by_text
 from upp.web.core import FLASHES, form_of, go, page, transaction
 from upp.web.team import _agreement_or_404, _base, properties, team_door
@@ -49,6 +50,11 @@ FLASHES.update(
             "The provider could not send it. The reason is on the record.",
         ),
         "message_empty": ("guidance", "Please write the message."),
+        "message_fair_housing": (
+            "guidance",
+            "Not sent. Its wording states a preference or limitation fair housing law "
+            "forbids. The words and the reason are on the Fair Housing screen.",
+        ),
         "message_subject": ("guidance", "An email needs a subject."),
         "message_too_long": ("guidance", "A text can be at most 1,600 characters."),
         "message_incomplete": ("guidance", "Please choose who, how and what it is about."),
@@ -100,6 +106,11 @@ async def message(request: Request, agreement_id: uuid.UUID):
         if purpose == "community":
             purpose = "account"  # one-to-one messages are about the account
         _as(d)
+        try:  # read and logged first, so a held message stays on the Fair Housing record
+            fh.guard(d.session.connection(), a["property_id"], "message", form.get("subject"),
+                     form.get("body"))  # fmt: skip
+        except fh.WordingHeld:
+            return go(back + "#messages", "message_fair_housing")
         try:
             with d.session.begin_nested():
                 r = send(
@@ -221,6 +232,11 @@ async def broadcast_send(request: Request):
             raise HTTPException(404)
         prop = props[0]
         _as(d)
+        try:
+            fh.guard(d.session.connection(), prop["id"], "broadcast", form.get("subject"),
+                     form.get("body"))  # fmt: skip
+        except fh.WordingHeld:
+            return go("/team/broadcasts", "message_fair_housing")
         try:
             with d.session.begin_nested():
                 aud = audience(d.session, prop["id"], form.get("to", ""), form.get("sites", ""))

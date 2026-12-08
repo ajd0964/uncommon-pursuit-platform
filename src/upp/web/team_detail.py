@@ -20,6 +20,7 @@ from upp.agreement.promise import STATUS_WORDS as PROMISE_WORDS
 from upp.agreement.promise import current as current_promise
 from upp.agreement.promise import promises as promises_for
 from upp.agreement.promise import status_of
+from upp.fairhousing import service as fh
 from upp.web.core import Door, form_of, go, page
 from upp.web.team import (
     RESIDENTS_SQL,
@@ -682,6 +683,11 @@ async def community_save(request: Request):
         for key, _ in UTILITIES:
             v = form.get(key) or ""
             values[key] = v if v in UTILITY_WORDS else None
+        try:  # the community's own description is published words (decision 0052)
+            fh.guard(d.session.connection(), prop["id"], "community", values["description"],
+                     "\n".join(values["amenities"]))  # fmt: skip
+        except fh.WordingHeld:
+            return go("/team/community/edit?problem=fair_housing")
         sets = ", ".join(
             f"{k} = CAST(:{k} AS inventory.utility_service)"
             if k in dict(UTILITIES)

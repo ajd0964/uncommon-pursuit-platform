@@ -1,0 +1,21 @@
+{% extends "resident/base.html" %}
+{% block title %}Ask for an Accommodation{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Ask for an Accommodation</h1><p class="muted u-mt-4px">If a disability makes a rule, a policy or part of your home harder for you, tell us what would help. You never need to explain a diagnosis, and there is never a fee.</p></header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if mine %}
+<ul class="list u-mb-24px">{% for r in mine %}<li class="item"><span class="what"><span class="title">{{ r.asked|truncate(80) }}</span><span class="meta">Asked {{ r.received_at|day }} · {% if r.status == 'open' %}We will answer by {{ r.due_on|day }}{% else %}{{ status_words[r.status] }}{% endif %}</span>{% if r.decision and r.status != 'open' %}<span class="meta">{{ r.decision }}</span>{% endif %}</span></li>{% endfor %}</ul>
+{% endif %}
+<form method="post" action="/accommodation" class="stack-lg">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <fieldset class="u-bd-0 u-p-0 u-m-0">
+    <legend class="label">What would help</legend>
+    <div class="choices">
+      {% for k, words in asks %}<label class="choice"><input type="radio" name="kind" value="{{ k }}" {% if form.kind == k or (not form.kind and loop.first) %}checked{% endif %} required><span><b>{{ words }}</b></span></label>{% endfor %}
+    </div>
+  </fieldset>
+  <label class="field"><span class="label">In your own words</span><textarea class="textarea" name="asked" maxlength="2000" required placeholder="For example: a parking space closer to my door, or more time to pay because of when my benefits arrive.">{{ form.asked or '' }}</textarea></label>
+  <button class="btn block" type="submit">Send to the community</button>
+  <p class="muted small">You can also ask in person, by phone, by text, by email or by letter. Every way counts the same.</p>
+</form>
+{% endblock %}

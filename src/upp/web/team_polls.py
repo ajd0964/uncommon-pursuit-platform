@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from upp.comms.broadcast import streets
 from upp.comms.providers import Sender
+from upp.fairhousing import service as fh
 from upp.survey import poll as pl
 from upp.survey import service as sv
 from upp.web.core import FLASHES, form_of, go, page
@@ -66,6 +67,11 @@ async def new(request: Request):
     with team_door(request) as d:
         form = await form_of(request, d)
         prop = _prop_or_404(d)
+        try:
+            fh.guard(d.session.connection(), prop["id"], "poll", form.get("question"),
+                     form.get("choices"))  # fmt: skip
+        except fh.WordingHeld as why:
+            return _list(request, d, problem=str(why), given=form, code=422)
         try:
             with d.session.begin_nested():
                 pid = pl.save_draft(
@@ -168,6 +174,11 @@ async def save(request: Request, poll_id: uuid.UUID):
     with team_door(request) as d:
         form = await form_of(request, d)
         p = _mine(d, poll_id)
+        try:
+            fh.guard(d.session.connection(), p["property_id"], "poll", form.get("question"),
+                     form.get("choices"))  # fmt: skip
+        except fh.WordingHeld as why:
+            return _detail(request, d, poll_id, problem=str(why), given=form, code=422)
         try:
             with d.session.begin_nested():
                 pid = pl.save_draft(

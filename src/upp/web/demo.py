@@ -1036,7 +1036,8 @@ AMENITIES = [
         None,
         "Beside the clubhouse",
         "Heated pool with a shallow end and shaded seating.",
-        "No lifeguard on duty. Children under 14 with an adult. No glass in the pool area.",
+        "No lifeguard on duty. Swimmers who cannot swim stay with a swimmer who can. "
+        "No glass in the pool area.",
         ((1, 7), "09:00", "21:00"),
         None,
     ),
@@ -1073,7 +1074,7 @@ AMENITIES = [
         "Clubhouse, east wing",
         "A furnished one-bedroom suite for visiting family and "
         "friends, with a kitchenette and a private entrance.",
-        "Up to four guests. Seven nights at most. No pets.",
+        "Up to four guests. Seven nights at most. No pets; assistance animals are always welcome.",
         None,
         ("Guest Suite Agreement", SUITE_WAIVER),
     ),
@@ -1127,7 +1128,7 @@ AMENITIES = [
         None,
         "Central green",
         "Play structure and swings for ages 2 to 12.",
-        "Children with an adult.",
+        "Play at your own risk. The equipment is designed for ages 2 to 12.",
         ((1, 7), "08:00", "20:00"),
         None,
     ),

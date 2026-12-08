@@ -657,3 +657,8 @@ ul.busy { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.6; }
 .voicenotes audio { width: 100%; max-width: 420px; height: 36px; display: block; margin: 6px 0; }
 .voicenotes .heard { margin: 4px 0 0; line-height: 1.5; white-space: pre-line; }
 .voicenotes .waiting { font-style: italic; }
+/* Equal Housing Opportunity mark (24 CFR 110; decision 0052). */
+.eho { display: flex; gap: 10px; align-items: center; margin-top: 32px; padding-top: 14px; border-top: 1px solid rgba(0,0,0,.08); color: inherit; opacity: .78; font-size: 12px; line-height: 1.45; }
+.eho svg { flex: none; }
+.eho p { margin: 0; }
+.eho a { color: inherit; text-decoration: underline; }

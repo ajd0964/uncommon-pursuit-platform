@@ -3,7 +3,7 @@
   <div class="choices">{% for k, l in entry_words.items() %}<label class="choice"><input type="radio" name="entry" value="{{ k }}" {% if (acc.entry if acc else 'call_first') == k %}checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}</div></fieldset>
 <fieldset class="u-bd-0 u-p-0 u-m-0 u-mt-20px"><legend class="label">Times that suit you</legend>
   <div class="stack">{% for k, l in window_words.items() %}<label class="check"><input type="checkbox" name="windows" value="{{ k }}" {% if acc and k in acc.windows %}checked{% endif %}> {{ l }}</label>{% endfor %}</div></fieldset>
-<label class="field"><span class="label">Pets at home</span>
+<label class="field"><span class="label">Animals at home</span>
   <input class="input" name="pets" maxlength="200" value="{{ acc.pets if acc and acc.pets else '' }}" placeholder="A friendly golden retriever, usually in the yard"></label>
 <label class="field"><span class="label">Anything the technician should know</span>
   <textarea class="textarea" name="note" maxlength="400" placeholder="Please use the side door." aria-describedby="note-hint">{{ acc.note if acc and acc.note else '' }}</textarea><span class="hint" id="note-hint">Please leave door and gate codes out of this note.</span></label>

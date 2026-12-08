@@ -90,6 +90,19 @@ REVENUE = "Amenity revenue"
 DEPOSITS = "Amenity deposits held"
 
 
+def _fair_housing(values: dict) -> None:
+    """Amenity rules and descriptions are written for every resident (decision 0052): an
+    age, sex or household rule is held, with the reason. The console reads and logs the
+    words first (upp.fairhousing.service.guard)."""
+    from upp.fairhousing.service import WordingHeld, floor
+
+    try:
+        floor(values.get("name"), values.get("description"), values.get("rules"),
+              values.get("waiver_text"))  # fmt: skip
+    except WordingHeld as held:
+        raise AmenityRefused(str(held)) from None
+
+
 class AmenityRefused(ValueError):
     """A change or booking the platform will not make, with the reason in plain words."""
 
@@ -613,6 +626,7 @@ def create(conn, property_id: uuid.UUID, form: dict) -> uuid.UUID:
     """A new amenity. A reservable or rentable one gets its units in the inventory: one
     category under the amenity's code and the number of units asked for (one by default)."""
     values = {**_details(form), **_policy(form)}
+    _fair_housing(values)
     code = _code(form.get("code") or values["name"])
     if _q(
         conn,
@@ -662,6 +676,7 @@ def update(conn, amenity_id: uuid.UUID, property_id: uuid.UUID, form: dict) -> N
     if a is None:
         raise AmenityRefused("That amenity is not on this property's register.")
     values = {**_details(form), **_policy(form)}
+    _fair_housing(values)
     if values["access"] != a["access"] and a["access"] != "open":
         live = _q(
             conn,

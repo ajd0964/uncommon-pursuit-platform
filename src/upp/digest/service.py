@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from upp.comms.providers import Sender
 from upp.comms.service import LONGEST_TEXT, send
 from upp.comms.service import Refused as SendRefused
+from upp.fairhousing import service as fh
 
 CATEGORIES = (
     ("move_in", "Move-Ins"),
@@ -95,6 +96,10 @@ def add_item(conn, property_id, day: date, *, category: str, body: str, today: d
         raise DigestRefused("An entry can be at most 600 characters.")
     if day <= today - timedelta(days=1):
         raise DigestRefused("That day has passed.")
+    try:
+        fh.guard(conn, property_id, "digest", words, today=today)
+    except fh.WordingHeld as held:
+        raise DigestRefused(str(held)) from None
     e = edition(conn, property_id, day, create=True)
     if e["published_at"] is not None:
         raise DigestRefused("This Digest has gone out and is not changed.")

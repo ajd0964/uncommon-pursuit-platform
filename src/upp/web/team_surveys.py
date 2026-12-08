@@ -8,6 +8,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Request
 
 from upp.config import get_secret
+from upp.fairhousing import service as fh
 from upp.survey import service as sv
 from upp.survey import standard as std
 from upp.web.core import FLASHES, form_of, go, page
@@ -170,7 +171,16 @@ async def _act(
 ):
     with team_door(request) as d:
         form = await form_of(request, d)
-        _mine(d, survey_id)
+        s = _mine(d, survey_id)
+        try:  # read and logged before the save, so a held question stays on the record
+            fh.guard(
+                d.session.connection(),
+                s["property_id"],
+                "survey",
+                *(form.get(k) for k in ("name", "intro", "prompt", "hint", "choices")),
+            )
+        except fh.WordingHeld as why:
+            return _builder(request, d, survey_id, problem=str(why), code=422)
         try:
             with d.session.begin_nested():
                 out = act(d, form)
