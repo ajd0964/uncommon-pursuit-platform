@@ -341,7 +341,10 @@ def equipment_detail(request: Request, equipment_id: uuid.UUID):
         e["warranty"] = warranty_state(e["warranty_until"], today)
         history = d.rows(
             "SELECT i.id, i.summary, i.status, i.reported_at, i.resolved_at, i.category, "
-            "o.due_on, o.completed_at AS pm_done, o.minutes FROM service.service_issue i "
+            "o.due_on, o.completed_at AS pm_done, o.minutes, "
+            "(SELECT COALESCE(-sum(m.value), 0) FROM supply.movement m "
+            "WHERE m.issue_id = i.id) AS parts_cost "
+            "FROM service.service_issue i "
             "LEFT JOIN service.pm_occurrence o ON o.issue_id = i.id "
             "WHERE i.equipment_id = :q ORDER BY i.reported_at DESC",
             q=equipment_id,

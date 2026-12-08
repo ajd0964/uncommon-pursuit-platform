@@ -21,6 +21,7 @@ from upp.web import (
     field,
     resident,
     resident_amenities,
+    resident_digest,
     resident_frontdesk,
     resident_reviews,
     survey_pages,
@@ -33,11 +34,13 @@ from upp.web import (
     team_comms,
     team_dashboard,
     team_detail,
+    team_digest,
     team_frontdesk,
     team_ledger,
     team_legal,
     team_maintenance,
     team_market,
+    team_parts,
     team_payments,
     team_polls,
     team_portfolio,
@@ -155,6 +158,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)
     app.include_router(team_maintenance.router)
+    app.include_router(team_parts.router)
     app.include_router(team_sitemap.router)
     app.include_router(team_ledger.router)
     app.include_router(team_reports.router)
@@ -167,6 +171,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_benchmarks.router)
     app.include_router(team_reviews.router)
     app.include_router(team_frontdesk.router)
+    app.include_router(team_digest.router)
     app.include_router(team_unit_types.router)
     app.include_router(team_amenities.router)
     app.include_router(resident_amenities.router)
@@ -175,6 +180,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_surveys.router)
     app.include_router(survey_pages.router)
     app.include_router(resident_frontdesk.router)
+    app.include_router(resident_digest.router)
     app.include_router(field.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)

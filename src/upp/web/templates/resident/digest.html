@@ -1,0 +1,31 @@
+{% extends "resident/base.html" %}
+{% block title %}Daily Digest{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Daily Digest</h1>{% if home %}<p class="muted u-mt-4px">Each evening, a short note from the {{ home.community }} team on what tomorrow holds in the places we share.</p>{% endif %}</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if home %}
+<form method="post" action="/digest" class="stack-lg u-mb-28px">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <fieldset class="u-bd-0 u-p-0 u-m-0"><legend class="label">How often</legend>
+    <div class="choices">{% for k, l in frequencies %}<label class="choice"><input type="radio" name="frequency" value="{{ k }}" {% if pref.frequency == k %}checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}</div></fieldset>
+  <fieldset class="u-bd-0 u-p-0 u-m-0 u-mt-20px"><legend class="label">How we send it</legend>
+    <div class="choices">{% for k, l in channels %}<label class="choice"><input type="radio" name="channel" value="{{ k }}" {% if pref.channel == k %}checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}</div></fieldset>
+  <fieldset class="u-bd-0 u-p-0 u-m-0 u-mt-20px"><legend class="label">What to include</legend>
+    <div class="stack">{% for k, l in categories %}<label class="check"><input type="checkbox" name="keep" value="{{ k }}" {% if k not in pref.skip_categories %}checked{% endif %}> {{ l }}</label>{% endfor %}</div></fieldset>
+  <button class="btn block" type="submit">Save my choices</button>
+</form>
+
+<section class="stack" aria-labelledby="recent">
+  <h2 id="recent" class="eyebrow">Recent Editions</h2>
+  {% for ed in editions %}
+  <article class="card">
+    <p class="title u-fw-500">{{ ed.for_day.strftime('%A') }}, {{ ed.for_day|day('short') }}</p>
+    {% set ns = namespace(cur=none) %}
+    {% for i in ed.entries %}{% if i.category != ns.cur %}{% set ns.cur = i.category %}<p class="eyebrow u-mt-12px">{{ category_words[i.category] }}</p>{% endif %}<p class="u-mt-4px">{{ i.body }}</p>{% endfor %}
+  </article>
+  {% else %}
+  <div class="card quiet"><p>The first Digest is on its way.</p></div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

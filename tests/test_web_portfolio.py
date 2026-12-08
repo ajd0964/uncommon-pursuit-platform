@@ -121,7 +121,8 @@ def test_a_rate_on_too_few_requests_reads_not_yet_meaningful(world):
     body = text_of(am.get("/team/portfolio").text)
     assert "Not yet meaningful" in body
     assert "shown from 10" in body
-    assert "NOI not yet meaningful: no expenses posted" in body
+    # Parts used on the demonstration's preventive work are expenses (decision 0046), so NOI shows.
+    assert "NOI not yet meaningful" not in body and "NOI " in body
 
 
 def test_a_single_community_team_member_sees_only_their_own(world):
