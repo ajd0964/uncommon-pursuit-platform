@@ -1,0 +1,82 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import pct %}
+{% block title %}{{ t.name }} · Unit Type{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ t.property_name }}</a><span>/</span><a href="/team/sites">Units</a><span>/</span><span aria-current="page">{{ t.name }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Unit Type · {{ t.code }}</p>
+    <h1 class="serif">{{ t.name|title }}</h1>
+    <p class="facts-line"><span><b>{{ units|length }}</b> unit{{ '' if units|length == 1 else 's' }} of this type</span>{% if t.bedrooms is not none %}<span><b>{{ t.bedrooms }}</b> bed{{ '' if t.bedrooms == 1 else 's' }}</span>{% endif %}{% if t.bathrooms is not none %}<span><b>{{ '%g'|format(t.bathrooms) }}</b> bath{{ '' if t.bathrooms == 1 else 's' }}</span>{% endif %}{% if t.description %}<span>{{ t.description }}</span>{% endif %}</p>
+  </div>
+  {% if others|length > 1 %}<nav class="vs" aria-label="Other unit types">{% for o in others %}<a href="/team/unit-types/{{ o.id }}" {% if o.id == t.id %}aria-current="true"{% endif %}>{{ o.name }}</a>{% endfor %}</nav>{% endif %}
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Unit type figures">
+  <div class="kpi"><p class="eyebrow">Floor area</p>{% if plan %}<p class="v">{{ '{:,.0f}'.format(area) }} <span class="of">sq ft</span></p><p class="d">Sum of {{ plan|length }} room{{ '' if plan|length == 1 else 's' }} measured</p>{% else %}<p class="v nym">No rooms yet</p><p class="d">Add the rooms of the plan below</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Occupancy</p><p class="v">{{ pct((100 * occupied / units|length) if units else none) }}</p><p class="d">{{ occupied }} of {{ units|length }} occupied today</p></div>
+  <div class="kpi"><p class="eyebrow">Avg monthly charges</p><p class="v">{{ avg_monthly|money if avg_monthly is not none else '—' }}</p><p class="d">Per occupied unit, current leases</p></div>
+  <div class="kpi"><p class="eyebrow">Rent per sq ft</p>{% if plan and avg_monthly %}<p class="v">{{ '$%.2f'|format(avg_monthly / area) }}</p><p class="d">Monthly charges over floor area</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">Needs rooms and an occupied unit</p>{% endif %}</div>
+</section>
+
+<div class="cols c-main-rail">
+  <section class="pcard flat" id="plan">
+    <header><h2>Rooms and Dimensions</h2><span class="mini">Length by width, as measured</span></header>
+    <div class="tscroll">
+    <table class="t">
+      <thead><tr><th>Room</th><th class="hp">Kind</th><th class="r">Length</th><th class="r">Width</th><th class="r">Dimensions</th><th class="r">Area</th><th></th></tr></thead>
+      <tbody>
+        {% for r in plan %}
+        <tr><td>{{ r.name }}</td><td class="hp muted">{{ room_words[r.kind] }}</td><td class="r num">{{ dimension(r.length_ft) }}</td><td class="r num">{{ dimension(r.width_ft) }}</td><td class="r num">{{ '%g'|format(r.length_ft) }} × {{ '%g'|format(r.width_ft) }} ft</td><td class="r num">{{ '{:,.0f}'.format(r.area_sqft) }} sq ft</td>
+          <td class="r"><form method="post" action="/team/unit-types/{{ t.id }}/rooms/{{ r.id }}/remove">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit" aria-label="Take {{ r.name }} out of the plan">Remove</button></form></td></tr>
+        {% else %}
+        <tr><td colspan="7" class="mini">No rooms recorded for this unit type yet.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if plan %}<tfoot><tr class="tot"><td>Total</td><td class="hp"></td><td></td><td></td><td></td><td class="r num">{{ '{:,.0f}'.format(area) }} sq ft</td><td></td></tr></tfoot>{% endif %}
+    </table>
+    </div>
+    <div class="pbody">
+      <form method="post" action="/team/unit-types/{{ t.id }}/rooms">
+        {% include "team/_csrf.html" %}
+        <div class="row2">
+          <label class="field"><span class="label">Room</span><input class="input" name="name" maxlength="60" placeholder="Primary bedroom" autocomplete="off"></label>
+          <label class="field"><span class="label">Kind</span><select class="input" name="kind">{% for k, l in room_kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">Length</span><input class="input num" name="length" placeholder="13' 6&quot; or 13.5" required autocomplete="off"></label>
+          <label class="field"><span class="label">Width</span><input class="input num" name="width" placeholder="12'" required autocomplete="off"></label>
+        </div>
+        <div class="field"><button class="btn small" type="submit">Add room</button></div>
+      </form>
+    </div>
+  </section>
+
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>The Plan</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/unit-types/{{ t.id }}">
+          {% include "team/_csrf.html" %}
+          <div class="row2">
+            <label class="field"><span class="label">Bedrooms</span><input class="input num" name="bedrooms" value="{{ t.bedrooms if t.bedrooms is not none else '' }}" inputmode="numeric" autocomplete="off"></label>
+            <label class="field"><span class="label">Bathrooms</span><input class="input num" name="bathrooms" value="{{ '%g'|format(t.bathrooms) if t.bathrooms is not none else '' }}" inputmode="decimal" autocomplete="off"></label>
+          </div>
+          <label class="field"><span class="label">Description</span><textarea class="textarea" name="description" rows="2" maxlength="600">{{ t.description or '' }}</textarea></label>
+          <div class="field"><button class="btn small" type="submit">Save</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="pcard flat">
+      <header><h2>Units of This Type</h2><span class="mini">{{ occupied }} occupied</span></header>
+      <table class="t compact">
+        <thead><tr><th>Unit</th><th>Household</th><th class="r">Monthly</th></tr></thead>
+        <tbody>{% for u in units[:12] %}<tr><td><a href="/team/sites/{{ u.id }}">{{ u.code }}</a></td><td>{% if u.agreement_id %}{{ u.names or u.reference }}{% else %}<span class="muted">Open</span>{% endif %}</td><td class="r num">{{ u.monthly|money if u.agreement_id else '' }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% if units|length > 12 %}<p class="pbody mini"><a href="/team/sites?kind={{ t.code }}">All {{ units|length }} units of this type</a></p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
