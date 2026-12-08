@@ -11,7 +11,12 @@
 </header>
 
 <p class="note u-mb-20px">Card payments run on a simulated processor until the sponsor bank is connected. No money moves.</p>
-{% if problem %}<p class="note guidance u-mb-20px" role="alert">The file was not imported. {{ problem }}</p>{% endif %}
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if merchant and merchant.accepts_cards %}
+<p class="facts-line u-mb-20px"><span><b>Taking cards</b> as a sponsored merchant</span>{% if merchant.direct_agreement %}<span class="pill urgent">Own acquirer agreement needed</span>{% endif %}<span><a href="/team/card-payments/onboarding">Onboarding</a></span></p>
+{% else %}
+<p class="note guidance u-mb-20px">This community is not taking cards yet.{% if gaps %} Still needed: {{ gaps|join(', ')|lower }}.{% endif %} <a href="/team/card-payments/onboarding">Finish onboarding</a></p>
+{% endif %}
 
 <section class="kpis k4" aria-label="Card payment figures">
   <div class="kpi"><p class="eyebrow">Waiting to settle</p><p class="v">{{ waiting[1]|money }}</p><p class="d">{{ waiting[0] }} card payment{{ '' if waiting[0] == 1 else 's' }} taken, not yet deposited</p></div>
@@ -71,4 +76,21 @@
   </div>
   {% else %}<p class="pbody mini">No card payments yet. Residents pay by card from the portal's Pay screen.</p>{% endif %}
 </section>
+{% if risk %}
+<section class="pcard flat">
+  <header><h2>Risk</h2><span class="mini">Last {{ risk.days }} days · rules are checked before a card leaves the platform</span></header>
+  <div class="pbody">
+    <p class="bc-counts"><span><b>{{ risk.sales }}</b> card sales</span><span><b>{{ '%.2f'|format(risk.dispute_ratio * 100) }}%</b> charged back{% if risk.over %} <span class="pill urgent">Over the {{ '%.2f'|format(risk.watch * 100) }}% watch line</span>{% endif %}</span><span><b>{{ '%.2f'|format(risk.refund_ratio * 100) }}%</b> refunded</span><span><b>{{ risk.held }}</b> held by a rule</span></p>
+  </div>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Rule</th><th>Setting</th></tr></thead>
+    <tbody>{% for code, r in rules.items() %}<tr>
+      <td>{{ r.label }}</td>
+      <td><form method="post" action="/team/card-payments/rules/{{ code }}" class="inline rule">{% include "team/_csrf.html" %}<input class="input num small" name="threshold" value="{{ '%.2f'|format(r.threshold * 100) ~ '%' if code == 'dispute_ratio_watch' else ('%.2f'|format(r.threshold) if code == 'largest_payment' else r.threshold|int) }}" aria-label="Threshold for {{ r.label }}"{% if code == 'dispute_ratio_watch' %} readonly{% endif %}> <span class="mini">{{ (r.window_hours // 24 ~ ' days') if r.window_hours and r.window_hours >= 48 else ((r.window_hours ~ ' hours') if r.window_hours else 'each payment') }}</span> <label class="mini"><input type="checkbox" name="active" value="yes"{% if r.active %} checked{% endif %}> on</label> {% if code != 'dispute_ratio_watch' %}<button class="linkbtn small" type="submit">Save</button>{% endif %}</form></td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

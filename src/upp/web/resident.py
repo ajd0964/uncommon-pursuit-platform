@@ -25,7 +25,8 @@ from upp.agreement.signing import (
 from upp.comms.service import CHANNELS as COMM_CHANNELS
 from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
-from upp.payments.service import CARD_METHODS, charge_card
+from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
+from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
 from upp.service.service import report_issue
@@ -133,17 +134,32 @@ def home(request: Request):
 @router.get("/pay")
 def pay(request: Request):
     with resident_door(request) as d:
-        ctx = _ctx(d, "pay")
-        due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
-        return page(
-            request,
-            "resident/pay.html",
-            d,
-            **ctx,
-            due=due,
-            demo=demo_payments(),
-            ways=PAY_ONLINE,
-        )
+        return _pay_page(request, d)
+
+
+def _pay_page(request: Request, d, problem: str | None = None, chosen: str | None = None):
+    ctx = _ctx(d, "pay")
+    due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
+    return page(
+        request,
+        "resident/pay.html",
+        d,
+        **ctx,
+        due=due,
+        demo=demo_payments(),
+        ways=PAY_ONLINE,
+        cards=saved_cards(d.session.connection(), d.party_id),
+        problem=problem,
+        chosen=chosen,
+    )
+
+
+def _exp(value: str) -> tuple[int, int]:
+    """MM/YY or MM/YYYY as month and year; (0, 0) if it cannot be read."""
+    month, _, year = (value or "").replace(" ", "").partition("/")
+    if not (month.isdigit() and year.isdigit()):
+        return 0, 0
+    return int(month), int(year)
 
 
 @router.post("/pay")
@@ -163,21 +179,59 @@ async def pay_submit(request: Request):
         if method not in dict(PAY_ONLINE):
             method = "ach"
         today = datetime.now(ZoneInfo(home_["time_zone"])).date()
+        mine = {c["token"] for c in saved_cards(d.session.connection(), d.party_id)}
     if method in CARD_METHODS:
-        # Cards go through our own card processing (decision 0033): authorized, captured into
-        # card clearing, settled later. The simulated processor stands in until the sponsor
-        # bank is connected; the demonstration token is its approved test card.
-        token = "tok_debit_4000" if method == "debit_card" else "tok_visa_4242"
-        result = charge_card(
-            request.app.state.ledger,
-            home_["agreement_id"],
-            amount=amount,
-            token=token,
-            method=method,
-            received_on=today,
-            party_id=d.party_id,
-        )
-        return go("/", "thanks_paid" if result.status == "captured" else "card_declined")
+        # Cards go through our own card processing (decisions 0033, 0034): the number is
+        # sealed in the vault and only its token travels; authorized, captured into card
+        # clearing, settled later. The simulated processor stands in for the sponsor bank.
+        saved = form.get("card") or "new"
+        try:
+            if saved != "new":
+                if saved not in mine:
+                    raise CardRefused("Please choose one of your saved cards.")
+                token = saved
+            else:
+                month, year = _exp(form.get("exp", ""))
+                token = tokenize(
+                    request.app.state.ledger,
+                    party_id=d.party_id,
+                    pan=form.get("card_number", ""),
+                    exp_month=month,
+                    exp_year=year,
+                    cvc=(form.get("cvc") or "").strip(),
+                    funding="debit" if method == "debit_card" else "credit",
+                    today=today,
+                    save=form.get("save") == "yes",
+                )
+            result = charge_card(
+                request.app.state.ledger,
+                home_["agreement_id"],
+                amount=amount,
+                token=token,
+                method=method,
+                received_on=today,
+                party_id=d.party_id,
+            )
+        except CardRefused as refused:
+            with resident_door(request) as d:
+                return _pay_page(request, d, str(refused), method)
+        except CardsUnavailable:
+            with resident_door(request) as d:
+                return _pay_page(
+                    request,
+                    d,
+                    "Card payments are not open at your community yet. Bank transfer works today.",
+                    "ach",
+                )
+        if result.status != "captured":
+            with resident_door(request) as d:
+                return _pay_page(
+                    request,
+                    d,
+                    "Your card was not accepted. Please try another card or a bank transfer.",
+                    method,
+                )
+        return go("/", "thanks_paid")
     # The resident's own agreement is confirmed above under row-level security; the bank
     # account it pays into is the community's, which the resident cannot read.
     with request.app.state.ledger.connect() as c:
@@ -203,6 +257,15 @@ async def pay_submit(request: Request):
         reference="Demonstration payment: no money moved",
     )
     return go("/", "thanks_paid")
+
+
+@router.post("/pay/cards/{token}/remove")
+async def remove_card(request: Request, token: str):
+    with resident_door(request) as d:
+        await form_of(request, d)
+        party = d.party_id
+    remove(request.app.state.ledger, token, party)
+    return go("/pay", "card_removed")
 
 
 # Requests ----------------------------------------------------------------------------------

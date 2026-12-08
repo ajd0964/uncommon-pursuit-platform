@@ -62,7 +62,18 @@ def paid(world):
         if "all paid up" in pay:
             continue
         amount = re.search(r'name="amount" value="([0-9.]+)"', pay).group(1)
-        r = me.post("/pay", data={"csrf": csrf(pay), "amount": amount, "method": "card"})
+        r = me.post(
+            "/pay",
+            data={
+                "csrf": csrf(pay),
+                "amount": amount,
+                "method": "card",
+                "card": "new",
+                "card_number": "4242 4242 4242 4242",
+                "exp": "12/30",
+                "cvc": "123",
+            },
+        )
         assert "Thank you" in r.text
         refs.append(
             (

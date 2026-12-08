@@ -355,3 +355,11 @@
 
 /* Card payments (decision 0033): a one-button form inside a table cell. */
 .inst form.inline { display: inline; margin: 0; }
+.inst form.rule .input.small { width: 96px; padding: 4px 8px; text-align: right; }
+.inst .onb-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .inst .onb-grid { grid-template-columns: 1fr; } }
+.inst .onb-grid .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.inst ul.gaps { margin: 0; padding-left: 18px; }
+.inst ul.gaps li { margin: 4px 0; }
+.inst .onb-grid .row2 > .field + .field { margin-top: 0; }
+.inst .onb-grid .row2 + .row2, .inst .onb-grid .row2 + .field { margin-top: 18px; }

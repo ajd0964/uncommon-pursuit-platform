@@ -1,0 +1,84 @@
+{% extends "team/base.html" %}
+{% block title %}Card Onboarding{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/card-payments">Card Payments</a><span>/</span><span aria-current="page">Onboarding</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Books · Sponsored Merchant</p>
+    <h1 class="serif">Card Onboarding</h1>
+    <p class="facts-line"><span>{{ prop.name if prop else '' }}</span><span>What the sponsor bank needs before this community takes a card</span>{% if m.accepts_cards %}<span><b>Taking cards</b></span>{% else %}<span>Not taking cards</span>{% endif %}</p>
+  </div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if m.direct_agreement %}<p class="note u-mb-20px">Expected card volume is above {{ threshold|money }} a year, so this community signs its own agreement with the acquirer. It still runs on the platform.</p>{% endif %}
+
+<div class="onb-grid">
+<div>
+<section class="pcard">
+  <header><h2>The Business</h2><span class="mini">Only the last four digits of the tax id are kept here</span></header>
+  <div class="pbody">
+    <form method="post" action="/team/card-payments/onboarding">
+      {% include "team/_csrf.html" %}
+      <div class="row2">
+        <label class="field"><span class="label">Legal name</span><input class="input" name="legal_name" value="{{ m.legal_name or '' }}" autocomplete="off"></label>
+        <label class="field"><span class="label">Doing business as</span><input class="input" name="doing_business_as" value="{{ m.doing_business_as or '' }}" autocomplete="off"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Tax id, last four</span><input class="input num" name="tax_id_last4" value="{{ m.tax_id_last4 or '' }}" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+        <label class="field"><span class="label">Settlement account</span><select class="input" name="settlement_account_id"><option value="">Choose</option>{% for a in accounts %}<option value="{{ a.id }}"{% if m.settlement_account_id == a.id %} selected{% endif %}>{{ a.name }} · {{ a.institution }} ending {{ a.account_last4 }}</option>{% endfor %}</select></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Expected card volume a year</span><input class="input num" name="annual_card_volume" value="{{ '%.2f'|format(m.annual_card_volume) if m.annual_card_volume is not none else '' }}" inputmode="decimal" autocomplete="off"><span class="hint">Above {{ threshold|money }} means the community signs its own acquirer agreement.</span></label>
+        <label class="field"><span class="label">Largest single payment</span><input class="input num" name="largest_payment" value="{{ '%.2f'|format(m.largest_payment) if m.largest_payment is not none else '' }}" inputmode="decimal" autocomplete="off"><span class="hint">Card payments above this are held by the risk rules.</span></label>
+      </div>
+      <div class="field"><button class="btn small" type="submit">Save</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="pcard">
+  <header><h2>Owners and Control</h2><span class="mini">Everyone owning 25% or more, and at least one person who controls the business</span></header>
+  {% if owners %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Name</th><th>Title</th><th class="r">Owns</th><th>Controls</th><th></th></tr></thead>
+    <tbody>{% for o in owners %}<tr><td>{{ o.name }}</td><td>{{ o.title or '' }}</td><td class="r num">{{ '%g'|format(o.ownership_pct) }}%</td><td>{{ 'Yes' if o.controls else 'No' }}</td>
+      <td class="r"><form method="post" action="/team/card-payments/onboarding/owners/{{ o.id }}/remove" class="inline">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Remove</button></form></td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% endif %}
+  <div class="pbody">
+    <form method="post" action="/team/card-payments/onboarding/owners">
+      {% include "team/_csrf.html" %}
+      <div class="row2">
+        <label class="field"><span class="label">Name</span><input class="input" name="name" autocomplete="off"></label>
+        <label class="field"><span class="label">Title</span><input class="input" name="title" autocomplete="off"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Ownership, %</span><input class="input num" name="ownership_pct" inputmode="decimal" value="0"></label>
+        <label class="field"><span class="label">Controls the business</span><select class="input" name="controls"><option value="no">No</option><option value="yes">Yes</option></select></label>
+      </div>
+      <div class="field"><button class="btn quiet small" type="submit">Add person</button></div>
+    </form>
+  </div>
+</section>
+</div>
+
+<aside class="pcard">
+  <header><h2>Card Payments</h2></header>
+  <div class="pbody">
+    {% if gaps %}
+    <p class="mini">Still needed before cards can be turned on:</p>
+    <ul class="gaps">{% for g in gaps %}<li>{{ g }}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="mini">Everything the sponsor bank needs is on file.</p>
+    {% endif %}
+    <form method="post" action="/team/card-payments/onboarding/cards" class="u-mt-10px">
+      {% include "team/_csrf.html" %}
+      {% if m.accepts_cards %}<input type="hidden" name="on" value="no"><button class="btn quiet small" type="submit">Turn card payments off</button>
+      {% else %}<input type="hidden" name="on" value="yes"><button class="btn small" type="submit"{% if gaps %} disabled{% endif %}>Turn card payments on</button>{% endif %}
+    </form>
+  </div>
+</aside>
+</div>
+{% endblock %}

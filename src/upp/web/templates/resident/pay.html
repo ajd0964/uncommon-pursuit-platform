@@ -15,16 +15,37 @@
     <input type="hidden" name="amount" value="{{ '%.2f'|format(home.balance) }}">
   </div>
   {% if demo %}
+  {% if problem %}<p class="note guidance" role="alert">{{ problem }}</p>{% endif %}
   <fieldset class="choices">
     <legend class="eyebrow">Pay with</legend>
-    {% for k, l in ways %}<label class="choice"><input type="radio" name="method" value="{{ k }}"{% if loop.first %} checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}
+    {% for k, l in ways %}<label class="choice"><input type="radio" name="method" value="{{ k }}"{% if (chosen or 'ach') == k %} checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}
+  </fieldset>
+  <fieldset class="choices cardbox">
+    <legend class="eyebrow">Card</legend>
+    {% for c in cards %}<label class="choice"><input type="radio" name="card" value="{{ c.token }}"{% if loop.first %} checked{% endif %}><span><b>{{ c.brand }} ending {{ c.last4 }}</b> <span class="muted small">expires {{ '%02d'|format(c.exp_month) }}/{{ c.exp_year % 100 }}</span></span></label>{% endfor %}
+    <label class="choice"><input type="radio" name="card" value="new"{% if not cards %} checked{% endif %}><span><b>{{ 'A new card' if cards else 'Card details' }}</b></span></label>
+    <div class="newcard">
+      <label class="field"><span class="label">Card number</span><input class="input num" name="card_number" inputmode="numeric" autocomplete="cc-number" maxlength="23" placeholder="1234 5678 9012 3456"></label>
+      <div class="row2">
+        <label class="field"><span class="label">Expires</span><input class="input num" name="exp" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="MM/YY"></label>
+        <label class="field"><span class="label">Security code</span><input class="input num" name="cvc" inputmode="numeric" autocomplete="cc-csc" maxlength="4" placeholder="3 or 4 digits"></label>
+      </div>
+      <label class="check small"><input type="checkbox" name="save" value="yes"> Save this card for next time</label>
+      <p class="muted small">Your card number is sealed in our vault the moment you send it. We never keep the security code.</p>
+    </div>
   </fieldset>
   <p class="muted small">Money orders and cashier's checks are welcome at the community office. We don't take cash or personal checks.</p>
-  <p class="note small">This is a demonstration. No money moves; the payment is recorded so you can see it applied.</p>
+  <p class="note small">This is a demonstration. No money moves; the payment is recorded so you can see it applied. Test card: 4242 4242 4242 4242, any future date, any 3 digits.</p>
   <button class="btn block" type="submit">Pay {{ home.balance|money }}</button>
   {% else %}
   <p class="note">To pay today, call or stop by the community office and we'll take care of it with you. We take bank transfer, credit and debit cards, money orders and cashier's checks.</p>
   {% endif %}
 </form>
+{% if demo and cards %}
+<section class="u-mt-24px">
+  <p class="eyebrow">Saved Cards</p>
+  {% for c in cards %}<form method="post" action="/pay/cards/{{ c.token }}/remove" class="savedcard"><input type="hidden" name="csrf" value="{{ me.csrf }}"><span>{{ c.brand }} ending {{ c.last4 }}</span><button class="linkbtn small" type="submit">Remove</button></form>{% endfor %}
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

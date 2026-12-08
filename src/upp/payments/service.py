@@ -31,7 +31,10 @@ from sqlalchemy.engine import Engine
 
 from upp.ledger import unit_of_work
 from upp.ledger.books import draft, record_context, use_books
+from upp.payments.merchant import accepts_cards
 from upp.payments.processor import Processor, SimulatedProcessor
+from upp.payments.risk import hold_reason
+from upp.payments.vault import card_facts, card_fingerprint
 from upp.receivables.service import _primary_lessee, record_payment_in
 
 CLEARING = "Card clearing"
@@ -52,6 +55,10 @@ SETTLEMENT_COLUMNS = ("batch_ref", "deposit_on", "processor_ref", "kind", "amoun
 
 class PaymentRefused(ValueError):
     """The card payment or settlement cannot be recorded as asked; the message says why."""
+
+
+class CardsUnavailable(PaymentRefused):
+    """The community is not onboarded to take cards (decision 0034)."""
 
 
 @dataclass(frozen=True)
@@ -152,19 +159,31 @@ def charge_card(
 ) -> CardResult:
     """Authorize and capture one card payment. A decline is recorded and returned, never
     raised: the household sees why and can try another card."""
-    processor = processor or SimulatedProcessor()
+    processor = processor or SimulatedProcessor(engine)
     if method not in CARD_METHODS:
         raise PaymentRefused("Only credit and debit cards are charged here.")
     if amount <= 0:
         raise PaymentRefused("The amount must be more than zero.")
+    fp = None
+    if token.startswith("tok_v_"):
+        with engine.connect() as conn:
+            facts = card_facts(conn, token)
+        if facts is None or facts.removed:
+            raise PaymentRefused("That card is no longer on file.")
+        if (facts.exp_year, facts.exp_month) < (received_on.year, received_on.month):
+            raise PaymentRefused("That card has expired.")
+        fp = card_fingerprint(engine, token)
     # 1. The intent, before anything leaves the platform.
     with engine.begin() as conn:
         a = _agreement(conn, agreement_id)
+        if not accepts_cards(conn, a["property_id"]):
+            raise CardsUnavailable("This community is not taking cards yet.")
         party = party_id or _primary_lessee(conn, agreement_id, received_on)
         intent_id = conn.execute(
             text(
                 "INSERT INTO payments.intent (property_id, agreement_id, party_id, amount, "
-                "method, processor, token) VALUES (:p, :a, :pa, :amt, :m, :pr, :t) RETURNING id"
+                "method, processor, token, card_fingerprint) VALUES (:p, :a, :pa, :amt, :m, "
+                ":pr, :t, :fp) RETURNING id"
             ),
             {
                 "p": a["property_id"],
@@ -174,10 +193,31 @@ def charge_card(
                 "m": method,
                 "pr": processor.name,
                 "t": token,
+                "fp": fp,
             },
         ).scalar_one()
         _event(conn, intent_id, a["property_id"], "created", amount)
-    # 2. Authorization, recorded whatever the answer.
+        # 2. Risk rules, before the card leaves the platform (decision 0034).
+        held = hold_reason(
+            conn,
+            agreement_id=agreement_id,
+            property_id=a["property_id"],
+            amount=amount,
+            card_fingerprint=fp,
+            exclude_intent=intent_id,
+        )
+        if held:
+            conn.execute(
+                text(
+                    "UPDATE payments.intent SET status = 'declined', decline_reason = :d "
+                    "WHERE id = :i"
+                ),
+                {"d": held, "i": intent_id},
+            )
+            _event(conn, intent_id, a["property_id"], "declined", amount, held)
+    if held:
+        return CardResult(intent_id, "declined", held)
+    # 3. Authorization, recorded whatever the answer.
     auth = processor.authorize(token, amount, str(intent_id))
     with engine.begin() as conn:
         status = "authorized" if auth.approved else "declined"
@@ -198,7 +238,7 @@ def charge_card(
         _event(conn, intent_id, a["property_id"], status, amount, auth.decline_reason)
     if not auth.approved:
         return CardResult(intent_id, "declined", auth.decline_reason)
-    # 3. Capture: the household is credited and the money waits in card clearing.
+    # 4. Capture: the household is credited and the money waits in card clearing.
     if not processor.capture(auth.processor_ref, amount):
         raise PaymentRefused("The processor did not capture the payment; it stays approved.")
     with unit_of_work(engine) as s:
