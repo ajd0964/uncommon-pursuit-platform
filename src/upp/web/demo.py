@@ -19,6 +19,7 @@ import random
 import sys
 import tempfile
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import text
@@ -423,6 +424,40 @@ def _eviction(s: Session, prop, today: date) -> None:
     record_step(s, owing, stage="hearing_set", on_date=today + timedelta(days=6), today=today)
 
 
+def _promises(s: Session, prop, today: date) -> None:
+    """Invented promises to pay on three households that owe: two open, one broken."""
+    owing = s.execute(
+        text(
+            "SELECT a.id, sum(j.signed_amount) AS owed FROM agreement.agreement a "
+            "JOIN ledger.journal_line j ON j.agreement_id = a.id "
+            "AND j.account_type = 'RECEIVABLE' WHERE a.property_id = :p "
+            "AND a.status IN ('active', 'draft') GROUP BY a.id HAVING sum(j.signed_amount) > 0 "
+            "ORDER BY sum(j.signed_amount) DESC, a.id OFFSET 1 LIMIT 3"
+        ),
+        {"p": prop},
+    ).all()
+    plan = [  # made days ago, promised days ahead (negative is past), share, channel, words
+        (2, 5, 1, "phone", "I get paid on Friday and will bring it to the office."),
+        (1, 9, Decimal("0.5"), "in_person", "Half now with my next check, the rest after."),
+        (10, -3, 1, "text", None),
+    ]
+    for (a, owed), (ago, ahead, share, channel, words) in zip(owing, plan, strict=False):
+        s.execute(
+            text(
+                "INSERT INTO agreement.promise_to_pay (agreement_id, amount, made_on, "
+                "promised_on, channel, their_words) VALUES (:a, :amt, :m, :o, :c, :w)"
+            ),
+            {
+                "a": a,
+                "amt": (Decimal(owed) * Decimal(share)).quantize(Decimal("0.01")),
+                "m": today - timedelta(days=ago),
+                "o": today + timedelta(days=ahead),
+                "c": channel,
+                "w": words,
+            },
+        )
+
+
 def _streets(s: Session, prop) -> None:
     """Place the home sites on streets, in site-number order, about twenty to a street."""
     lots = (
@@ -666,6 +701,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         )
         _contacts(s, prop)
         _eviction(s, prop, now.date())
+        _promises(s, prop, now.date())
         s.commit()
     return {"property": prop, "logins": logins}
 

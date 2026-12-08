@@ -14,7 +14,7 @@
 </header>
 
 <form class="fbar" method="get" action="/team/balances" role="search">
-  <label><span class="k">Show</span><select name="show">{% for k, l in [('all', 'Everyone who owes'), ('current', 'Current residents'), ('former', 'Former residents'), ('two_months', 'Two months or more'), ('carried', 'Carried in at conversion')] %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label><span class="k">Show</span><select name="show">{% for k, l in [('all', 'Everyone who owes'), ('current', 'Current residents'), ('former', 'Former residents'), ('two_months', 'Two months or more'), ('carried', 'Carried in at conversion'), ('promised', 'Promise open'), ('broken', 'Promise broken'), ('no_promise', 'No promise in force')] %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
   <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, home site or lease" autocomplete="off"></label>
   <button class="btn quiet small" type="submit">Show</button>
   <span class="sp"></span>{% if q or show != 'all' %}<a class="link small" href="/team/balances">Reset</a>{% endif %}
@@ -60,7 +60,7 @@
     <table class="t compact"><tbody>
       {% for label, n, href in ob.steps %}<tr><td class="wrap">{% if href and n %}<a href="{{ href }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</td><td class="r">{{ n }}</td></tr>{% endfor %}
     </tbody></table>
-    <footer class="tf">Promises to pay, contact history and payment plans arrive with the collections workflow; nothing here is estimated.</footer>
+    <footer class="tf">A promise is kept when payments reach its amount by the day promised. Contact history and payment plans arrive with the collections workflow; nothing here is estimated.</footer>
   </section>
 </div>
 
@@ -69,18 +69,19 @@
   {% if owing %}
   <div class="tscroll">
   <table class="t">
-    <thead><tr><th>Household · site</th><th class="hp">Status</th><th class="r">Balance</th>{% for k, label in buckets %}<th class="r hp">{{ label|replace(' days', '')|replace('Not yet due', 'Not due')|replace('Over 90', '90+') }}</th>{% endfor %}<th class="r hp">Carried</th><th class="r hp">Months</th><th class="hp">Last payment</th></tr></thead>
+    <thead><tr><th>Household · site</th><th class="hp">Status</th><th class="r">Balance</th><th>Promise</th>{% for k, label in buckets %}<th class="r hp">{{ label|replace(' days', '')|replace('Not yet due', 'Not due')|replace('Over 90', '90+') }}</th>{% endfor %}<th class="r hp">Carried</th><th class="r hp">Months</th><th class="hp">Last payment</th></tr></thead>
     <tbody>
       {% for r in owing %}
       <tr><td><a class="n" href="/team/residents/{{ r.id }}/statement">{{ r.names or r.reference }}</a> <span class="mini">{{ r.site or '—' }}</span>{% if r.legal_stage %} <span class="pill urgent">Eviction</span>{% endif %}{% if ob.everyone|map(attribute='property_id')|unique|list|length > 1 %} <span class="code">{{ r.shortcode }}</span>{% endif %}</td>
         <td class="hp"><span class="pill {{ '' if r.former else 'src-charge' }}">{{ 'Former' if r.former else 'Current' }}</span></td>
         <td class="r"><b>{{ r.balance|money }}</b></td>
+        <td>{% set pr = r.promise %}{% if pr %}<a class="pill {{ {'open': 'attn', 'due': 'attn', 'kept': 'ok', 'broken': 'urgent'}.get(pr.status, '') }}" href="/team/residents/{{ r.id }}#promise" title="{{ pr.amount|money }} by {{ pr.promised_on|day }} · {{ pr.paid_toward|money }} received">{% if pr.status == 'due' %}Due today{% elif pr.status == 'open' %}By {{ pr.promised_on|day('short') }}{% else %}{{ promise_words[pr.status] }}{% endif %}</a><span class="mini hp"> {{ pr.amount|money }}{% if pr.status == 'broken' %} · {{ pr.promised_on|day('short') }}{% endif %}</span>{% else %}<span class="mini">—</span>{% endif %}</td>
         {% for k, label in buckets %}<td class="r hp">{{ r.aged[k]|money if r.aged[k] else '—' }}</td>{% endfor %}
         <td class="r hp">{{ r.aged.carried|money if r.aged.carried else '—' }}</td>
         <td class="r hp">{{ '%.1f'|format(r.months) if r.months is not none else '—' }}</td>
         <td class="hp">{% if r.last_paid is not none %}{{ r.last_paid_on|day('short') }} · {{ r.last_paid|money }}{% else %}<span class="mini">None on the platform</span>{% endif %}</td></tr>
       {% endfor %}
-      <tr class="tot"><td colspan="2">{{ owing|length }} household{{ '' if owing|length == 1 else 's' }}</td><td class="r">{{ shown_total|money }}</td>{% for k, label in buckets %}<td class="r hp">{{ owing|map(attribute='aged')|map(attribute=k)|sum|money }}</td>{% endfor %}<td class="r hp">{{ owing|map(attribute='aged')|map(attribute='carried')|sum|money }}</td><td class="hp"></td><td class="hp"></td></tr>
+      <tr class="tot"><td colspan="2">{{ owing|length }} household{{ '' if owing|length == 1 else 's' }}</td><td class="r">{{ shown_total|money }}</td><td></td>{% for k, label in buckets %}<td class="r hp">{{ owing|map(attribute='aged')|map(attribute=k)|sum|money }}</td>{% endfor %}<td class="r hp">{{ owing|map(attribute='aged')|map(attribute='carried')|sum|money }}</td><td class="hp"></td><td class="hp"></td></tr>
     </tbody>
   </table>
   </div>

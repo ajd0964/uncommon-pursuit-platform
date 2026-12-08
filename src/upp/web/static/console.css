@@ -264,3 +264,18 @@
 .inst .pcard details.pbody > summary { line-height: 1.5; }
 .inst dl.kv.wide > div { display: block; }
 .inst dl.kv.wide dd { text-align: left; margin-top: 2px; overflow-wrap: break-word; }
+/* Promise to Pay (decision 0026) */
+.inst .promise { padding: 10px var(--inset) 12px; border-top: 1px solid var(--rule-2); }
+.inst .promise .subhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.inst .promise h3 { font-size: 12px; font-weight: 600; margin: 0; }
+.inst .promise .pline { margin: 0 0 6px; font-size: 13px; }
+.inst .promise .pline b { font-weight: 600; }
+.inst .promise details { margin-top: 8px; }
+.inst svg.meter { display: block; width: 100%; height: 6px; margin: 0 0 6px; }
+.inst svg.meter .track { fill: var(--rule-2); }
+.inst svg.meter .fill { fill: var(--plum); }
+.inst a.pill { text-decoration: none; }
+.inst .t td a.pill:not(.n):not(.btn) { border-bottom: 0; color: var(--ink); }
+.inst .t td a.pill.urgent:not(.n):not(.btn) { color: #FFFFFF; }
+.inst .t td a.pill.attn:not(.n):not(.btn) { color: #6B5420; }
+.inst .t td a.pill.ok:not(.n):not(.btn) { color: #24553D; }

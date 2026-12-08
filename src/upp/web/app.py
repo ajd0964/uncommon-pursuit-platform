@@ -21,6 +21,7 @@ from upp.web import (
     field,
     resident,
     team,
+    team_collections,
     team_detail,
     team_ledger,
     team_legal,
@@ -133,6 +134,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_reports.router)
     app.include_router(team_walks.router)
     app.include_router(team_legal.router)
+    app.include_router(team_collections.router)
     app.include_router(field.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)

@@ -23,6 +23,12 @@ from upp.agreement.legal import (
     STAGES,
 )
 from upp.agreement.legal import history as legal_history
+from upp.agreement.promise import CHANNEL_WORDS as PROMISE_CHANNEL_WORDS
+from upp.agreement.promise import CHANNELS as PROMISE_CHANNELS
+from upp.agreement.promise import LONGEST as PROMISE_LONGEST
+from upp.agreement.promise import STATUS_WORDS as PROMISE_WORDS
+from upp.agreement.promise import current as current_promise
+from upp.agreement.promise import promises as promises_for
 from upp.agreement.signing import SigningRefused, record_welcome_moment, send_lease
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
@@ -404,6 +410,8 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
         prop = next(p for p in properties(d) if p["id"] == a["property_id"])
         people = household(d, agreement_id)
         matters = legal_history(d.session, agreement_id)
+        today_local = _today(prop["time_zone"])
+        promises = promises_for(d.session, [agreement_id], today_local)
         a["shortcode"] = d.value("SELECT shortcode FROM entity.entity WHERE id = :p", p=prop["id"])
         return page(
             request,
@@ -424,6 +432,12 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             activity=household_activity(d, prop, agreement_id),
             people=people,
             reach=reach(people),
+            promises=promises,
+            promise=current_promise(promises).get(agreement_id),
+            promise_channels=PROMISE_CHANNELS,
+            promise_channel_words=PROMISE_CHANNEL_WORDS,
+            promise_words=PROMISE_WORDS,
+            promise_latest=today_local + timedelta(days=PROMISE_LONGEST),
             matters=matters,
             legal=next((m for m in matters if m["closed_at"] is None), None),
             legal_reasons=REASONS,
@@ -433,7 +447,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             reason_words=REASON_WORDS,
             outcome_words=OUTCOME_WORDS,
             home_site=site_of(d, agreement_id),
-            today_local=_today(prop["time_zone"]),
+            today_local=today_local,
             lease=lease_summary(d, agreement_id),
             documents=documents_for(d, agreement_id),
             deposit=deposit,
