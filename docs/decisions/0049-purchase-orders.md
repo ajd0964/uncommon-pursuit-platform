@@ -1,4 +1,4 @@
-# 0047. Purchase orders
+# 0049. Purchase orders
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.

@@ -1,4 +1,4 @@
-"""Purchase orders (decision 0047; F05.11; D02 v157 §16, §22; D17 v94 §14).
+"""Purchase orders (decision 0049; F05.11; D02 v157 §16, §22; D17 v94 §14).
 
 An order goes to a vendor from the register. When it is submitted its approval level is set
 from the authority figures the platform holds as standards (D02 v157 §06 and §22):
@@ -20,7 +20,7 @@ approval of payment, payment issued, invoice marked paid. Every
 invoice is recorded as sent to accounting the moment it is entered (D17 v94 §14: "All
 invoices route to the central accounting lead the same day received").
 
-Rulings held for the owner's veto (decision 0047):
+Rulings held for the owner's veto (decision 0049):
 - The approval figures are the per-incident authority figures already held as standards.
 - No one approves an order they requested.
 - An invoice matches when it equals the value received to the cent.

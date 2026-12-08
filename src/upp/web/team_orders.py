@@ -1,4 +1,4 @@
-"""Purchase orders (decision 0047): orders to vendors from the register, approved by the
+"""Purchase orders (decision 0049): orders to vendors from the register, approved by the
 authority the canon sets, placed, received into stock and matched to the vendor's invoice.
 
 - /team/maintenance/orders: every order by state, with what waits on the caller.
@@ -29,7 +29,7 @@ from upp.web.team_parts import _uuid, money_in, quantity
 
 router = APIRouter(prefix="/team")
 
-# Which approval each role holds (ruling, decision 0047).
+# Which approval each role holds (ruling, decision 0049).
 ROLE_LEVEL = {
     "principal": "principal",
     "asset_manager": "general_manager",

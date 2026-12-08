@@ -1,4 +1,4 @@
-"""Purchase orders (decision 0047, migration 0042): approval from the authority figures,
+"""Purchase orders (decision 0049, migration 0044): approval from the authority figures,
 placing, receiving into stock, the three-way match of order, receipt and invoice, and the
 postings each step makes. Synthetic communities only."""
 

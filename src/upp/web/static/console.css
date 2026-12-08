@@ -419,6 +419,23 @@
   .inst.rail-closed .shell { padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .inst .tabbar, .inst .shell { transition: none; } }
+/* Benchmarks (decision 0048). Behind a benchmark reads plum, the urgency colour; red stays
+   for negative values only. */
+.inst .t td .block, .inst .mini.block { display: block; margin-top: 1px; }
+.inst .t td.neg, .inst .mini.neg { color: var(--plum); font-weight: 600; }
+.inst .t td.pos, .inst .mini.pos { color: var(--slate); }
+.inst ol.suggest { list-style: none; margin: 0; padding: 0; }
+.inst ol.suggest > li { padding: 12px var(--inset); border-bottom: 1px solid var(--rule-2); }
+.inst ol.suggest > li:last-child { border-bottom: 0; }
+.inst ol.suggest > li.declined { opacity: .6; }
+.inst ol.suggest p { margin: 4px 0 0; line-height: 1.5; max-width: 80ch; }
+.inst .sg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.inst .sg-head .worth { margin-left: auto; font-weight: 600; color: var(--plum); font-variant-numeric: tabular-nums; }
+.inst .sg-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.inst .sg-form .input { flex: 1 1 220px; max-width: 360px; height: 30px; }
+@media (max-width: 640px) { .inst .sg-head .worth { margin-left: 0; } .inst .sg-form .input { max-width: none; } }
+@media (max-width: 640px) { .inst table.bt td:first-child { white-space: normal; min-width: 150px; max-width: 170px; } }
+.inst .signals.worth li { grid-template-columns: 104px 1fr auto; }
 
 /* Sidebar tree (decision 0044): sections fold, a page carries its sub-pages, and the branch
    holding the page in view is drawn open. On the phone the tree flattens back to tabs. -- */
@@ -482,6 +499,9 @@
 .inst ol.shiftlog p { margin: 0; line-height: 1.5; white-space: pre-line; }
 .inst ol.shiftlog p + p { margin-top: 4px; }
 @media (max-width: 760px) { .inst .reach.inline .btn { min-height: 32px; height: 32px; } }
+/* Daily Digest (decision 0047). */
+.inst ul.plain { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; line-height: 1.6; }
+.inst ol.shiftlog li form { margin-top: 4px; }
 
 
 /* Roles And Permissions (decision 0038) */

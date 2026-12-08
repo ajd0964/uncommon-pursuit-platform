@@ -1,0 +1,138 @@
+{% extends "team/base.html" %}
+{% block title %}Benchmarks{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Benchmarks</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Insight · Benchmarks</p>
+    <h1 class="serif">Benchmarks</h1>
+    <p class="facts-line"><span><b>{{ data.properties|length }}</b> {{ 'property' if data.properties|length == 1 else 'properties' }}</span><span><b>{{ sources|length }}</b> sources</span><span><b>{{ sources|sum(attribute='readings') }}</b> figures on file</span><span>Every figure carries its source, period and confidence</span></p>
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Gap to Benchmark by Property</h2><span class="mini">Ours less the industry figure; plum is behind, open is ahead</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Property</th>{% for m in headline %}<th class="r{{ ' hp' if loop.index > 4 else '' }}" data-sort="num">{{ m.label }}</th>{% endfor %}<th class="r" data-sort="num">Gaps</th></tr></thead>
+    <tbody>
+    {% for p in data.properties %}
+      <tr>
+        <td><a href="/team/scope/{{ p.profile.id }}?next=/team/community/benchmarks">{{ p.profile.name }}</a> <span class="code">{{ p.profile.shortcode }}</span></td>
+        {% for m in headline %}{% set l = (p.lines|selectattr('metric.key', 'equalto', m.key)|list or [none])[0] %}
+        <td class="r num{{ ' hp' if loop.index > 4 else '' }}">{% if l and l.ours is not none %}{{ show(m, l.ours) }}{% if l.vs_industry %}<span class="mini block {{ 'pos' if l.vs_industry.favorable else 'neg' }}">{{ show_gap(m, l.vs_industry) }}</span>{% elif l.vs_peer %}<span class="mini block {{ 'pos' if l.vs_peer.favorable else 'neg' }}">{{ show_gap(m, l.vs_peer) }} peers</span>{% endif %}{% else %}<span class="mini">—</span>{% endif %}</td>
+        {% endfor %}
+        <td class="r">{{ p.suggestions|map(attribute='metric.key')|unique|list|length }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <footer class="tf">Where no industry figure matches, the gap shown is to the peer median. Open a property for every metric, its sources and its suggestions.</footer>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Largest Gaps Across the Portfolio</h2><span class="mini">One line per gap, ranked by what closing it is worth · gaps overlap, so they are ranked, never added</span></header>
+  {% if data.gaps %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Property</th><th>Metric</th><th class="r">Ours</th><th class="r">Benchmark</th><th class="hp">Against</th><th class="r">Worth</th><th>First Action</th></tr></thead>
+    <tbody>
+    {% for s in data.gaps[:15] %}{% set m = s.metric %}
+      <tr>
+        <td><a href="/team/scope/{{ s.property.id }}?next=/team/community/benchmarks%23suggestions">{{ s.property.name }}</a> <span class="code">{{ s.property.shortcode }}</span></td>
+        <td>{{ m.label }}</td>
+        <td class="r num">{{ show(m, s.ours) }}</td>
+        <td class="r num">{{ show(m, s.theirs) }}</td>
+        <td class="hp">{% if s.against == 'industry' %}{{ s.reading.source_name }} <span class="pill {{ 'attn' if s.reading.confidence == 'synthetic' else '' }}">{{ conf_words[s.reading.confidence] }}</span>{% elif s.against == 'peer' %}Peer median · {{ s.peer_n }} <span class="pill">Derived</span>{% else %}Local market{% endif %}</td>
+        <td class="r num">{% if s.impact %}{{ dollars(s.impact.amount) }} <span class="mini">{{ 'a year' if s.impact.kind == 'annual' else 'once' }}</span>{% else %}<span class="mini">Not priced</span>{% endif %}</td>
+        <td>{{ s.action.title }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="pbody">No gaps: every property is at or ahead of each benchmark on file.</p>
+  {% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Sources</h2><span class="mini">Public sources load freely; a licensed source loads only once its licence is marked held</span></header>
+  <div class="tscroll">
+  <table class="t compact">
+    <thead><tr><th>Source</th><th>Kind</th><th class="hp">Terms</th><th class="hp">Cost</th><th class="r">Figures</th><th>Latest</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+      <tr>
+        <td>{% if s.url %}<a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}<span class="mini block">{{ s.publisher }} · key {{ s.key }}</span></td>
+        <td>{{ s.kind|capitalize }}{% if s.kind == 'licensed' %} <span class="pill {{ 'dark' if s.license_held else 'attn' }}">{{ 'Licence held' if s.license_held else 'Not licensed' }}</span>{% endif %}</td>
+        <td class="hp mini">{{ s.license_terms or '' }}</td>
+        <td class="hp mini">{{ s.cost_note or '' }}</td>
+        <td class="r">{{ s.readings }}</td>
+        <td>{{ s.latest.strftime('%b %-d, %Y') if s.latest else '' }}</td>
+        <td class="r">{% if s.kind == 'licensed' %}<form method="post" action="/team/benchmarks/sources/{{ s.id }}/license">{% include "team/_csrf.html" %}<input type="hidden" name="held" value="{{ 'no' if s.license_held else 'yes' }}"><button class="btn quiet small" type="submit">{{ 'Mark not held' if s.license_held else 'Mark licence held' }}</button></form>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="mini">No sources yet. Add one below.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="cols c2">
+  <section class="pcard">
+    <header><h2>Load Benchmark Figures</h2><span class="mini">From a published report or survey; one bad row refuses the file</span></header>
+    <div class="pbody">
+      <form method="post" action="/team/benchmarks/import" enctype="multipart/form-data">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">File</span><input class="input" type="file" name="file" accept=".csv,text/csv"><span class="hint">Columns: {{ columns|join(', ') }}, and an optional note. Dates are YYYY-MM-DD. Confidence is confirmed, reported or synthetic.</span></label>
+        <label class="field"><span class="label">Or paste its rows</span><textarea class="textarea" name="rows" rows="4" placeholder="{{ columns|join(',') }}"></textarea></label>
+        <details class="mini"><summary>Metric keys</summary><p>{{ metric_keys|join(', ') }}</p></details>
+        <div class="field"><button class="btn small" type="submit">Load figures</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="pcard">
+    <header><h2>Add a Source</h2><span class="mini">A survey, report, filing or data feed</span></header>
+    <div class="pbody">
+      <form method="post" action="/team/benchmarks/sources">
+        {% include "team/_csrf.html" %}
+        <div class="row2">
+          <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="120" required autocomplete="off"></label>
+          <label class="field"><span class="label">Publisher</span><input class="input" name="publisher" maxlength="120" required autocomplete="off"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span class="label">Key</span><input class="input" name="key" maxlength="40" required autocomplete="off" pattern="[a-z][a-z0-9_]{1,40}"><span class="hint">Lowercase, used in the file's source column.</span></label>
+          <label class="field"><span class="label">Kind</span><select class="input" name="kind"><option value="public">Public</option><option value="manual">Manual</option><option value="licensed">Licensed</option></select></label>
+        </div>
+        <label class="field"><span class="label">Link</span><input class="input" name="url" maxlength="300" autocomplete="off" placeholder="https://"></label>
+        <div class="row2">
+          <label class="field"><span class="label">Licence Terms</span><input class="input" name="license_terms" maxlength="500" autocomplete="off"></label>
+          <label class="field"><span class="label">Cost</span><input class="input" name="cost_note" maxlength="200" autocomplete="off"></label>
+        </div>
+        <div class="field"><button class="btn small" type="submit">Add source</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<section class="pcard flat">
+  <header><h2>Recent Figures</h2><span class="mini">Newest first; figures are never changed, a correction is a new figure</span></header>
+  {% if recent %}
+  <div class="tscroll">
+  <table class="t compact">
+    <thead><tr><th>Metric</th><th>Class</th><th>Region</th><th class="hp">Size</th><th>Statistic</th><th class="r">Value</th><th>Period</th><th class="hp">Published</th><th>Confidence</th><th class="hp">Source and Citation</th></tr></thead>
+    <tbody>
+    {% for r in recent %}
+      <tr><td>{{ metric_labels.get(r.metric, r.metric) }}</td><td>{{ class_words[r.asset_class] }}</td><td>{{ r.region }}</td><td class="hp">{{ size_words[r.size_band] }}</td><td>{{ stat_words[r.statistic] }}</td><td class="r num">{{ '{:,.2f}'.format(r.value) }}</td><td>{{ r.period_start.strftime('%b %Y') }} to {{ r.period_end.strftime('%b %Y') }}</td><td class="hp">{{ r.published_on.strftime('%b %-d, %Y') }}</td><td><span class="pill {{ 'attn' if r.confidence == 'synthetic' else '' }}">{{ conf_words[r.confidence] }}</span></td><td class="hp mini">{{ r.source_name }} · {{ r.citation }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No figures loaded yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Purchase order screens (decision 0047): the list, a draft, approval by the authority the
+"""Purchase order screens (decision 0049): the list, a draft, approval by the authority the
 caller's role holds, placing, receiving and the invoice match, and an order started from the
 reorder list. Synthetic communities only."""
 

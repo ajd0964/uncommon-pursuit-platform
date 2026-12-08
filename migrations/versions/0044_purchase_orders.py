@@ -1,4 +1,4 @@
-"""Purchase orders (decision 0047).
+"""Purchase orders (decision 0049).
 
 "Spending above the General Manager's authority requires the Principal's approval before
 purchase is made, not after" (D17 v94 §14, Financial Operations Procedures). "Every purchase
@@ -15,15 +15,15 @@ same day received" (D17 v94 §14).
 - supply.vendor_invoice: the vendor's invoice against the order, the three-way match of
   order, receipt and invoice, and when it went to accounting.
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0044
+Revises: 0043
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0042"
-down_revision = "0041"
+revision = "0044"
+down_revision = "0043"
 branch_labels = None
 depends_on = None
 
