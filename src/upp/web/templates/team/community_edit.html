@@ -3,7 +3,7 @@
 {% block main %}
 {% set p = c.profile %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/team/community">{{ p.display_name or p.legal_name }}</a></nav>
-<header class="record-head"><p class="eyebrow">Community details</p><h1>Edit details</h1><p class="sub"><span>Leave anything you don't know blank. It shows as not on file, never guessed.</span></p></header>
+<header class="record-head"><p class="eyebrow">Community details</p><h1>Edit Details</h1><p class="sub"><span>Leave anything you don't know blank. It shows as not on file, never guessed.</span></p></header>
 {% if problem == 'number' %}<p class="note guidance u-mb-20px" role="alert">Please check the year opened and the acreage. Use numbers only, such as 1972 and 38.5.</p>{% endif %}
 <form method="post" action="/team/community/edit" class="grid main-side">
   {% include "team/_csrf.html" %}

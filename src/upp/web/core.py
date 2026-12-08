@@ -261,9 +261,9 @@ FLASHES: dict[str, tuple[str, str]] = {
         "Choose what it is and say what you saw. The home site must be one of this community's.",
     ),
     "steps_missing": ("guidance", "A few steps are still open. They are marked below."),
-    "walk_marked": ("ok", "Saved to the walk."),
-    "walk_requested": ("ok", "Saved to the walk, and a request is open with its clock."),
-    "walk_done": ("ok", "Walk complete. Every home site on it has every check."),
+    "walk_marked": ("ok", "Saved to the inspection."),
+    "walk_requested": ("ok", "Saved to the inspection, and a request is open with its clock."),
+    "walk_done": ("ok", "Inspection complete. Every home site on it has every check."),
     "walk_refused": (
         "guidance",
         "A note needs its words and a photo (JPEG, PNG, WebP or HEIC, up to 15 MB), and "
@@ -314,6 +314,14 @@ FLASHES: dict[str, tuple[str, str]] = {
         "The day promised is today or within the next 45 days.",
     ),
     "promise_withdraw_why": ("guidance", "Say why the promise is withdrawn."),
+    "equipment_added": ("ok", "Added to the equipment register."),
+    "equipment_retired": ("ok", "Retired. It stays on the register with its reason."),
+    "vendor_added": ("ok", "Vendor added to the register."),
+    "vendor_updated": ("ok", "Saved to the vendor's record."),
+    "vendor_retired": (
+        "ok",
+        "Retired. The vendor stays on the register with its reason and its work.",
+    ),
     "billed": ("ok", "Rent is billed for the month."),
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),

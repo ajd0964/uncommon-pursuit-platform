@@ -458,6 +458,126 @@ def _promises(s: Session, prop, today: date) -> None:
         )
 
 
+def _equipment(s: Session, prop, today: date) -> None:
+    """An invented equipment register (decision 0028): the clubhouse laundry, the clubhouse
+    and pool plant, and appliances in some homes. Makes, models and serials are invented."""
+    rows = []
+    for n in range(1, 5):
+        for kind, make, model in (
+            ("washer", "Brightwash", "BW-40"),
+            ("dryer", "Brightwash", "BD-40"),
+        ):
+            rows.append(
+                dict(
+                    space=None,
+                    place="Clubhouse laundry",
+                    kind=kind,
+                    owned="community",
+                    make=make,
+                    model=model,
+                    serial=f"DEMO-{kind[:2].upper()}-{n:03d}",
+                    label=f"{kind.capitalize()} {n}",
+                    installed=date(2023, 4, 1),
+                    warranty=date(2027, 4, 1) if n < 4 else today + timedelta(days=40),
+                )
+            )
+    rows.append(
+        dict(
+            space=None,
+            place="Clubhouse",
+            kind="air_conditioner",
+            owned="community",
+            make="Coolridge",
+            model="CR-5T",
+            serial="DEMO-AC-CLUB",
+            label="Rooftop unit",
+            installed=date(2016, 6, 1),
+            warranty=date(2021, 6, 1),
+        )
+    )
+    rows.append(
+        dict(
+            space=None,
+            place="Pool",
+            kind="pool_equipment",
+            owned="community",
+            make="Northline",
+            model="NP-2",
+            serial="DEMO-POOL-1",
+            label="Pool pump",
+            installed=date(2022, 5, 1),
+            warranty=date(2025, 5, 1),
+        )
+    )
+    sites = (
+        s.execute(
+            text(
+                "SELECT sp.id FROM inventory.space sp JOIN inventory.home_placement hp "
+                "ON hp.lot_id = sp.id AND hp.valid @> current_date WHERE sp.property_id = :p "
+                "ORDER BY sp.code"
+            ),
+            {"p": prop},
+        )
+        .scalars()
+        .all()
+    )
+    for n, site in enumerate(sites[::6]):
+        rows.append(
+            dict(
+                space=site,
+                place=None,
+                kind="air_conditioner",
+                owned="resident",
+                make="Coolridge",
+                model="CR-2T",
+                serial=f"DEMO-AC-{n:04d}",
+                label=None,
+                installed=date(2012 + n % 12, 5, 1),
+                warranty=date(2022 + n % 12, 5, 1),
+            )
+        )
+        rows.append(
+            dict(
+                space=site,
+                place=None,
+                kind="water_heater",
+                owned="resident",
+                make="Heatwell",
+                model="HW-40",
+                serial=f"DEMO-WH-{n:04d}",
+                label=None,
+                installed=date(2015 + n % 10, 9, 1),
+                warranty=date(2021 + n % 10, 9, 1),
+            )
+        )
+        if n % 3 == 0:
+            for kind in ("washer", "dryer"):
+                rows.append(
+                    dict(
+                        space=site,
+                        place=None,
+                        kind=kind,
+                        owned="resident",
+                        make="Brightwash",
+                        model="BH-1",
+                        serial=None,
+                        label=None,
+                        installed=None,
+                        warranty=None,
+                    )
+                )
+    for r in rows:
+        s.execute(
+            text(
+                "INSERT INTO inventory.equipment (property_id, space_id, place, kind, owned_by, "
+                "make, model, serial_number, label, installed_on, warranty_until) VALUES (:p, "
+                ":space, :place, CAST(:kind AS inventory.equipment_kind), :owned, :make, :model, "
+                ":serial, :label, :installed, :warranty)"
+            ),
+            {"p": prop, **r},
+        )
+
+
 def _streets(s: Session, prop) -> None:
     """Place the home sites on streets, in site-number order, about twenty to a street."""
     lots = (
@@ -702,8 +822,77 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _contacts(s, prop)
         _eviction(s, prop, now.date())
         _promises(s, prop, now.date())
+        _equipment(s, prop, now.date())
+        _vendors(s, prop, now)
         s.commit()
     return {"property": prop, "logins": logins}
+
+
+VENDORS = [
+    # name, trade, insurance days from today (None = none on file), W-9 on file
+    ("Demo Plumbing Co.", "plumbing", 210, True),
+    ("Demo Electric LLC", "electrical", 18, True),
+    ("Demo Heating & Cooling", "hvac", 340, True),
+    ("Demo Appliance Service", "appliance", -12, True),
+    ("Demo Lawn & Snow", "snow_removal", 95, False),
+    ("Demo Home Movers", "home_setup", None, False),
+]
+
+
+def _vendors(s: Session, prop, now) -> None:
+    """An invented vendor register (decision 0028). Names, numbers and emails are invented:
+    phones in the 555-01xx range, emails at vendor.example."""
+    today = now.date()
+    first = None
+    for n, (name, trade, days, w9) in enumerate(VENDORS):
+        party = s.execute(
+            text(
+                "INSERT INTO identity.party (kind, organization_name, registered_entity_id) "
+                "VALUES ('organization', :n, :p) RETURNING id"
+            ),
+            {"n": name, "p": prop},
+        ).scalar_one()
+        s.execute(
+            text(
+                "INSERT INTO service.vendor (party_id, home_property_id, trade, phone, email, "
+                "license_number, insurance_until, w9_on_file) VALUES (:party, :p, "
+                "CAST(:t AS service.vendor_trade), :ph, :em, :lic, :ins, :w9) RETURNING id"
+            ),
+            {
+                "party": party,
+                "p": prop,
+                "t": trade,
+                "ph": f"(555) 555-01{60 + n:02d}",
+                "em": f"office{n + 1}@vendor.example",
+                "lic": f"DEMO-LIC-{n + 1:04d}",
+                "ins": None if days is None else today + timedelta(days=days),
+                "w9": w9,
+            },
+        ).scalar_one()
+        if first is None:
+            first = party
+    # One request already sent to the plumber, with access bounded to the work (D24 §09).
+    issue = s.execute(
+        text(
+            "SELECT id FROM service.service_issue WHERE property_id = :p "
+            "AND status IN ('open', 'responded') ORDER BY reported_at LIMIT 1"
+        ),
+        {"p": prop},
+    ).scalar()
+    if issue is not None and first is not None:
+        s.execute(
+            text(
+                "INSERT INTO service.work_order (issue_id, assignee, assignee_kind, scheduled, "
+                "resident_summary, vendor_access) VALUES (:i, :a, 'vendor', "
+                "tstzrange(:f, :t), 'A plumber will come to look at it', tstzrange(:f, :t))"
+            ),
+            {
+                "i": issue,
+                "a": first,
+                "f": now + timedelta(days=1),
+                "t": now + timedelta(days=1, hours=3),
+            },
+        )
 
 
 # Two more invented communities, so the portfolio level can be shown (decision 0016). Each

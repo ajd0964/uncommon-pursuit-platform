@@ -1,0 +1,96 @@
+{% extends "team/base.html" %}
+{% block title %}Assets{% endblock %}
+{% block main %}
+{% set wpill = {'covered': 'ok', 'soon': 'attn', 'expired': '', 'none': ''} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Assets</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Assets · homes and equipment</p>
+    <h1 class="serif">Assets</h1>
+    <p class="facts-line"><span><b>{{ counts.homes }}</b> homes</span><span><b>{{ counts.all - counts.homes }}</b> pieces of equipment in service</span><span>{{ prop.name if scope else 'Every property under your access' }}</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="#add">Add equipment</a></div>
+</header>
+
+{% if problem == 'equipment' %}<p class="note guidance u-mb-20px" role="alert">Choose what it is and who owns it, and place it at one home site of this community or at a named place, not both. A warranty cannot end before it was installed.</p>{% endif %}
+
+<section class="kpis k6" aria-label="Asset figures">
+  <div class="kpi"><p class="eyebrow">Homes</p><p class="v">{{ counts.homes }}</p><p class="d">Placed on home sites today</p></div>
+  <div class="kpi"><p class="eyebrow">Equipment</p><p class="v">{{ counts.all - counts.homes }}</p><p class="d">In service, every kind</p></div>
+  <div class="kpi"><p class="eyebrow">Washers and dryers</p><p class="v">{{ laundry }}</p><p class="d">Laundry rooms and homes</p></div>
+  <div class="kpi"><p class="eyebrow">Heating and cooling</p><p class="v">{{ counts.hvac }}</p><p class="d">Air conditioners, furnaces, heat pumps</p></div>
+  <div class="kpi"><p class="eyebrow">Warranty ending</p><p class="v">{{ soon }}</p><p class="d">Within 90 days</p></div>
+  <div class="kpi"><p class="eyebrow">Out of warranty</p><p class="v">{{ expired }}</p><p class="d">Warranty date passed</p></div>
+</section>
+
+<form class="fbar" method="get" action="/team/assets" role="search">
+  <label><span class="k">Show</span><select name="show">{% for k, l, _ in groups %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Site, serial, make or place" autocomplete="off"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if q or show != 'all' %}<a class="link small" href="/team/assets">Reset</a>{% endif %}
+</form>
+
+{% if gear or show != 'homes' %}
+<section class="pcard flat">
+  <header><h2>Equipment</h2><span class="mini">{{ gear|length }} shown · by kind, then where it sits</span></header>
+  {% if gear %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">What</th><th data-sort="text">Where</th><th class="hp">Owned by</th><th class="hp">Make and model</th><th class="hp">Serial</th><th class="hp" data-sort="text">Installed</th><th data-sort="text">Warranty</th><th class="r">Requests</th></tr></thead>
+    <tbody>
+    {% for g in gear %}
+      <tr><td><a class="n" href="/team/assets/equipment/{{ g.id }}">{{ g.kind_words }}</a>{% if g.label %} <span class="mini">{{ g.label }}</span>{% endif %}</td>
+        <td>{% if g.site %}<a href="/team/sites/{{ g.space_id }}">Home site {{ g.site }}</a>{% else %}{{ g.place }}{% endif %}{% if not scope %} <span class="code">{{ g.shortcode }}</span>{% endif %}</td>
+        <td class="hp">{{ 'Community' if g.owned_by == 'community' else 'Resident' }}</td>
+        <td class="hp wrap">{{ g.make or '' }}{% if g.model %} {{ g.model }}{% endif %}{% if not g.make and not g.model %}<span class="mini">Not on file</span>{% endif %}</td>
+        <td class="hp mono">{{ g.serial_number or '—' }}</td>
+        <td class="hp" data-v="{{ g.installed_on or '' }}">{{ g.installed_on|day('short') if g.installed_on else '—' }}</td>
+        <td data-v="{{ g.warranty_until or '' }}">{% if g.warranty == 'none' %}<span class="mini">Not on file</span>{% else %}<span class="pill {{ wpill[g.warranty] }}">{{ {'covered': 'To', 'soon': 'Ends', 'expired': 'Ended'}[g.warranty] }} {{ g.warranty_until|day('short') }}</span>{% endif %}</td>
+        <td class="r">{{ g.requests or '' }}{% if g.open_requests %} <span class="pill">{{ g.open_requests }} open</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">{% if q %}Nothing matches &ldquo;{{ q }}&rdquo;.{% else %}No equipment of this kind is on the register yet.{% endif %}</p>{% endif %}
+</section>
+{% endif %}
+
+{% if homes %}
+<section class="pcard flat">
+  <header><h2>Homes</h2><span class="mini">{{ homes|length }} placed · from the home register</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Home site</th><th class="hp">Maker</th><th class="r hp" data-sort="num">Year</th><th class="hp">Serial</th><th class="hp">Title</th><th>Owned by</th><th class="hp">Placed</th><th class="r hp">Requests</th></tr></thead>
+    <tbody>
+    {% for h in homes %}
+      <tr><td><a class="n" href="/team/sites/{{ h.space_id }}">Home site {{ h.site }}</a>{% if not scope %} <span class="code">{{ h.shortcode }}</span>{% endif %}</td>
+        <td class="hp">{{ h.manufacturer or '—' }}</td><td class="r hp">{{ h.model_year or '—' }}</td>
+        <td class="hp mono">{{ h.serial_number }}</td><td class="hp mono">{{ h.title_state or '' }} {{ h.title_number or '' }}</td>
+        <td>{{ {'resident': 'Resident', 'community': 'Community'}.get(h.owned_by, 'Not on file') }}</td>
+        <td class="hp">{{ h.since|day('short') if h.since else '—' }}</td><td class="r hp">{{ h.requests or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="pcard" id="add">
+  <header><h2>Add Equipment</h2><span class="mini">{{ prop.name if prop else '' }}</span></header>
+  <form class="pbody grid-form" method="post" action="/team/assets/equipment">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">What it is</span><select class="select" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Owned by</span><select class="select" name="owned_by"><option value="community">Community</option><option value="resident">Resident</option></select></label>
+    <label class="field"><span class="label">Home site</span><input class="input" name="site" list="sitecodes" value="{{ add_site }}" autocomplete="off"><span class="hint">The site number, or leave empty and name the place</span></label>
+    <datalist id="sitecodes">{% for s in sites %}<option value="{{ s.code }}">{% endfor %}</datalist>
+    <label class="field"><span class="label">Or a place on the property</span><input class="input" name="place" autocomplete="off"><span class="hint">For example Clubhouse laundry</span></label>
+    <label class="field"><span class="label">Make</span><input class="input" name="make" autocomplete="off"></label>
+    <label class="field"><span class="label">Model</span><input class="input" name="model" autocomplete="off"></label>
+    <label class="field"><span class="label">Serial number</span><input class="input" name="serial_number" autocomplete="off"></label>
+    <label class="field"><span class="label">Label</span><input class="input" name="label" autocomplete="off"><span class="hint">Optional, for example a number on the machine</span></label>
+    <label class="field"><span class="label">Installed on</span><input class="input" type="date" name="installed_on" max="{{ today.isoformat() }}"></label>
+    <label class="field"><span class="label">Warranty until</span><input class="input" type="date" name="warranty_until"></label>
+    <div class="field span"><button class="btn small" type="submit">Add to the register</button></div>
+  </form>
+</section>
+{% endblock %}

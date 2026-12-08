@@ -1,7 +1,7 @@
 {% extends "team/base.html" %}
-{% block title %}Home sites{% endblock %}
+{% block title %}Home Sites{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Home sites</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div></header>
+<header class="head"><div><h1>Home Sites</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div></header>
 
 <form method="get" action="/team/sites" class="filterbar" role="search">
   <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Home site or household" autocomplete="off"></label>

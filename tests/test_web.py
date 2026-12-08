@@ -103,7 +103,7 @@ def test_a_form_without_its_token_or_from_another_site_is_refused(world):
 
 def test_today_puts_the_next_actions_first(world):
     page = client(world, TEAM).get("/team").text
-    assert "Needs you now" in page
+    assert "Needs You Now" in page
     assert "ready to send for signature" in page
     assert "Welcome" in page  # three demonstration leases were signed today
     assert "Standard of the Day" in page
@@ -136,7 +136,7 @@ def test_the_team_sends_a_lease_and_the_resident_signs_it_from_home(world):
             "typed_name": f"{home.given_name} {home.family_name}",
         },
     )
-    assert "Welcome home" in signed.text
+    assert "Welcome Home" in signed.text
     assert q(world, "SELECT status FROM agreement.agreement WHERE id = :a", a=home.id) == "active"
     assert "Review and sign" not in me.get("/").text
 

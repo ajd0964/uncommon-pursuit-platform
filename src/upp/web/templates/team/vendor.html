@@ -1,0 +1,57 @@
+{% extends "team/base.html" %}
+{% block title %}{{ v.name }}{% endblock %}
+{% block main %}
+{% set ipill = {'current': 'ok', 'soon': 'attn', 'lapsed': 'attn', 'none': 'attn'} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/vendors">Vendors</a><span>/</span><span aria-current="page">{{ v.name }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Vendor · {{ v.trade_words }}</p>
+    <h1 class="serif">{{ v.name }}</h1>
+    <p class="facts-line">{% if v.retired_at %}<span class="pill">Retired {{ v.retired_at|day('short') }}</span>{% endif %}<span class="pill {{ ipill[v.insurance] }}">{% if v.insurance == 'none' %}No insurance on file{% else %}Insurance {{ {'current': 'to', 'soon': 'ends', 'lapsed': 'lapsed'}[v.insurance] }} {{ v.insurance_until|day('short') }}{% endif %}</span><span>W-9 <b>{{ 'on file' if v.w9_on_file else 'missing' }}</b></span><span><b>{{ v.open_jobs }}</b> open of <b>{{ v.jobs }}</b> work orders</span></p>
+  </div>
+  <div class="actions">{% if v.phone %}<a class="btn small quiet" href="tel:{{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="mailto:{{ v.email }}">Email</a>{% endif %}</div>
+</header>
+{% if problem == 'retire' %}<p class="note guidance u-mb-20px" role="alert">Say why the vendor is retired.</p>{% elif problem == 'insurance' %}<p class="note guidance u-mb-20px" role="alert">Give the new certificate's date, or mark the W-9 as received.</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Work Orders</h2><span class="mini">Sent to this vendor · newest first</span></header>
+      {% if jobs %}
+      <table class="t"><thead><tr><th>Request</th><th class="hp">Property</th><th>Sent</th><th>Status</th></tr></thead><tbody>
+      {% for j in jobs %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ j.issue_id }}">{{ j.summary }}</a></td><td class="hp"><span class="code">{{ j.shortcode }}</span></td><td>{{ j.created_at|day('short') }}</td><td>{% if j.completed_at %}Done {{ j.completed_at|day('short') }}{% else %}<span class="pill attn">Open</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="pbody mini">No work order has been sent to this vendor yet.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Details</h2></header>
+      <dl class="kv wide">
+        <div><dt>Trade</dt><dd>{{ v.trade_words }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ v.phone or 'Not on file' }}</dd></div>
+        <div><dt>Email</dt><dd>{{ v.email or 'Not on file' }}</dd></div>
+        <div><dt>License</dt><dd class="mono">{{ v.license_number or 'Not on file' }}</dd></div>
+        <div><dt>Insurance</dt><dd>{{ v.insurance_until|day if v.insurance_until else 'Not on file' }}</dd></div>
+        <div><dt>W-9</dt><dd>{{ 'On file' if v.w9_on_file else 'Missing' }}</dd></div>
+        <div><dt>Serves</dt><dd>{% for c in (v.serves or '').split() %}<span class="code">{{ c }}</span> {% endfor %}</dd></div>
+        <div><dt>Added</dt><dd>{{ v.created_at|day('short') }}</dd></div>
+        {% if v.retired_at %}<div><dt>Retired</dt><dd>{{ v.retired_at|day('short') }} · {{ v.retired_why }}</dd></div>{% endif %}
+      </dl>
+      {% if not v.retired_at %}
+      <form class="pbody" method="post" action="/team/vendors/{{ v.id }}/insurance">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">New insurance date</span><input class="input" type="date" name="insurance_until"></label>
+        {% if not v.w9_on_file %}<label class="field"><span class="label">W-9</span><select class="select" name="w9_on_file"><option value="no">Still missing</option><option value="yes">Received</option></select></label>{% endif %}
+        <div class="field"><button class="btn small" type="submit">Save</button></div>
+      </form>
+      <details class="pbody"><summary class="link small">Retire this vendor</summary>
+        <form class="u-mt-10px" method="post" action="/team/vendors/{{ v.id }}/retire">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"><span class="hint">It stays on the register as retired, with its work.</span></label>
+          <div class="field"><button class="btn small quiet" type="submit">Retire</button></div>
+        </form>
+      </details>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

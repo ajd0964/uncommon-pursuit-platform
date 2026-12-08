@@ -1,6 +1,6 @@
 {% extends "field/base.html" %}
-{% block title %}Punch list {{ p.site }} · field{% endblock %}
-{% block heading %}Move-in punch list{% endblock %}
+{% block title %}Punch List {{ p.site }} · Field{% endblock %}
+{% block heading %}Move-In Punch List{% endblock %}
 {% block sub %}Home site {{ p.site }}{% if p.household %} · {{ p.household }}{% endif %}{% if move_in_on %} · moving in {{ move_in_on.strftime('%A, %B') }} {{ move_in_on.day }}{% endif %}{% endblock %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}
 {% block main %}

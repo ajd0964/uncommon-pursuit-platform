@@ -1,14 +1,14 @@
 {% extends "field/base.html" %}
-{% block title %}Home site walks · field{% endblock %}
-{% block heading %}Home site walks{% endblock %}
-{% block sub %}{{ prop.name if prop else '' }} · {{ routes|length }} {{ 'route' if routes|length == 1 else 'routes' }}, walked longest ago first{% endblock %}
+{% block title %}Unit Inspections · Field{% endblock %}
+{% block heading %}Unit Inspections{% endblock %}
+{% block sub %}{{ prop.name if prop else '' }} · {{ routes|length }} {{ 'route' if routes|length == 1 else 'routes' }}, inspected longest ago first{% endblock %}
 {% block main %}
 {% if routes %}
 <ul class="routes">
 {% for r in routes %}
   <li class="task static">
     <span class="site">{{ r.badge }}</span>
-    <span class="tx"><b>{{ r.name }}</b><span class="t2">{{ r.sites }} home {{ 'site' if r.sites == 1 else 'sites' }} · {% if r.last_walked %}last walked {{ r.last_walked|clock(tz) }}{% else %}not yet walked{% endif %}</span>
+    <span class="tx"><b>{{ r.name }}</b><span class="t2">{{ r.sites }} home {{ 'site' if r.sites == 1 else 'sites' }} · {% if r.last_walked %}last inspected {{ r.last_walked|clock(tz) }}{% else %}not yet inspected{% endif %}</span>
     {% if r.open_id %}<span class="pl att">Under way</span>{% endif %}</span>
     {% if r.open_id %}<a class="btn small" href="/field/walks/{{ r.open_id }}">Resume</a>
     {% else %}<form method="post" action="/field/walks/start" class="go1">{% include "team/_csrf.html" %}<input type="hidden" name="route" value="{{ r.key }}"><button class="btn small" type="submit">Start</button></form>{% endif %}
@@ -17,6 +17,6 @@
 </ul>
 <p class="lbl">Checked at every home site</p>
 <p class="line">{% for c in checks %}{{ c.label }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-<p class="t2">Each check is OK, or a note with its photo that goes to the office or becomes a service request with its clock. Start a walk with signal; once it is open it works with none.</p>
+<p class="t2">Each check is OK, or a note with its photo that goes to the office or becomes a service request with its clock. Start an inspection with signal; once it is open it works with none.</p>
 {% else %}<p class="line quiet">No home sites at this community yet.</p>{% endif %}
 {% endblock %}

@@ -222,7 +222,7 @@ def test_a_walk_completes_once_every_site_has_every_check_and_is_then_fixed(worl
         )
     assert start(c, "Fir Circle") != walk
     page = c.get("/field/walks").text
-    assert re.search(r"Fir Circle</b>.*?last walked", page, re.S)
+    assert re.search(r"Fir Circle</b>.*?last inspected", page, re.S)
 
 
 def test_marks_are_append_only_and_a_walk_changes_only_to_complete(world):

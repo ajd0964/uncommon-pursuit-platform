@@ -1,0 +1,42 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import pct, whole %}
+{% block title %}Properties{% endblock %}
+{% block main %}
+{% set t = totals %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Properties</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Portfolio · properties</p>
+    <h1 class="serif">Properties</h1>
+    <p class="facts-line"><span><b>{{ t.assets }}</b> {{ 'property' if t.assets == 1 else 'properties' }}</span><span><b>{{ '{:,}'.format(t.units) }}</b> units across {{ t.classes }} {{ 'class' if t.classes == 1 else 'classes' }}</span><span>Owners from the ownership register</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="/team/portfolio.csv">Export CSV</a></div>
+</header>
+<section class="pcard flat">
+  <header><h2>Properties</h2><span class="mini">Grouped by class · open one to work in it</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Property</th><th>Code</th><th class="hp">Location</th><th class="hp">Owner</th><th class="r" data-sort="num">Units</th><th class="r" data-sort="num">Occ.</th><th class="r hp" data-sort="num">Monthly charges</th><th class="r" data-sort="num">Open balance</th><th class="r hp">Service open</th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr class="grp"><td colspan="9"><i class="swatch {{ g.code }}"></i>{{ g.words }} · {{ g.assets|length }} {{ 'property' if g.assets|length == 1 else 'properties' }}</td></tr>
+      {% for a in g.assets %}
+      <tr>
+        <td><a class="n" href="/team/scope/{{ a.id }}?next=/team/community">{{ a.name }}</a></td>
+        <td><span class="code">{{ a.shortcode }}</span></td>
+        <td class="hp">{{ a.locality or '' }}{% if a.locality and a.region %}, {% endif %}{{ a.region or '' }}</td>
+        <td class="hp wrap">{% for o in held.get(a.id, []) %}<a href="/team/owners#o-{{ o.id }}">{{ o.name }}</a> <span class="mini">{{ '%g'|format(o.percentage|float) }}%</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="mini">Not on file</span>{% endfor %}</td>
+        <td class="r" data-v="{{ a.units }}">{{ a.units }} <span class="mini">{{ a.unit_words }}</span></td>
+        <td class="r" data-v="{{ a.occupancy or 0 }}">{{ pct(a.occupancy) }}</td>
+        <td class="r hp" data-v="{{ a.monthly_charges }}">{{ whole(a.monthly_charges) }}</td>
+        <td class="r" data-v="{{ a.owed }}"><a href="/team/scope/{{ a.id }}?next=/team/balances">{{ a.owed|money }}</a></td>
+        <td class="r hp">{{ a.open }}{% if a.late %} <span class="pill urgent">{{ a.late }} late</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <footer class="tf">A property's owner is read from the ownership register on today's date; a change of ownership closes one row and opens another.</footer>
+</section>
+{% endblock %}

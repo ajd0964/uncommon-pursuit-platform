@@ -1,5 +1,5 @@
 {% extends "field/base.html" %}
-{% block title %}{{ i.summary }} · field{% endblock %}
+{% block title %}{{ i.summary }} · Field{% endblock %}
 {% block heading %}{{ i.summary }}{% endblock %}
 {% block sub %}{% if i.site %}Home site {{ i.site }} · {% endif %}{{ i.who or i.category_name }} · reported {{ i.reported_at|clock(tz) }}{% endblock %}
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ me.csrf }}">{% endmacro %}

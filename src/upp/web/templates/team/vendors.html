@@ -1,0 +1,74 @@
+{% extends "team/base.html" %}
+{% block title %}Vendors{% endblock %}
+{% block main %}
+{% set ipill = {'current': 'ok', 'soon': 'attn', 'lapsed': 'attn', 'none': ''} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span aria-current="page">Vendors</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Portfolio · Outside Businesses</p>
+    <h1 class="serif">Vendors</h1>
+    <p class="facts-line"><span><b>{{ counts.all }}</b> on the register</span><span><b>{{ open_jobs }}</b> open work orders</span><span>{{ prop.name if scope else 'Every property under your access' }}</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="#add">Add vendor</a></div>
+</header>
+
+{% if problem == 'vendor' %}<p class="note guidance u-mb-20px" role="alert">A vendor needs its business name and its trade, and an email, if given, must be a whole address.</p>{% endif %}
+
+<section class="kpis k4" aria-label="Vendor figures">
+  <div class="kpi"><p class="eyebrow">Vendors</p><p class="v">{{ counts.all }}</p><p class="d">In service</p></div>
+  <div class="kpi"><p class="eyebrow">Insurance Lapsed</p><p class="v">{{ counts.lapsed }}</p><p class="d">Past its date, or none on file</p></div>
+  <div class="kpi"><p class="eyebrow">Insurance Ending</p><p class="v">{{ counts.soon }}</p><p class="d">Within 30 days</p></div>
+  <div class="kpi"><p class="eyebrow">W-9 Missing</p><p class="v">{{ counts.no_w9 }}</p><p class="d">Needed before the first payment</p></div>
+</section>
+
+<form class="fbar" method="get" action="/team/vendors" role="search">
+  <label><span class="k">Show</span><select name="show">
+    <option value="all" {% if show == 'all' %}selected{% endif %}>Everyone ({{ counts.all }})</option>
+    <option value="lapsed" {% if show == 'lapsed' %}selected{% endif %}>Insurance lapsed ({{ counts.lapsed }})</option>
+    <option value="soon" {% if show == 'soon' %}selected{% endif %}>Insurance ending ({{ counts.soon }})</option>
+    <option value="no_w9" {% if show == 'no_w9' %}selected{% endif %}>W-9 missing ({{ counts.no_w9 }})</option>
+  </select></label>
+  <label><span class="k">Trade</span><select name="trade"><option value="">Every trade</option>{% for k, l in trades %}<option value="{{ k }}" {% if trade == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, trade, phone or email" autocomplete="off"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if q or trade or show != 'all' %}<a class="link small" href="/team/vendors">Reset</a>{% endif %}
+</form>
+
+<section class="pcard flat">
+  <header><h2>Vendor Register</h2><span class="mini">{{ vendors|length }} shown · by name</span></header>
+  {% if vendors %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Vendor</th><th data-sort="text">Trade</th><th class="hp">Serves</th><th class="hp">Phone</th><th class="hp">Email</th><th data-sort="text">Insurance</th><th>W-9</th><th class="r" data-sort="num">Open</th><th class="r hp" data-sort="num">Jobs</th></tr></thead>
+    <tbody>
+    {% for v in vendors %}
+      <tr><td><a class="n" href="/team/vendors/{{ v.id }}">{{ v.name }}</a></td>
+        <td>{{ v.trade_words }}</td>
+        <td class="hp">{% for c in (v.serves or '').split() %}<span class="code">{{ c }}</span> {% endfor %}</td>
+        <td class="hp">{% if v.phone %}<a href="tel:{{ v.phone|dial }}">{{ v.phone }}</a>{% else %}<span class="mini">Not on file</span>{% endif %}</td>
+        <td class="hp wrap">{% if v.email %}<a href="mailto:{{ v.email }}">{{ v.email }}</a>{% else %}<span class="mini">Not on file</span>{% endif %}</td>
+        <td data-v="{{ v.insurance_until or '' }}">{% if v.insurance == 'none' %}<span class="pill attn">None on file</span>{% else %}<span class="pill {{ ipill[v.insurance] }}">{{ {'current': 'To', 'soon': 'Ends', 'lapsed': 'Lapsed'}[v.insurance] }} {{ v.insurance_until|day('short') }}</span>{% endif %}</td>
+        <td>{{ 'On file' if v.w9_on_file else 'Missing' }}</td>
+        <td class="r">{{ v.open_jobs or '' }}</td><td class="r hp">{{ v.jobs or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">{% if q %}Nothing matches &ldquo;{{ q }}&rdquo;.{% else %}No vendor matches this view.{% endif %}</p>{% endif %}
+</section>
+
+<section class="pcard" id="add">
+  <header><h2>Add Vendor</h2><span class="mini">{{ prop.name if prop else '' }}</span></header>
+  <form class="pbody grid-form" method="post" action="/team/vendors">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Business name</span><input class="input" name="name" required autocomplete="off"></label>
+    <label class="field"><span class="label">Trade</span><select class="select" name="trade">{% for k, l in trades %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Phone</span><input class="input" name="phone" type="tel" autocomplete="off"></label>
+    <label class="field"><span class="label">Email</span><input class="input" name="email" type="email" autocomplete="off"></label>
+    <label class="field"><span class="label">License number</span><input class="input" name="license_number" autocomplete="off"></label>
+    <label class="field"><span class="label">Insurance until</span><input class="input" type="date" name="insurance_until"><span class="hint">The date on its certificate of insurance</span></label>
+    <label class="field"><span class="label">W-9</span><select class="select" name="w9_on_file"><option value="no">Not yet on file</option><option value="yes">On file</option></select></label>
+    <div class="field span"><button class="btn small" type="submit">Add to the register</button></div>
+  </form>
+</section>
+{% endblock %}

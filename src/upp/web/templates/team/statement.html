@@ -12,7 +12,7 @@
 <nav class="rtabs" aria-label="{{ a.names or a.reference }}">
   <a href="/team/residents/{{ a.id }}">Overview</a>
   <a href="/team/residents/{{ a.id }}/statement" aria-current="page">Ledger <span>{{ lines|length }}</span></a>
-  <a href="/team/residents/{{ a.id }}/lease">Lease and documents</a>
+  <a href="/team/residents/{{ a.id }}/lease">Lease and Documents</a>
 </nav>
 
 <section class="kpis k6" aria-label="Account figures">
@@ -22,7 +22,7 @@
 </section>
 
 <section class="pcard flat">
-  <header><h2>Every line</h2><span class="mini">Oldest first, with the running balance</span></header>
+  <header><h2>Every Line</h2><span class="mini">Oldest first, with the running balance</span></header>
   {% if lines %}
   <div class="tscroll">
   <table class="t">

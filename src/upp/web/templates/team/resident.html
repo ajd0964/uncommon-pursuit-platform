@@ -26,7 +26,7 @@
 <nav class="rtabs" aria-label="{{ a.names or a.reference }}">
   <a href="/team/residents/{{ a.id }}" aria-current="page">Overview</a>
   <a href="/team/residents/{{ a.id }}/statement">Ledger <span>{{ line_count }}</span></a>
-  <a href="/team/residents/{{ a.id }}/lease">Lease and documents <span>{{ documents|length }}</span></a>
+  <a href="/team/residents/{{ a.id }}/lease">Lease and Documents <span>{{ documents|length }}</span></a>
   <a href="#service">Service <span>{{ requests|length }}</span></a>
   <a href="#people">People <span>{{ people|length }}</span></a>
   <a href="#activity">Activity</a>
@@ -36,7 +36,7 @@
 {% if problem == 'request' %}<p class="note guidance u-mb-20px" role="alert">Please choose what it is about, how it reached you, and write it in their words.</p>{% endif %}
 
 {% if a.status == 'pending_signature' %}
-<section class="pcard"><header><h2>Waiting for signature</h2></header>
+<section class="pcard"><header><h2>Waiting for Signature</h2></header>
   <table class="t compact"><tbody>{% for s in signers %}<tr><td>{{ s.name }}</td><td class="r">{% if s.signed_at %}Signed {{ s.signed_at|clock(tz) }}{% else %}<span class="mini">Not yet signed</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
 </section>
 {% elif a.status == 'draft' and a.site %}
@@ -125,7 +125,7 @@
         <div><dt>Deposit held</dt><dd>{{ deposit|money if deposit else '$0.00' }}</dd></div>
       </dl>
       <div class="promise" id="promise">
-        <header class="subhead"><h3>Promise to pay</h3>{% if promise %}<span class="pill {{ promise_pill[promise.status] }}">{{ promise_words[promise.status] }}</span>{% endif %}</header>
+        <header class="subhead"><h3>Promise to Pay</h3>{% if promise %}<span class="pill {{ promise_pill[promise.status] }}">{{ promise_words[promise.status] }}</span>{% endif %}</header>
         {% if promise %}
         <p class="pline"><b>{{ promise.amount|money }}</b> by <b>{{ promise.promised_on|day }}</b></p>
         <svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{ promise.paid_toward|money }} of {{ promise.amount|money }} received"><rect class="track" x="0" y="0" width="100" height="6"/><rect class="fill" x="0" y="0" height="6" width="{{ '%.2f'|format([100 * promise.paid_toward / promise.amount, 100]|min) }}"/></svg>
@@ -231,7 +231,7 @@
     </section>
 
     <section class="pcard">
-      <header><h2>Home site</h2>{% if home_site %}<span class="sp"></span><a class="link small" href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a>{% endif %}</header>
+      <header><h2>Home Site</h2>{% if home_site %}<span class="sp"></span><a class="link small" href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a>{% endif %}</header>
       <dl class="kv">
         {% if home_site %}<div><dt>Site</dt><dd><a href="/team/sites/{{ home_site.id }}">{{ home_site.code }}</a> · {{ home_site.kind }}</dd></div>
         <div><dt>Held since</dt><dd>{{ home_site.since|day if home_site.since else 'Not on file' }}</dd></div>

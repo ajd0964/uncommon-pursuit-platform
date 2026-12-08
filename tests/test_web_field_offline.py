@@ -174,4 +174,4 @@ def test_the_service_worker_and_offline_page_are_served(world):
     assert r.status_code == 200 and "javascript" in r.headers["content-type"]
     assert r.headers["service-worker-allowed"] == "/field"
     assert "upp-field" in r.text
-    assert "No signal" in c.get("/field/offline").text
+    assert "No Signal" in c.get("/field/offline").text

@@ -1,6 +1,6 @@
 {% extends "field/base.html" %}
-{% block title %}Report something · field{% endblock %}
-{% block heading %}Report something{% endblock %}
+{% block title %}Report Something · Field{% endblock %}
+{% block heading %}Report Something{% endblock %}
 {% block sub %}{{ prop.name if prop else '' }} · saved with its clock the moment you save{% endblock %}
 {% block main %}
 <form class="report" method="post" action="/field/report" enctype="multipart/form-data">

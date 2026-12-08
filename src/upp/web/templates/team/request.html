@@ -32,6 +32,17 @@
       </ul>
       {% if i.standard_code %}<p class="muted small u-mt-10px">Clocks from D02 §06, set when it was reported.</p>{% endif %}
     </div>
+    <div class="card">
+      <p class="eyebrow">Equipment</p>
+      {% set cur = gear|selectattr('id', 'equalto', i.equipment_id)|first if i.equipment_id else none %}
+      {% if cur %}<p class="u-mt-6px"><a href="/team/assets/equipment/{{ cur.id }}"><b>{{ kind_words[cur.kind] }}</b>{% if cur.label %} · {{ cur.label }}{% endif %}</a> <span class="muted small">{% if cur.site %}Home site {{ cur.site }}{% else %}{{ cur.place }}{% endif %}</span></p>{% else %}<p class="muted small u-mt-6px">Not about a piece on the register.</p>{% endif %}
+      {% if gear %}
+      <form class="u-mt-10px" method="post" action="/team/requests/{{ i.id }}/equipment">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">About which piece</span><select class="select" name="equipment_id"><option value="">None</option>{% for g in gear %}<option value="{{ g.id }}" {% if g.id == i.equipment_id %}selected{% endif %}>{{ kind_words[g.kind] }}{% if g.label %} · {{ g.label }}{% endif %} · {% if g.site %}home site {{ g.site }}{% else %}{{ g.place }}{% endif %}</option>{% endfor %}</select><span class="hint">Pieces at this home site first. Naming it adds the request to the piece's service history.</span></label>
+        <div class="field"><button class="btn small quiet" type="submit">Save</button></div>
+      </form>{% endif %}
+    </div>
     {% if i.agreement_id %}<a class="card item u-p-18px-20px" href="/team/residents/{{ i.agreement_id }}"><span class="what"><span class="eyebrow">Household</span><span class="title u-mt-2px">{{ i.who or 'Resident' }}</span>{% if i.site %}<span class="meta">Home site {{ i.site }}</span>{% endif %}</span><span class="end"><span class="chev"></span></span></a>{% endif %}
   </aside>
 </div>

@@ -1,13 +1,13 @@
 {% extends "team/base.html" %}
 {% from "team/_ui.html" import spark_svg, pct, whole, bar %}
-{% block title %}Portfolio overview{% endblock %}
+{% block title %}Portfolio Overview{% endblock %}
 {% block main %}
 {% set t = totals %}
 <header class="ph">
   <div>
     <p class="eyebrow">Portfolio · consolidated</p>
-    <h1 class="serif">Portfolio overview</h1>
-    <p class="facts-line"><span><b>{{ t.assets }}</b> {{ 'asset' if t.assets == 1 else 'assets' }}</span><span><b>{{ '{:,}'.format(t.units) }}</b> units across {{ t.classes }} {{ 'class' if t.classes == 1 else 'classes' }}</span>{% if as_of %}<span>As of <b>{{ as_of|day }}</b></span>{% endif %}<span>Accrual basis · figures from the ledger under your access</span></p>
+    <h1 class="serif">Portfolio Overview</h1>
+    <p class="facts-line"><span><b>{{ t.assets }}</b> {{ 'property' if t.assets == 1 else 'properties' }}</span><span><b>{{ '{:,}'.format(t.units) }}</b> units across {{ t.classes }} {{ 'class' if t.classes == 1 else 'classes' }}</span>{% if as_of %}<span>As of <b>{{ as_of|day }}</b></span>{% endif %}<span>Accrual basis · figures from the ledger under your access</span></p>
   </div>
   <div class="actions"><a class="btn" href="/team/portfolio.csv">Export CSV</a></div>
 </header>
@@ -30,7 +30,7 @@
 
 <div class="cols c3">
   <section class="pcard">
-    <header><h2>Receivables by month end</h2><span class="mini">Net of credits, all assets</span></header>
+    <header><h2>Receivables by Month End</h2><span class="mini">Net of credits, all assets</span></header>
     <div class="pbody">
       {% if trend_ready %}
       <p class="mini">Trend over {{ trend|length }} month ends.</p>
@@ -43,7 +43,7 @@
     </div>
   </section>
   <section class="pcard">
-    <header><h2>Occupancy by class</h2><span class="mini">Today</span></header>
+    <header><h2>Occupancy by Class</h2><span class="mini">Today</span></header>
     <div class="pbody">
       {% for g in groups %}
       {% set u = g.assets|sum(attribute='units') %}{% set o = g.assets|sum(attribute='occupied') %}
@@ -54,7 +54,7 @@
     </div>
   </section>
   <section class="pcard">
-    <header><h2>Watch list</h2><span class="mini">Rules applied to today's figures</span></header>
+    <header><h2>Watch List</h2><span class="mini">Rules applied to today's figures</span></header>
     {% if watch %}
     <ul class="signals">
       {% for w in watch[:6] %}
@@ -69,13 +69,13 @@
 </div>
 
 <section class="pcard flat">
-  <header><h2>Assets</h2><span class="mini">Grouped by class · totals are the sum of the rows</span><span class="sp"></span><a class="btn small" href="/team/portfolio.csv">Export CSV</a></header>
+  <header><h2>Properties</h2><span class="mini">Grouped by class · totals are the sum of the rows</span><span class="sp"></span><a class="btn small" href="/team/portfolio.csv">Export CSV</a></header>
   <div class="tscroll">
   <table class="t">
-    <thead><tr><th>Asset</th><th>Code</th><th class="r">Units</th><th class="r">Occupied</th><th class="r">Occ.</th><th class="r">Monthly charges</th><th class="r">Per occupied</th><th class="r">Open balance</th><th class="r">Of charges</th><th class="r">Owing</th><th class="r">Deposits</th><th class="r">Service open</th><th class="r">Leases signed</th></tr></thead>
+    <thead><tr><th>Property</th><th>Code</th><th class="r">Units</th><th class="r">Occupied</th><th class="r">Occ.</th><th class="r">Monthly charges</th><th class="r">Per occupied</th><th class="r">Open balance</th><th class="r">Of charges</th><th class="r">Owing</th><th class="r">Deposits</th><th class="r">Service open</th><th class="r">Leases signed</th></tr></thead>
     <tbody>
     {% for g in groups %}
-      <tr class="grp"><td colspan="13"><i class="swatch {{ g.code }}"></i>{{ g.words }} · {{ g.assets|length }} {{ 'asset' if g.assets|length == 1 else 'assets' }}</td></tr>
+      <tr class="grp"><td colspan="13"><i class="swatch {{ g.code }}"></i>{{ g.words }} · {{ g.assets|length }} {{ 'property' if g.assets|length == 1 else 'properties' }}</td></tr>
       {% for a in g.assets %}
       <tr>
         <td><a class="n" href="/team/scope/{{ a.id }}?next=/team/community">{{ a.name }}</a></td>
@@ -94,7 +94,7 @@
       </tr>
       {% endfor %}
     {% endfor %}
-      <tr class="tot"><td colspan="2">Portfolio · {{ t.assets }} {{ 'asset' if t.assets == 1 else 'assets' }}</td><td class="r">{{ '{:,}'.format(t.units) }}</td><td class="r">{{ '{:,}'.format(t.occupied) }}</td><td class="r">{{ pct(t.occupancy) }}</td><td class="r">{{ whole(t.monthly_charges) }}</td><td class="r">{{ whole(t.monthly_charges / t.occupied) if t.occupied else '—' }}</td><td class="r">{{ t.owed|money }}</td><td class="r">{{ pct(t.owed_share) }}</td><td class="r">{{ t.owing }}</td><td class="r">{{ whole(t.deposits) }}</td><td class="r">{{ t.open }}</td><td class="r">{{ t.signed }} <span class="mini">of {{ t.signed + t.unsigned }}</span></td></tr>
+      <tr class="tot"><td colspan="2">Portfolio · {{ t.assets }} {{ 'property' if t.assets == 1 else 'properties' }}</td><td class="r">{{ '{:,}'.format(t.units) }}</td><td class="r">{{ '{:,}'.format(t.occupied) }}</td><td class="r">{{ pct(t.occupancy) }}</td><td class="r">{{ whole(t.monthly_charges) }}</td><td class="r">{{ whole(t.monthly_charges / t.occupied) if t.occupied else '—' }}</td><td class="r">{{ t.owed|money }}</td><td class="r">{{ pct(t.owed_share) }}</td><td class="r">{{ t.owing }}</td><td class="r">{{ whole(t.deposits) }}</td><td class="r">{{ t.open }}</td><td class="r">{{ t.signed }} <span class="mini">of {{ t.signed + t.unsigned }}</span></td></tr>
     </tbody>
   </table>
   </div>

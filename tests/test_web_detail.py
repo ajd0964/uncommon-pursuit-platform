@@ -86,7 +86,7 @@ def test_home_sites_list_and_detail_with_the_home_and_neighbours(world):
     assert f"/team/sites/{occupied}" in listing.text
     detail = team.get(f"/team/sites/{occupied}")
     body = text_of(detail.text)
-    assert "The home" in body and "Serial number" in body and "DEMO" in body
+    assert "The Home" in body and "Serial number" in body and "DEMO" in body
     assert 'class="pager"' in detail.text
     assert re.search(r'href="/team/residents/[0-9a-f-]+"', detail.text)
     vacant = q(
@@ -103,7 +103,7 @@ def test_the_lease_screen_shows_terms_signers_charges_and_the_filed_document(wor
     agreement = q(world, "SELECT id FROM agreement.agreement WHERE status = 'active' LIMIT 1")
     page = team.get(f"/team/residents/{agreement}/lease")
     body = text_of(page.text)
-    for words in ("Terms", "On the lease", "Charges", "Versions", "Documents", "Signed"):
+    for words in ("Terms", "On the Lease", "Charges", "Versions", "Documents", "Signed"):
         assert words in body
     doc = re.search(r'href="(/team/documents/[0-9a-f-]+)\?', page.text).group(1)
     filed = team.get(doc)
@@ -171,7 +171,7 @@ def test_the_community_shows_designed_empty_states_never_blanks(world):
 def test_a_team_member_can_edit_the_community_details(world):
     team = client(world, TEAM)
     page = team.get("/team/community/edit")
-    assert page.status_code == 200 and "Edit details" in page.text
+    assert page.status_code == 200 and "Edit Details" in page.text
     r = team.post(
         "/team/community/edit",
         data={
@@ -211,7 +211,7 @@ def test_the_rail_counts_match_the_screens_they_open(world):
     team = client(world, TEAM)
     page = text_of(team.get("/team").text)
     sites = q(world, "SELECT count(*) FROM inventory.space WHERE space_type = 'lot'")
-    assert f"Home sites {sites}" in page
+    assert f"Units {sites}" in page
     listed = team.get("/team/residents").text
     current = len(re.findall(r'<tr><td><a class="title u-fw-500" href="/team/residents/', listed))
     assert f"Residents {current}" in page

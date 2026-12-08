@@ -1,5 +1,5 @@
 {% extends "team/base.html" %}
-{% block title %}Home site {{ s.code }}{% endblock %}
+{% block title %}Home Site {{ s.code }}{% endblock %}
 {% block main %}
 <div class="row">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/team/sites">Home sites</a></nav>
@@ -30,7 +30,7 @@
     {% endif %}
 
     <div>
-      <h2 class="u-mb-10px">The home</h2>
+      <h2 class="u-mb-10px">The Home</h2>
       {% if home %}
       <div class="card">
         <dl class="facts three">
@@ -49,7 +49,7 @@
     </div>
 
     <div>
-      <h2 class="u-mb-10px">Rules and compliance</h2>
+      <h2 class="u-mb-10px">Rules and Compliance</h2>
       <div class="card quiet"><p class="muted">No violations or notices recorded for this site. Community rule notices, inspections and their follow-up will be kept here, one record each, with the date resolved.</p></div>
     </div>
 
@@ -65,6 +65,14 @@
         {% endfor %}
       </ol>
       {% else %}<p class="muted">No household has held this site on the platform.</p>{% endif %}
+    </div>
+
+    <div id="equipment">
+      <h2 class="u-mb-6px">Equipment</h2>
+      {% if equipment %}
+      <ul class="list flush">{% for g in equipment %}<li><a class="item" href="/team/assets/equipment/{{ g.id }}"><span class="what"><span class="title">{{ g.kind_words }}{% if g.label %} · {{ g.label }}{% endif %}</span><span class="meta">{{ 'Community' if g.owned_by == 'community' else 'Resident' }} owned{% if g.make %} · {{ g.make }}{% if g.model %} {{ g.model }}{% endif %}{% endif %}{% if g.warranty_until %} · warranty {{ {'covered': 'to', 'soon': 'ends', 'expired': 'ended'}[g.warranty] }} {{ g.warranty_until|day('short') }}{% endif %}</span></span><span class="end small">{% if g.requests %}{{ g.requests }} request{{ '' if g.requests == 1 else 's' }}{% endif %}<span class="chev"></span></span></a></li>{% endfor %}</ul>
+      {% else %}<p class="muted">Nothing on the register at this site.</p>{% endif %}
+      <p class="u-mt-8px"><a class="link small" href="/team/assets?site={{ s.code }}#add">Add equipment at this site</a></p>
     </div>
 
     <div>
