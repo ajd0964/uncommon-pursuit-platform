@@ -1,4 +1,4 @@
-"""The Daily Resident Digest (decision 0044).
+"""The Daily Resident Digest (decision 0047).
 
 D04 v92 §05A: every evening the General Manager writes the next day's Digest for the
 community: move-ins and move-outs by household salutation only, maintenance in shared

@@ -1,4 +1,4 @@
-"""Invented Digest editions for the demonstration (decision 0044). Synthetic only."""
+"""Invented Digest editions for the demonstration (decision 0047). Synthetic only."""
 
 from __future__ import annotations
 

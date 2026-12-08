@@ -156,6 +156,8 @@ def _builder(request: Request, d, survey_id: uuid.UUID, problem=None, code=200, 
 @router.get("/surveys/{survey_id}")
 def builder(request: Request, survey_id: uuid.UUID):
     with team_door(request) as d:
+        if (_mine(d, survey_id))["kind"] == "poll":
+            return go(f"/team/polls/{survey_id}")
         return _builder(request, d, survey_id)
 
 

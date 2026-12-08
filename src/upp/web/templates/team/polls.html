@@ -1,0 +1,88 @@
+{% extends "team/base.html" %}
+{% block title %}Polls · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Polls</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Insight · Resident Voice</p>
+    <h1 class="serif">Polls</h1>
+    <p class="facts-line"><span><b>{{ open_n }}</b> open</span><span>One question, to every household, a street, listed home sites or the team</span><span>Answers by link, portal or a text reply of one number</span></p>
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+{% if asked_of_me %}
+<section class="pcard u-mb-20px" aria-label="Polls asked of you">
+  <header><h2>Asked of You</h2><span class="mini">The team's own polls</span></header>
+  <div class="pbody">
+    {% for a in asked_of_me %}
+    <form method="post" action="/team/polls/answer/{{ a.invitation_id }}" class="poll-ask{% if not loop.first %} u-mt-20px{% endif %}">
+      {% include "team/_csrf.html" %}
+      <p><b>{{ a.prompt }}</b> <span class="mini">Open until {{ a.expires_on|day('short') }}</span></p>
+      <div class="poll-picks u-mt-8px">
+        {% for c in (['Yes', 'No'] if a.kind == 'confirm' else a.choices) %}
+        <button class="btn quiet small" type="submit" name="q_{{ a.id }}" value="{{ c|lower if a.kind == 'confirm' else c }}">{{ c }}</button>
+        {% endfor %}
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Every Poll</h2><span class="mini">Drafts first, then newest</span></header>
+    {% if items %}
+    <div class="tscroll">
+    <table class="t">
+      <thead><tr><th data-sort="text">Question</th><th class="hp" data-sort="text">Asked</th><th data-sort="text">State</th><th class="r" data-sort="num">Answered</th><th class="r hp" data-sort="num">Rate</th><th class="hp">Leading</th></tr></thead>
+      <tbody>{% for x in items %}<tr>
+        <td class="wrap"><a class="n" href="/team/polls/{{ x.id }}">{{ x.prompt or x.name }}</a><br><span class="mini">{{ 'Yes or no' if x.ask == 'confirm' else 'Choose one' }}{% if x.audience == 'team' %} · The team{% endif %}</span></td>
+        <td class="hp">{{ x.audience_label or ('The team' if x.audience == 'team' else '') }}{% if x.published_at %}<br><span class="mini">{{ x.published_at|day('short') }}</span>{% endif %}</td>
+        <td data-v="{{ x.state }}"><span class="pill {{ 'attn' if x.state == 'draft' else ('dark' if x.state == 'open' else '') }}">{{ state_words[x.state] }}</span>{% if x.state == 'open' %}<br><span class="mini">Until {{ x.closes_on|day('short') }}</span>{% endif %}</td>
+        <td class="r num" data-v="{{ x.answered }}">{% if x.state != 'draft' %}{{ x.answered }} <span class="mini">of {{ x.asked }}</span>{% endif %}</td>
+        <td class="r num hp" data-v="{{ (100 * x.answered / x.asked) if x.asked else 0 }}">{% if x.asked %}{{ '%.0f'|format(100 * x.answered / x.asked) }}%{% endif %}</td>
+        <td class="hp wrap">{{ x.leading or '' }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    {% else %}<p class="pbody mini">No polls yet. Ask the community one question: a date for the summer cookout, which amenity to improve next, whether to extend the pool hours.</p>{% endif %}
+  </section>
+
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>New Poll</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/polls/new">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Question</span><textarea class="textarea" name="question" rows="2" maxlength="300" required placeholder="Which Saturday suits you for the summer cookout?">{{ given.get('question', '') }}</textarea></label>
+          <label class="field"><span class="label">For</span><select class="input" name="for">
+            <option value="resident" {% if given.get('for') != 'team' %}selected{% endif %}>Residents</option>
+            <option value="team" {% if given.get('for') == 'team' %}selected{% endif %}>The community's team</option>
+          </select></label>
+          <label class="field"><span class="label">Answered by</span><select class="input" name="ask">
+            {% for k, l in asks %}<option value="{{ k }}" {% if given.get('ask', 'choice') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select></label>
+          <label class="field"><span class="label">Choices</span><textarea class="textarea" name="choices" rows="4" placeholder="June 13&#10;June 20&#10;June 27">{{ given.get('choices', '') }}</textarea><span class="hint">Two to eight, one to a line. Not needed for yes or no.</span></label>
+          <div class="field"><button class="btn small" type="submit">Save Draft</button></div>
+        </form>
+        <p class="mini u-mt-6px">Nothing is sent until you choose who hears it and send it.</p>
+      </div>
+    </section>
+
+    <section class="pcard">
+      <header><h2>How Polls Work</h2></header>
+      <div class="pbody">
+        <ul class="rules mini">
+          <li>Each person gets their own link. Asked by text, they can also reply with the number of their choice.</li>
+          <li>Anyone the channel cannot reach, or who has opted out of surveys on it, finds the poll in their portal.</li>
+          <li>Answers carry the person's name for the team. Residents who answered see the results once five have answered, if you allow it.</li>
+          <li>A poll asks an opinion, not how we did: it opens no follow-up and stays out of the survey scores.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

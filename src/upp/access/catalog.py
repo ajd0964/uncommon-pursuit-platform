@@ -437,7 +437,7 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/broadcasts",
     ),
-    # Built by the Daily Resident Digest PR (decision 0044).
+    # Built by the Daily Resident Digest PR (decision 0047).
     _f(
         "comms.digest",
         "Communications",
@@ -595,6 +595,18 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "closes a survey",
         route="/team/surveys",
+    ),
+    # Polls: one question to a group, live results (decision 0045, built on the surveys).
+    _f(
+        "insight.polls",
+        "Insight",
+        "Polls",
+        T,
+        "F11.11",
+        "live",
+        "VAED",
+        "closes a poll early or discards a draft",
+        route="/team/polls",
     ),
     _f(
         "insight.activity",
@@ -857,6 +869,8 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/portfolio", "portfolio.overview"),
     (r"^/team/reports", "insight.reports"),
     (r"^/team/surveys", "insight.surveys"),
+    # Answering a poll the team was asked is open to every team member (decision 0045).
+    (r"^/team/polls(?!/answer/)", "insight.polls"),
     (r"^/team/front-desk", "service.frontdesk"),
     (r"^/team/maintenance", "service.preventive"),
     (r"^/team/amenities", "service.amenities"),
