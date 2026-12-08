@@ -98,6 +98,16 @@ FEATURES: tuple[Feature, ...] = (
         "/team/community/market",
     ),
     _f(
+        "portfolio.benchmarks",
+        "Portfolio",
+        "Benchmarks And Suggested Improvements",
+        T,
+        "F11.09",
+        "live",
+        "VAE",
+        route="/team/benchmarks",
+    ),
+    _f(
         "portfolio.reviews",
         "Portfolio",
         "Ratings And Reviews",

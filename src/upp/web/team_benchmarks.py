@@ -1,4 +1,4 @@
-"""Benchmarks (decision 0040): every property against industry benchmarks, its peer
+"""Benchmarks (decision 0042): every property against industry benchmarks, its peer
 cohort and its local market, the variance metric by metric, and the improvements
 suggested where it trails, ranked by what the gap is worth. Suggestions are advisory;
 a person accepts, defers or declines each, and the decision is recorded.

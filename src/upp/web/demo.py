@@ -1235,7 +1235,7 @@ def _comps(s: Session, prop, today: date) -> None:
             )
 
 
-# Benchmark figures for the demonstration (decision 0040). The manufactured housing figures
+# Benchmark figures for the demonstration (decision 0042). The manufactured housing figures
 # are invented and marked Synthetic on every screen; the one multifamily figure is IREM's
 # published 2024 national median, read from its summary on 2026-12-08, and is Confirmed.
 BENCHMARKS = [

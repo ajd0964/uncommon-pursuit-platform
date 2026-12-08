@@ -405,7 +405,7 @@
   .inst.rail-closed .shell { padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .inst .tabbar, .inst .shell { transition: none; } }
-/* Benchmarks (decision 0040). Behind a benchmark reads plum, the urgency colour; red stays
+/* Benchmarks (decision 0042). Behind a benchmark reads plum, the urgency colour; red stays
    for negative values only. */
 .inst .t td .block, .inst .mini.block { display: block; margin-top: 1px; }
 .inst .t td.neg, .inst .mini.neg { color: var(--plum); font-weight: 600; }

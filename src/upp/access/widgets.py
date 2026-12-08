@@ -82,6 +82,7 @@ WIDGETS: tuple[Widget, ...] = (
     _w("c.occupancy_class", "Occupancy By Class", "portfolio.overview", "V", "card", (P,), 32),
     _w("c.scorecard", "Enterprise Scorecard", "portfolio.scorecard", "V", "card", (P,), 33),
     _w("c.market", "Market Position", "portfolio.market", "V", "card", PD, 55),
+    _w("c.benchmarks", "Largest Gaps To Benchmark", "portfolio.benchmarks", "V", "card", PD, 34, 8),
     _w("c.reviews", "Ratings And Reviews", "portfolio.reviews", "V", "card", PD, 56),
     _w("c.assets", "Assets", "portfolio.overview", "V", "card", (P,), 36, 12),
     _w("c.valuations", "Debt And Valuations", "portfolio.valuations", "V", "card", (P,), 37),

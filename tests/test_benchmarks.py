@@ -1,4 +1,4 @@
-"""Industry and cohort benchmarks (decision 0040). Every figure carries its source, period
+"""Industry and cohort benchmarks (decision 0042). Every figure carries its source, period
 and confidence; a licensed source loads only once its licence is held; each property is
 measured on the benchmark's own terms; gaps are ranked by what closing them is worth;
 suggestions are advisory and each decision is recorded. Synthetic communities only."""
