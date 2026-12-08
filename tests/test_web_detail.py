@@ -86,7 +86,18 @@ def test_home_sites_list_and_detail_with_the_home_and_neighbours(world):
     assert f"/team/sites/{occupied}" in listing.text
     detail = team.get(f"/team/sites/{occupied}")
     body = text_of(detail.text)
-    assert "The Home" in body and "Serial number" in body and "DEMO" in body
+    assert "The Home" in body and "Serial Number" in body and "DEMO" in body
+    for words in (
+        "Colors and Finishes",
+        "Siding",
+        "Rooms",
+        "Home Details",
+        "Site Details",
+        "Lot Size",
+        "Status History",
+        "standard plan",
+    ):
+        assert words in body, words
     assert 'class="pager"' in detail.text
     assert re.search(r'href="/team/residents/[0-9a-f-]+"', detail.text)
     vacant = q(
@@ -224,3 +235,16 @@ def test_lists_have_a_filter_bar_and_sortable_columns(world):
         assert 'class="filterbar"' in html and 'class="table sortable' in html
         assert 'data-sort="num"' in html and 'href="' + url + '">Reset' in html
     assert team.get("/static/console.js").status_code == 200
+
+
+def test_color_labels_show_on_the_site_list_and_the_household(world):
+    team = client(world, TEAM)
+    labelled = q(
+        world,
+        "SELECT la.record_id FROM governance.label_assignment la WHERE la.record_type = "
+        "'agreement' LIMIT 1",
+    )
+    assert "Collections" in text_of(team.get(f"/team/residents/{labelled}").text)
+    listing = team.get("/team/sites").text
+    assert 'class="lbl"' in listing and "Make Ready" in text_of(listing)
+    assert "style=" not in listing.split('class="lbl"')[1][:200]  # no inline style (CSP)

@@ -44,6 +44,7 @@ from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
+from upp.web.details import labels_for
 
 router = APIRouter(prefix="/team")
 
@@ -438,6 +439,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             d,
             **_base(d, "residents"),
             a=a,
+            labels=labels_for(d, "agreement", [agreement_id]).get(agreement_id, []),
             tz=prop["time_zone"],
             version=version,
             signers=signers,

@@ -1,5 +1,5 @@
 {% extends "team/base.html" %}
-{% from "team/_ui.html" import pct %}
+{% from "team/_ui.html" import pct, labels as show_labels %}
 {% block title %}{{ a.names or a.reference }}{% endblock %}
 {% block main %}
 {% set monthly_safe = monthly if monthly else none %}
@@ -9,7 +9,7 @@
   <div>
     <p class="eyebrow">Household{% if a.site %} · home site {{ a.site }}{% endif %}</p>
     <h1 class="serif">{{ a.names or a.reference }}</h1>
-    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if legal %}<a class="pill urgent" href="#legal">Eviction · {{ stage_words[legal.stage] }}{% if legal.stage == 'hearing_set' %} {{ legal.on_date|day('short') }}{% endif %}</a>{% endif %}{% if promise %}<a class="pill {{ promise_pill[promise.status] }}" href="#promise">{% if promise.status == 'broken' %}Promise broken · {{ promise.promised_on|day('short') }}{% elif promise.status == 'kept' %}Promise kept{% else %}Promised {{ promise.amount|money }} by {{ promise.promised_on|day('short') }}{% endif %}</a>{% endif %}{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span></p>
+    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if legal %}<a class="pill urgent" href="#legal">Eviction · {{ stage_words[legal.stage] }}{% if legal.stage == 'hearing_set' %} {{ legal.on_date|day('short') }}{% endif %}</a>{% endif %}{% if promise %}<a class="pill {{ promise_pill[promise.status] }}" href="#promise">{% if promise.status == 'broken' %}Promise broken · {{ promise.promised_on|day('short') }}{% elif promise.status == 'kept' %}Promise kept{% else %}Promised {{ promise.amount|money }} by {{ promise.promised_on|day('short') }}{% endif %}</a>{% endif %}{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span>{% if labels %}{{ show_labels(labels) }}{% endif %}</p>
   </div>
   <div class="actions no-print">
     <div class="reach" role="group" aria-label="Reach the household">

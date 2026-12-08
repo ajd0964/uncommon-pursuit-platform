@@ -589,3 +589,33 @@ form:has(input[name=method][value=ach]:checked) .cardbox { display: none; }
 .savedcard { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule, #E1DED7); }
 .cardbox .row2 > .field + .field { margin-top: 0; }
 .cardbox .newcard .field + .row2 { margin-top: 18px; }
+
+/* Color labels (decision 0038): the team's own named colors, shown as a dot beside the name so
+   a label reads at a glance without the color carrying meaning alone. */
+.lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 2px 8px 2px 7px; border: 1px solid var(--limestone); border-radius: var(--radius-sm); background: #FFFFFF; color: var(--charcoal); white-space: nowrap; vertical-align: middle; }
+.lbl svg { width: 9px; height: 9px; flex: none; }
+.lbls { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+td .lbls { margin-left: 6px; }
+td .lbl { font-size: 10.5px; padding: 0 6px 0 5px; }
+/* A home's rooms, finishes and more details. */
+.finishes { display: grid; grid-template-columns: 1fr; gap: 20px; }
+@media (min-width: 720px) { .finishes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.finishes h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--label); font-weight: 500; margin: 0 0 8px; }
+.finishes dl { margin: 0; display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 8px 12px; }
+.finishes dt { color: var(--slate); font-size: 14px; }
+.finishes dd { margin: 0; font-size: 14px; font-weight: 500; }
+.finishes dd span { display: block; font-weight: 400; color: var(--slate); font-size: 12.5px; }
+table.rooms { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.rooms th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--label); font-weight: 500; padding: 0 0 6px; border-bottom: 1px solid var(--limestone); }
+table.rooms td { padding: 8px 0; border-bottom: 1px solid var(--limestone); }
+table.rooms .r { text-align: right; font-variant-numeric: tabular-nums; padding-left: 14px; white-space: nowrap; }
+table.rooms tfoot td { font-weight: 600; border-bottom: 0; }
+details.more { border-top: 1px solid var(--limestone); }
+details.more:last-child { border-bottom: 1px solid var(--limestone); }
+details.more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; padding: 12px 0; font-weight: 600; font-size: 14px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary span { color: var(--slate); font-weight: 400; font-size: 12.5px; margin-left: auto; }
+details.more > summary::after { content: "▾"; color: var(--slate); font-size: 11px; margin-left: 10px; transition: transform .15s var(--ease); }
+details.more[open] > summary::after { transform: rotate(180deg); }
+details.more > .facts { padding: 2px 0 16px; }
+.facts dd small { display: block; color: var(--slate); font-weight: 400; font-size: 12.5px; margin-top: 2px; }

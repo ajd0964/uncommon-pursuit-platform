@@ -1049,6 +1049,15 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
                 r for r in rows if needle in r["code"].casefold() or needle in r["names"].casefold()
             ]
         rows.sort(key=lambda r: _site_key(r["code"]))
+        from upp.web.details import labels_for
+
+        site_labels = labels_for(d, "space", [r["id"] for r in rows])
+        household_labels = labels_for(
+            d, "agreement", [r["agreement_id"] for r in rows if r["agreement_id"]]
+        )
+        for r in rows:
+            r["labels"] = site_labels.get(r["id"], [])
+            r["household_labels"] = household_labels.get(r["agreement_id"], [])
         return page(
             request,
             "team/sites.html",
@@ -1105,6 +1114,21 @@ def site_detail(request: Request, space_id: uuid.UUID):
                 s=space_id,
                 h=s["home_id"],
             )
+        from upp.web import details
+
+        site = d.row(
+            "SELECT square_feet, bedrooms, bathrooms, lot_length_ft, lot_width_ft "
+            "FROM inventory.space WHERE id = :s",
+            s=space_id,
+        )
+        home_more = None
+        if home:
+            home_more = {
+                "rooms": details.home_rooms(d, home["id"]),
+                "finishes": details.home_finishes(d, home["id"]),
+                "status": details.statuses(d, "home_status", "home_id", home["id"]),
+                "fields": details.custom_fields(d, "home", home["id"]),
+            }
         history = d.rows(
             "SELECT oc.agreement_id, lower(oc.during) AS from_at, upper(oc.during) AS to_at, "
             "oc.released_at, oc.reason::text AS reason, a.reference, a.status, "
@@ -1142,6 +1166,14 @@ def site_detail(request: Request, space_id: uuid.UUID):
             tz=prop["time_zone"],
             charges=charges,
             home=home,
+            home_more=home_more,
+            site=site,
+            site_status=details.statuses(d, "space_status", "space_id", space_id),
+            site_fields=details.custom_fields(d, "space", space_id),
+            labels=details.labels_for(d, "space", [space_id]).get(space_id, []),
+            household_labels=details.labels_for(
+                d, "agreement", [s["agreement_id"]] if s["agreement_id"] else []
+            ).get(s["agreement_id"], []),
             history=history,
             requests=requests,
             equipment=equipment_at(d, d.team_properties, _today_at(prop), space_id=space_id),

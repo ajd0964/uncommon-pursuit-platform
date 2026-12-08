@@ -1,4 +1,5 @@
 {% extends "team/base.html" %}
+{% from "team/_ui.html" import labels as show_labels %}
 {% block title %}Home Sites{% endblock %}
 {% block main %}
 <header class="head"><div><h1>Home Sites</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div></header>
@@ -23,8 +24,8 @@
   <thead><tr><th data-sort="text">Home site</th><th data-sort="text">Household</th><th data-sort="text">Type</th><th class="r" data-sort="num">Each month</th><th class="r" data-sort="num">Balance</th></tr></thead>
   <tbody>
     {% for r in rows %}
-    <tr class="go"><td><a class="title u-fw-500" href="/team/sites/{{ r.id }}">{{ r.code }}</a></td>
-      <td>{% if r.agreement_id %}<a href="/team/residents/{{ r.agreement_id }}">{{ r.names or r.reference }}</a><span class="muted small"> · {{ status_words[r.status] }}</span>{% else %}<span class="muted">Open</span>{% endif %}</td>
+    <tr class="go"><td><a class="title u-fw-500" href="/team/sites/{{ r.id }}">{{ r.code }}</a>{{ show_labels(r.labels) }}</td>
+      <td>{% if r.agreement_id %}<a href="/team/residents/{{ r.agreement_id }}">{{ r.names or r.reference }}</a><span class="muted small"> · {{ status_words[r.status] }}</span>{{ show_labels(r.household_labels) }}{% else %}<span class="muted">Open</span>{% endif %}</td>
       <td class="muted">{{ r.kind }}</td>
       <td class="r num" data-v="{{ r.monthly or 0 }}">{{ r.monthly|money if r.monthly else '' }}</td>
       <td class="r num" data-v="{{ r.balance or 0 }}">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="neg">({{ (-r.balance)|money }})</span>{% endif %}</td></tr>

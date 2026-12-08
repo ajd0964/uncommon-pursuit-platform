@@ -1,4 +1,5 @@
 {% extends "team/base.html" %}
+{% from "team/_ui.html" import labels as show_labels, more_details %}
 {% block title %}Home Site {{ s.code }}{% endblock %}
 {% block main %}
 <div class="row">
@@ -11,7 +12,8 @@
 <header class="record-head">
   <p class="eyebrow">Home site · {{ s.kind }}</p>
   <h1>{{ s.code }}</h1>
-  <p class="sub">{% if s.agreement_id %}<span class="pill dark">Occupied</span><span>{{ s.names or s.reference }}</span>{% else %}<span class="pill line">Open</span><span>Ready for a new household</span>{% endif %}</p>
+  <p class="sub">{% if s.agreement_id %}<span class="pill dark">Occupied</span><span>{{ s.names or s.reference }}</span>{% else %}<span class="pill line">Open</span><span>Ready for a new household</span>{% endif %}{% if site_status.current.readiness %}<span>{{ site_status.current.readiness.status }}</span>{% endif %}</p>
+  {% if labels %}<p class="u-mt-8px">{{ show_labels(labels) }}</p>{% endif %}
 </header>
 
 <div class="grid main-side">
@@ -22,6 +24,7 @@
         <span class="eyebrow">Household</span>
         <span class="title u-fs-19px u-mt-6px">{{ s.names or s.reference }}</span>
         <span class="meta">{{ status_words[s.status] }} · Lease {{ s.reference }}{% if s.lower_at %} · since {{ s.lower_at|day }}{% endif %}</span>
+        {% if household_labels %}<span class="u-mt-6px">{{ show_labels(household_labels) }}</span>{% endif %}
       </span>
       <span class="end"><span class="chev"></span></span>
     </a>
@@ -32,15 +35,21 @@
     <div>
       <h2 class="u-mb-10px">The Home</h2>
       {% if home %}
+      {% set hs = home_more.status.current %}
       <div class="card">
+        {% if hs %}<p class="facts-line u-mb-10px">{% for track in ['condition', 'title', 'ownership'] %}{% if hs[track] %}<span class="pill">{{ home_more.status.words[track] }} · {{ hs[track].status }}</span>{% endif %}{% endfor %}</p>{% endif %}
         <dl class="facts three">
-          <div><dt>Manufacturer</dt><dd>{{ home.manufacturer or 'Not recorded' }}</dd></div>
-          <div><dt>Model year</dt><dd>{{ home.model_year or 'Not recorded' }}</dd></div>
-          <div><dt>Serial number</dt><dd>{{ home.serial_number }}</dd></div>
-          <div><dt>Owner</dt><dd>{{ home.owner or 'Not recorded' }}</dd></div>
-          <div><dt>HUD labels</dt><dd>{{ home.hud_labels|join(', ') if home.hud_labels else 'Not recorded' }}</dd></div>
-          <div><dt>Title</dt><dd>{% if home.title_number %}{{ home.title_state }} {{ home.title_number }}{% else %}Not recorded{% endif %}</dd></div>
-          <div><dt>On this site since</dt><dd>{{ home.valid.lower|day }}</dd></div>
+          <div><dt>Model</dt><dd{% if not home.model_name %} class="muted"{% endif %}>{{ home.model_name or 'Not recorded' }}{% if home.model_number %}<small>{{ home.model_number }}</small>{% endif %}</dd></div>
+          <div><dt>Manufacturer</dt><dd{% if not home.manufacturer %} class="muted"{% endif %}>{{ home.manufacturer or 'Not recorded' }}</dd></div>
+          <div><dt>Model Year</dt><dd{% if not home.model_year %} class="muted"{% endif %}>{{ home.model_year or 'Not recorded' }}{% if home.manufactured_on %}<small>Built {{ home.manufactured_on|day }}</small>{% endif %}</dd></div>
+          <div><dt>Size</dt><dd{% if not (home.width_ft or home.square_feet) %} class="muted"{% endif %}>{% if home.width_ft and home.length_ft %}{{ '%g'|format(home.width_ft) }} × {{ '%g'|format(home.length_ft) }} ft{% elif not home.square_feet %}Not recorded{% endif %}{% if home.square_feet %}<small>{{ '{:,}'.format(home.square_feet) }} sq ft</small>{% endif %}</dd></div>
+          <div><dt>Bedrooms and Baths</dt><dd{% if home.bedrooms is none %} class="muted"{% endif %}>{% if home.bedrooms is not none %}{{ home.bedrooms }} bed · {{ '%g'|format(home.bathrooms) if home.bathrooms is not none else '?' }} bath{% else %}Not recorded{% endif %}</dd></div>
+          <div><dt>Serial Number</dt><dd{% if not home.serial_number %} class="muted"{% endif %}>{{ home.serial_number or 'Not recorded' }}</dd></div>
+          <div><dt>HUD Labels</dt><dd{% if not home.hud_labels %} class="muted"{% endif %}>{{ home.hud_labels|join(', ') if home.hud_labels else 'Not recorded' }}</dd></div>
+          <div><dt>Title</dt><dd{% if not home.title_number %} class="muted"{% endif %}>{% if home.title_number %}{{ home.title_state or '' }} {{ home.title_number }}{% else %}Not recorded{% endif %}</dd></div>
+          <div><dt>Owner</dt><dd{% if not home.owner %} class="muted"{% endif %}>{{ home.owner or 'Not recorded' }}</dd></div>
+          <div><dt>Asset Tag</dt><dd{% if not home.asset_tag %} class="muted"{% endif %}>{{ home.asset_tag or 'None' }}</dd></div>
+          <div><dt>On This Site Since</dt><dd>{{ home.valid.lower|day }}</dd></div>
         </dl>
       </div>
       {% else %}
@@ -48,22 +57,66 @@
       {% endif %}
     </div>
 
+    {% if home %}
+    <div id="finishes">
+      <h2 class="u-mb-10px">Colors and Finishes</h2>
+      {% if home_more.finishes.exterior or home_more.finishes.interior %}
+      <div class="card finishes">
+        {% for side, title in [('exterior', 'Outside'), ('interior', 'Inside')] %}
+        <div>
+          <h3>{{ title }}</h3>
+          {% if home_more.finishes[side] %}
+          <dl>{% for f in home_more.finishes[side] %}<dt>{{ f.surface }}</dt><dd>{{ f.color or f.detail }}{% if f.color and f.detail %}<span>{{ f.detail }}</span>{% endif %}</dd>{% endfor %}</dl>
+          {% else %}<p class="muted small">Nothing recorded.</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="muted">No colors or finishes recorded for this home.</p>{% endif %}
+    </div>
+
+    <div id="rooms">
+      <h2 class="u-mb-10px">Rooms</h2>
+      {% if home_more.rooms %}
+      <div class="card">
+        <table class="rooms">
+          <thead><tr><th>Room</th><th class="r">Length × Width</th><th class="r">Area</th></tr></thead>
+          <tbody>{% for r in home_more.rooms %}<tr><td>{{ r.name }}</td><td class="r">{{ '%g'|format(r.length_ft) }} × {{ '%g'|format(r.width_ft) }} ft</td><td class="r">{{ '%g'|format(r.area_sqft) }} sq ft</td></tr>{% endfor %}</tbody>
+          <tfoot><tr><td>Measured Rooms</td><td></td><td class="r">{{ '%g'|format(home_more.rooms|sum(attribute='area_sqft')) }} sq ft</td></tr></tfoot>
+        </table>
+      </div>
+      {% else %}<p class="muted">This home's rooms have not been measured.</p>{% endif %}
+      <p class="u-mt-8px"><a class="link small" href="/team/unit-types/{{ s.kind_id }}">The {{ s.kind }} standard plan</a></p>
+    </div>
+
+    {% if home_more.fields %}
+    <div id="home-details">
+      <h2 class="u-mb-6px">Home Details</h2>
+      {{ more_details(home_more.fields) }}
+    </div>
+    {% endif %}
+    {% endif %}
+
     <div>
       <h2 class="u-mb-10px">Rules and Compliance</h2>
       <div class="card quiet"><p class="muted">No violations or notices recorded for this site. Community rule notices, inspections and their follow-up will be kept here, one record each, with the date resolved.</p></div>
     </div>
 
+    {% if site_fields %}
+    <div id="site-details">
+      <h2 class="u-mb-6px">Site Details</h2>
+      {{ more_details(site_fields) }}
+    </div>
+    {% endif %}
+
     <div>
       <h2 class="u-mb-10px">History</h2>
       {% if history %}
-      <ol class="timeline">
+      <ul class="list flush">
         {% for h in history %}
-        <li class="{{ 'now' if not h.released_at and (h.to_at is none) else '' }}">
-          {% if h.agreement_id %}<a class="title" href="/team/residents/{{ h.agreement_id }}">{{ h.names or h.reference }}</a>{% else %}<span class="title">{{ h.reason|replace('_', ' ')|capitalize }}</span>{% endif %}
-          <span class="meta">{{ h.from_at|day }}{% if h.released_at %} to {{ h.released_at|day }}{% elif h.to_at %} to {{ h.to_at|day }}{% else %} to today{% endif %}{% if h.reference %} · Lease {{ h.reference }}{% endif %}</span>
-        </li>
+        <li>{% if h.agreement_id %}<a class="item" href="/team/residents/{{ h.agreement_id }}">{% else %}<span class="item">{% endif %}<span class="what"><span class="title">{% if h.agreement_id %}{{ h.names or h.reference }}{% else %}{{ h.reason|replace('_', ' ')|capitalize }}{% endif %}</span>
+          <span class="meta">{{ h.from_at|day }}{% if h.released_at %} to {{ h.released_at|day }}{% elif h.to_at %} to {{ h.to_at|day }}{% else %} to today{% endif %}{% if h.reference %} · Lease {{ h.reference }}{% endif %}</span></span>{% if h.agreement_id %}<span class="end"><span class="chev"></span></span></a>{% else %}</span>{% endif %}</li>
         {% endfor %}
-      </ol>
+      </ul>
       {% else %}<p class="muted">No household has held this site on the platform.</p>{% endif %}
     </div>
 
@@ -104,8 +157,22 @@
         <div><dt>Status</dt><dd>{{ 'Occupied' if s.agreement_id else 'Open' }}</dd></div>
         <div><dt>Home</dt><dd{% if not home %} class="muted"{% endif %}>{% if home %}{{ 'Community-owned' if home.owner_entity_id else ('Resident-owned' if home.owner_party_id else 'Owner not recorded') }}{% else %}None on record{% endif %}</dd></div>
         <div><dt>Since</dt><dd{% if not s.lower_at %} class="muted"{% endif %}>{{ s.lower_at.year if s.lower_at else 'Open' }}</dd></div>
+        <div><dt>Lot Size</dt><dd{% if not site.lot_length_ft %} class="muted"{% endif %}>{% if site.lot_length_ft and site.lot_width_ft %}{{ '%g'|format(site.lot_width_ft) }} × {{ '%g'|format(site.lot_length_ft) }} ft{% else %}Not recorded{% endif %}</dd></div>
+        <div><dt>Readiness</dt><dd{% if not site_status.current.readiness %} class="muted"{% endif %}>{{ site_status.current.readiness.status if site_status.current.readiness else 'Not recorded' }}</dd></div>
+        <div><dt>Classification</dt><dd{% if not site_status.current.classification %} class="muted"{% endif %}>{{ site_status.current.classification.status if site_status.current.classification else 'Not recorded' }}</dd></div>
+        {% if site.square_feet %}<div><dt>Square Feet</dt><dd>{{ '{:,}'.format(site.square_feet) }}</dd></div>{% endif %}
       </dl>
     </div>
+    {% if site_status.history or (home and home_more.status.history) %}
+    <div class="card quiet">
+      <p class="eyebrow">Status History</p>
+      <ul class="list flush u-mt-6px">
+        {% for h in ((home_more.status.history if home else [])|list + site_status.history|list)|sort(attribute='since', reverse=True) %}
+        <li class="item u-minh-44px u-p-10px-0"><span class="what"><span class="title">{{ h.status }}</span><span class="meta">{{ site_status.words[h.track] }} · {{ h.since|day('short') }}{% if h.until %} to {{ h.until|day('short') }}{% endif %}{% if h.note %} · {{ h.note }}{% endif %}</span></span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}
