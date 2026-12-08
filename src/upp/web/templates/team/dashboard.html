@@ -1,5 +1,6 @@
 {% extends "team/base.html" %}
 {% from "team/_ui.html" import pct, whole, bar %}
+{% from "team/_amenity.html" import reach as amenity_reach %}
 {% block title %}My Dashboard{% endblock %}
 {% macro reach(r, who) -%}
 <span class="reach" role="group" aria-label="Reach {{ who }}">
@@ -91,6 +92,10 @@
     {% elif w.key == 'c.recovery' %}
       {% if c.rows %}<ul class="signals">{% for r in c.rows %}<li><span class="pill attn">Open</span><a href="/team/requests/{{ r.issue_id }}"><b>{{ r.summary }}</b><span class="mini">Recovery opened {{ r.opened_at|day('short') }}; satisfaction not yet confirmed</span></a><span></span></li>{% endfor %}</ul>
       {% else %}<p class="pbody">No recovery open.</p>{% endif %}
+    {% elif w.key == 'c.amenities' %}
+      {% if c.deposits_due %}<p class="pbody mini"><a href="/team/amenities?show=deposits">{{ c.deposits_due }} deposit{{ 's' if c.deposits_due != 1 else '' }} to settle</a></p>{% endif %}
+      {% if c.rows %}<ul class="contacts">{% for b in c.rows %}<li><a href="/team/amenities/bookings/{{ b.id }}"><b>{{ b.amenity }}</b><span class="mini">{{ b.when }} · {{ b.holder }}{% if b.home_site %} · Site {{ b.home_site }}{% endif %}</span></a>{{ amenity_reach(b) }}</li>{% endfor %}</ul>
+      {% else %}<p class="pbody">No amenity bookings ahead.</p>{% endif %}
     {% endif %}
   </section>
 {% endfor %}

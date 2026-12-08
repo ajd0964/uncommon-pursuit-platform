@@ -497,3 +497,47 @@ def test_resident_rents_a_storage_unit(world):
     mine = c.get("/amenities").text
     assert "Storage Units · STOR-" in mine and "$45.00 a month" in mine
     assert "Cancel</button>" not in mine.split("Storage Units")[1].split("</li>")[0]
+
+
+def test_amenities_follow_the_role_on_the_rail_the_route_and_the_dashboard(world):
+    def swap(cx, a, b):
+        cx.execute(
+            text(
+                "UPDATE access.assignment SET role_id = (SELECT id FROM access.role "
+                "WHERE key = :b) WHERE role_id = (SELECT id FROM access.role WHERE key = :a)"
+            ),
+            {"a": a, "b": b},
+        )
+
+    def enable(cx, on):
+        cx.execute(
+            text(
+                "UPDATE access.grant SET enabled = :on WHERE feature_key = 'service.amenities' "
+                "AND role_id = (SELECT id FROM access.role WHERE key = 'community_ambassador')"
+            ),
+            {"on": on},
+        )
+
+    with world["plain"].begin() as cx:
+        swap(cx, "property_manager", "community_ambassador")
+    try:
+        c = client(world)
+        page = c.get("/team/dashboard")
+        assert page.status_code == 200
+        assert "Amenity Bookings Today" in page.text and 'id="w-c-amenities"' in page.text
+        card = page.text.split('id="w-c-amenities"')[1].split("</section>")[0]
+        assert "New Booking" in card and "not on the dashboard yet" not in card
+        assert "/team/amenities/bookings/" in card or "No amenity bookings ahead." in card
+        assert 'href="/team/amenities"' in c.get("/team/residents").text
+        with world["plain"].begin() as cx:
+            enable(cx, False)
+        try:
+            assert 'href="/team/amenities"' not in c.get("/team/residents").text
+            assert c.get("/team/amenities").status_code == 403
+            assert "Amenity Bookings" not in c.get("/team/dashboard").text
+        finally:
+            with world["plain"].begin() as cx:
+                enable(cx, True)
+    finally:
+        with world["plain"].begin() as cx:
+            swap(cx, "community_ambassador", "property_manager")
