@@ -1,4 +1,4 @@
-# 0044. Industry and cohort benchmarks, variance and suggested improvements
+# 0048. Industry and cohort benchmarks, variance and suggested improvements
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: the owner's direction of 2026-12-08, and the benchmark source research of
 
 ## Decision
 
-1. **Every benchmark figure is a dated, sourced reading** (migration 0041, schema `benchmark`, `upp.benchmark`). A reading names its source, metric, asset class (or all), region (US or a state), size band, statistic (median, mean, top or bottom quartile), value, the publisher's period, the day published, a citation (report, table or page) and a confidence: Confirmed (read from the source), Reported (secondhand) or Synthetic (demonstration). Peer figures the platform computes are marked Derived. Readings are never changed; a correction is a new reading. A figure with no citation, a future publication date or a value outside its metric's range is refused.
+1. **Every benchmark figure is a dated, sourced reading** (migration 0043, schema `benchmark`, `upp.benchmark`). A reading names its source, metric, asset class (or all), region (US or a state), size band, statistic (median, mean, top or bottom quartile), value, the publisher's period, the day published, a citation (report, table or page) and a confidence: Confirmed (read from the source), Reported (secondhand) or Synthetic (demonstration). Peer figures the platform computes are marked Derived. Readings are never changed; a correction is a new reading. A figure with no citation, a future publication date or a value outside its metric's range is refused.
 2. **Sources are on file with their terms.** The sources the research found are loaded with the migration, with their links, licence terms and cost as their pages stated them. A licensed source starts not held; its figures are refused, by the service and by a database trigger, until someone marks the licence held. Buying a licence is the owner's decision.
 3. **Metrics are defined on the platform's terms** (`upp.benchmark.metrics`): occupancy, average rent, NOI margin, opex per unit in total and by line (payroll, management fee, repairs and maintenance, utilities, insurance, real estate taxes, marketing, contract services, administrative, other), turnover, delinquency, response time, review rating, and ADR and RevPAR for hospitality. Each property's own figure is measured from its records exactly as the definition says; a metric it cannot yet measure says what it is waiting for and is never shown as zero.
 4. **Three benchmarks per metric.** Industry: the most specific fresh reading on file (asset class, then region, then size band; latest period among equals). Peer cohort: the median of the other properties of the same class in view. Local market: the property's comp set (decision 0035), for occupancy and rent.

@@ -334,7 +334,7 @@ def c_legal(f: Figures):
 
 
 def c_benchmarks(f: Figures):
-    """The largest gaps to benchmark in scope (decision 0044), one line per gap."""
+    """The largest gaps to benchmark in scope (decision 0048), one line per gap."""
     from upp.benchmark import service as bench
     from upp.web.team_portfolio import UNIT_TYPES
 

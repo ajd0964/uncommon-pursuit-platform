@@ -1,4 +1,4 @@
-"""Industry and cohort benchmarks (decision 0044).
+"""Industry and cohort benchmarks (decision 0048).
 
 Every benchmark figure the platform compares against is a dated reading that names its
 source, the period the publisher measured, the day it was published, the asset class,
@@ -11,15 +11,15 @@ they carry no row-level policy. benchmark.decision records what a person decided
 suggested improvement at one property and is scoped to the team's properties like every
 other property record.
 
-Revision ID: 0041
-Revises: 0040
+Revision ID: 0043
+Revises: 0042
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0041"
-down_revision = "0040"
+revision = "0043"
+down_revision = "0042"
 branch_labels = None
 depends_on = None
 
@@ -172,6 +172,14 @@ def upgrade() -> None:
         USING (true) WITH CHECK (true);
     """
     )
+    # Benchmarks join the access catalog, and the starting roles that hold them get them
+    # (decision 0040 convention).
+    from upp.access.store import grant_new_feature, sync_catalog
+
+    conn = op.get_bind()
+    sync_catalog(conn)
+    grant_new_feature(conn, "portfolio.benchmarks")
+    grant_new_feature(conn, "portfolio.benchmark_sources")
 
 
 def downgrade() -> None:

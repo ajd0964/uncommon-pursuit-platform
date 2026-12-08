@@ -1,1 +1,1 @@
-"""Industry and cohort benchmarks (decision 0044)."""
+"""Industry and cohort benchmarks (decision 0048)."""
