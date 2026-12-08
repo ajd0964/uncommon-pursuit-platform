@@ -1,0 +1,75 @@
+{% extends "team/base.html" %}
+{% block title %}{{ t.subject }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/inbox">Email</a><span>/</span><span aria-current="page">{{ t.subject|truncate(60) }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Email · {{ t.mailbox_label }} · {{ t.mailbox_address }}</p>
+    <h1 class="serif">{{ t.subject }}</h1>
+    <p class="facts-line"><span><span class="pill {{ 'attn' if t.status == 'open' else ('ok' if t.status == 'closed' else '') }}">{{ statuses[t.status] }}</span></span><span>{% if t.person %}{{ t.person }} · {{ kinds[t.record_kind] }}{% else %}<span class="pill attn">Not filed</span>{% endif %}</span><span><b>{{ t.messages }}</b> message{{ '' if t.messages == 1 else 's' }}</span><span>{{ 'Assigned to ' ~ t.assignee_name if t.assignee_name else 'Not assigned' }}</span></p>
+  </div>
+  <div class="actions">{% if t.agreement_id %}<a class="btn small quiet" href="/team/residents/{{ t.agreement_id }}">Household</a>{% endif %}<a class="btn small quiet" href="#reply">Reply</a></div>
+</header>
+<div class="cols c-main-rail">
+  <div class="colstack">
+    {% for i in items %}
+    {% if i.item == 'email' %}
+    <section class="pcard mail{{ ' out' if i.direction == 'out' }}">
+      <header><h2>{{ i.from_name or i.from_address }}</h2><span class="mini">{{ 'to ' ~ i.to_addresses|join(', ') if i.to_addresses else '' }}{% if i.cc_addresses %} · cc {{ i.cc_addresses|join(', ') }}{% endif %}</span><span class="sp"></span><span class="mini">{{ i.at|clock(tz) }}</span>{% if i.direction == 'out' %} <span class="pill {{ 'ok' if i.status in ('sent', 'delivered') else ('attn' if i.status in ('suppressed', 'failed') else '') }}">{{ {'logged': 'Logged, not sent', 'sent': 'Sent', 'delivered': 'Delivered', 'failed': 'Failed', 'suppressed': 'Not sent'}[i.status] }}</span>{% endif %}</header>
+      <div class="pbody"><pre class="mail-body">{{ i.body }}</pre>
+        {% if i.status in ('suppressed', 'failed') and i.status_reason %}<p class="note guidance small">{{ i.status_reason }}</p>{% endif %}
+        {% if i.html_received %}<p class="mini">Shown as plain text; the sender's formatting is not displayed in the console.</p>{% endif %}
+        {% if i.files %}<ul class="files">{% for f in i.files %}<li><a class="link" href="/team/inbox/files/{{ f.id }}">{{ f.filename }}</a> <span class="mini">{{ size(f.size) }}</span></li>{% endfor %}</ul>{% endif %}
+        {% if i.signature_name %}<p class="mini">Signature: {{ i.signature_name }}{% if i.signature_retired %} (since replaced){% endif %}</p>{% endif %}
+      </div>
+    </section>
+    {% else %}
+    <section class="pcard note-card"><header><h2>Internal Note</h2><span class="mini">{{ i.who }} · only the team sees this</span><span class="sp"></span><span class="mini">{{ i.at|clock(tz) }}</span></header><p class="pbody">{{ i.body }}</p></section>
+    {% endif %}
+    {% endfor %}
+    <section class="pcard" id="reply">
+      <header><h2>Reply</h2><span class="mini">From {{ t.mailbox_address }} with your signature</span></header>
+      {% if not live %}<p class="pbody note small">Email keys are not set yet. The reply is written on the thread but not sent.</p>{% endif %}
+      <form class="pbody" method="post" action="/team/inbox/{{ t.id }}/reply" enctype="multipart/form-data">{% include "team/_csrf.html" %}
+        <div class="cols c2"><label class="field"><span class="label">To</span><input class="input" name="to" value="{{ reply_to or '' }}" autocomplete="off"></label>
+        <label class="field"><span class="label">Cc</span><input class="input" name="cc" autocomplete="off"></label></div>
+        <label class="field"><span class="label">Message</span><textarea class="textarea" name="body" rows="8" required></textarea></label>
+        {% if signature %}<pre class="sig mini">-- 
+{{ signature }}</pre>{% endif %}
+        <div class="cols c2"><label class="field"><span class="label">Attachments</span><input class="input" type="file" name="files" multiple></label>
+        <label class="field"><span class="label">About</span><select class="select" name="purpose"><option value="account">Account and service</option><option value="legal">Required notice</option></select></label></div>
+        <div class="field"><button class="btn small" type="submit">Send Reply</button></div>
+      </form>
+    </section>
+    <section class="pcard">
+      <header><h2>Add An Internal Note</h2><span class="mini">Never sent</span></header>
+      <form class="pbody" method="post" action="/team/inbox/{{ t.id }}/note">{% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Note</span><textarea class="textarea" name="body" rows="3" required></textarea></label>
+        <div class="field"><button class="btn small quiet" type="submit">Save Note</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Conversation</h2></header>
+      <form class="pbody" method="post" action="/team/inbox/{{ t.id }}/status">{% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Status</span><select class="select" name="status">{% for k, l in statuses.items() %}<option value="{{ k }}" {% if t.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label class="field"><span class="label">Assigned To</span><select class="select" name="assignee"><option value="">Nobody</option>{% for p in team %}<option value="{{ p.id }}" {% if t.assignee == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
+        <div class="field"><button class="btn small quiet" type="submit">Save</button></div>
+      </form>
+    </section>
+    {% if not t.party_id %}
+    <section class="pcard">
+      <header><h2>File This Conversation</h2></header>
+      <form class="pbody" method="post" action="/team/inbox/{{ t.id }}/file">{% include "team/_csrf.html" %}
+        {% for w in who %}<label class="u-d-block"><input type="radio" name="who" value="{{ w.kind }}:{{ w.party_id }}{% if w.agreement_id %}:{{ w.agreement_id }}{% endif %}" {% if loop.first %}checked{% endif %}> {{ w.name }} <span class="mini">· {{ kinds[w.kind] }}</span></label>{% endfor %}
+        <label class="u-d-block"><input type="radio" name="who" value="new" {% if not who %}checked{% endif %}> A new prospect</label>
+        <div class="cols c2 u-mt-6px"><label class="field"><span class="label">First Name</span><input class="input" name="given" autocomplete="off"></label>
+        <label class="field"><span class="label">Last Name</span><input class="input" name="family" autocomplete="off"></label></div>
+        <div class="field"><button class="btn small" type="submit">File</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

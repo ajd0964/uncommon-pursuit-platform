@@ -102,7 +102,7 @@
   <section class="pcard">
     <header><h2>Vendor</h2></header>
     <div class="pbody"><p><a class="n" href="/team/vendors/{{ o.vendor_id }}">{{ o.vendor }}</a></p>
-      <div class="actions">{% if o.vendor_phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ o.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ o.vendor_phone|dial }}">Text</a>{% endif %}{% if o.vendor_email %}<a class="btn small quiet" href="mailto:{{ o.vendor_email }}?subject={{ o.number|urlencode }}">Email</a>{% endif %}{% if not o.vendor_phone and not o.vendor_email %}<span class="mini">No phone or email on file</span>{% endif %}</div>
+      <div class="actions">{% if o.vendor_phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ o.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ o.vendor_phone|dial }}">Text</a>{% endif %}{% if o.vendor_email %}<a class="btn small quiet" href="/team/inbox/new?to={{ o.vendor_email|urlencode }}&amp;subject={{ o.number|urlencode }}">Email</a>{% endif %}{% if not o.vendor_phone and not o.vendor_email %}<span class="mini">No phone or email on file</span>{% endif %}</div>
       {% if o.note %}<p class="mini u-mt-10px">{{ o.note }}</p>{% endif %}</div>
   </section>
   {% if receipts %}

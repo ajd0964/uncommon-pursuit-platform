@@ -236,11 +236,13 @@ def messages_for(s: Session, agreement_id: uuid.UUID, limit: int = 400) -> list[
         for r in s.execute(
             text(
                 "SELECT m.*, concat_ws(' ', p.given_name, p.family_name) AS person, "
-                "l.recording_id, l.words AS heard, l.through_platform "
+                "l.recording_id, l.words AS heard, l.through_platform, e.thread_id "
                 "FROM comms.message m LEFT JOIN identity.party p ON p.id = m.party_id "
                 "LEFT JOIN comms.call_log l ON l.id = m.id "
+                "LEFT JOIN comms.email e ON e.message_id = m.id "
                 "WHERE (m.agreement_id = :a OR m.id IN (SELECT f.message_id FROM "
-                "comms.call_filing f WHERE f.agreement_id = :a)) "
+                "comms.call_filing f WHERE f.agreement_id = :a) OR e.thread_id IN (SELECT "
+                "t.id FROM comms.email_thread t WHERE t.agreement_id = :a)) "
                 "ORDER BY m.created_at DESC, m.id DESC LIMIT :n"
             ),
             {"a": agreement_id, "n": limit},

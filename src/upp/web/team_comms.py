@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy import text
 
+from upp.comms import email as email_client
 from upp.comms.broadcast import audience, broadcasts, preview, send_broadcast, streets
 from upp.comms.providers import Sender, configured, twilio_request_is_genuine
 from upp.comms.service import (
@@ -100,6 +101,28 @@ async def message(request: Request, agreement_id: uuid.UUID):
         if purpose == "community":
             purpose = "account"  # one-to-one messages are about the account
         _as(d)
+        if form.get("channel") == "email" and email_client.mailbox(d.session, a["property_id"]):
+            # Email from the household goes through the email client, so replies thread
+            # back to it and it carries the central signature (decision 0053).
+            try:
+                with d.session.begin_nested():
+                    sent = email_client.send(
+                        d.session,
+                        sender(request),
+                        property_id=a["property_id"],
+                        by_party=d.party_id,
+                        subject=form.get("subject", ""),
+                        body=form.get("body", ""),
+                        party_id=pid,
+                        agreement_id=agreement_id,
+                        kind="resident",
+                        purpose=purpose if purpose in ("account", "legal") else "account",
+                    )
+            except Refused as refused:
+                key = {"email_empty": "message_empty", "email_subject": "message_subject"}
+                return go(back + "#messages", key.get(str(refused), "message_incomplete"))
+            done = {"sent": "message_sent", "logged": "message_logged", "failed": "message_failed"}
+            return go(back, done.get(sent.status, "message_suppressed"))
         try:
             with d.session.begin_nested():
                 r = send(
