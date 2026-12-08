@@ -30,6 +30,7 @@ from upp.web import (
     team_assets,
     team_collections,
     team_comms,
+    team_dashboard,
     team_detail,
     team_frontdesk,
     team_ledger,
@@ -146,6 +147,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         return {"ok": True}
 
     app.include_router(team_access.router)
+    app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)
