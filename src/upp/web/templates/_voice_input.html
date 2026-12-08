@@ -1,0 +1,9 @@
+{# A voice note field (decision 0048): Record where the browser can, a recording file elsewhere. #}
+<div class="voicebox" data-voice>
+  <button type="button" class="btn small quiet voicerec" hidden>Record a voice note</button>
+  <span class="voicestate small muted" aria-live="polite"></span>
+  <audio controls hidden></audio>
+  <label class="voicepick small"><span class="muted">Or choose a recording</span>
+    <input type="file" name="voice" accept="audio/*"></label>
+  <input type="hidden" name="voice_seconds" value="">
+</div>

@@ -13,10 +13,13 @@
     </div>
   </fieldset>
   <label class="field"><span class="label">Tell us what's happening</span>
-    <textarea class="textarea" name="their_words" required placeholder="The kitchen faucet has been dripping since this morning."></textarea>
-    {% if problem == 'words' %}<span class="note guidance u-d-block u-mt-10px" role="alert">A few words help us bring the right tools the first time.</span>{% endif %}</label>
+    <textarea class="textarea" name="their_words" placeholder="The kitchen faucet has been dripping since this morning."></textarea>
+    <span class="hint">Or say it in a voice note below. We keep the recording and write out its words beside it.</span>
+    {% if problem == 'words' %}<span class="note guidance u-d-block u-mt-10px" role="alert">A few words or a voice note help us bring the right tools the first time.</span>{% endif %}</label>
   <label class="field"><span class="label">Photos, if they help <small class="muted">(up to three)</small></span>
     <input class="input" type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/heic" multiple capture="environment"></label>
+  <div class="field"><span class="label">Voice note, if it's easier to say</span>
+    {% include "_voice_input.html" %}</div>
   {% include "resident/_access_fields.html" %}
   <p class="muted small">If anyone is in danger, call 911 first.</p>
   <button class="btn block" type="submit">Send request</button>

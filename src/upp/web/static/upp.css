@@ -646,3 +646,14 @@ ul.busy { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.6; }
 /* A resident's own photos on a request (decision 0048). */
 .thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
 .thumbs img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--rule, #E4E0D8); display: block; }
+/* Voice notes (decision 0048). */
+.voicebox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.voicebox audio { width: 100%; max-width: 360px; height: 36px; }
+.voicebox .voicepick { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.voicebox .voicerec.recording { background: #8A1C1C; color: #FFFFFF; border-color: #8A1C1C; }
+.voicenotes { list-style: none; margin: 0; padding: 0; }
+.voicenotes > li { padding: 10px 0; border-bottom: 1px solid var(--rule, #E4E0D8); }
+.voicenotes > li:last-child { border-bottom: 0; }
+.voicenotes audio { width: 100%; max-width: 420px; height: 36px; display: block; margin: 6px 0; }
+.voicenotes .heard { margin: 4px 0 0; line-height: 1.5; white-space: pre-line; }
+.voicenotes .waiting { font-style: italic; }

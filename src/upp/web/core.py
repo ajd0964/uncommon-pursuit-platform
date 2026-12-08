@@ -281,10 +281,23 @@ FLASHES: dict[str, tuple[str, str]] = {
     ),
     "reported_some": (
         "guidance",
-        "We have your request. One photo could not be added: photos are JPEG, PNG, WebP or "
-        "HEIC, up to 15 MB, and three at most.",
+        "We have your request. One file could not be added: photos are JPEG, PNG, WebP or "
+        "HEIC up to 15 MB, voice notes up to 25 MB, three of each.",
     ),
     "details_saved": ("ok", "Thank you. The technician will see this before they arrive."),
+    "attached": ("ok", "Saved to your request. The team will see it right away."),
+    "attached_some": (
+        "guidance",
+        "Saved what we could. One file could not be added: photos are JPEG, PNG, WebP or "
+        "HEIC up to 15 MB, voice notes up to 25 MB, three of each.",
+    ),
+    "voice_saved": ("ok", "Voice note saved to the request."),
+    "voice_refused": (
+        "guidance",
+        "That recording could not be saved. Voice notes are WebM, Ogg, MP4, M4A, AAC, MP3 or "
+        "WAV, up to 25 MB.",
+    ),
+    "transcript_saved": ("ok", "Transcript saved beside the recording."),
     "reported_photo_refused": (
         "guidance",
         "Request recorded with its clock. The photo could not be saved: photos are "

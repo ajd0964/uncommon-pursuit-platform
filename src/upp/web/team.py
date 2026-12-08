@@ -44,7 +44,11 @@ from upp.receivables.methods import ALSO_ACCEPTED as PAY_ALSO
 from upp.receivables.methods import METHODS as PAY_METHODS
 from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
+from upp.service import field as fs
+from upp.service.access import photos as issue_photos
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.service.voice import VoiceRefused, add_voice, seconds_of, type_transcript
+from upp.service.voice import notes as voice_notes
 from upp.survey.poll import mine as polls_for
 from upp.survey.service import follow_ups as survey_follow_ups
 from upp.web.core import SCOPE_COOKIE, Door, door, form_of, go, page
@@ -870,7 +874,69 @@ def request_detail(request: Request, issue_id: uuid.UUID):
             kind_words=KIND_WORDS,
             acc=access_now(d.session, issue_id),
             sent=fs_visit(d.session, issue_id).sent,
+            voices=voice_notes(d.session, issue_id),
+            shots=issue_photos(d.session, issue_id),
         )
+
+
+@router.post("/requests/{issue_id}/attach")
+async def request_attach(request: Request, issue_id: uuid.UUID):
+    """A photo or voice note from the console (decision 0048)."""
+    with team_door(request) as d:
+        await form_of(request, d)
+        if not d.row(REQUEST_SQL + " AND i.id = :i", p=d.team_properties, i=issue_id):
+            raise HTTPException(404)
+        raw = await request.form()
+        done = None
+        photo, voice = raw.get("photo"), raw.get("voice")
+        try:
+            if photo is not None and not isinstance(photo, str) and photo.filename:
+                with d.session.begin_nested():
+                    fs.add_photo(
+                        d.session,
+                        issue_id,
+                        stage=raw.get("stage") if raw.get("stage") == "after" else "before",
+                        content=await photo.read(),
+                        media_type=(photo.content_type or "").lower(),
+                        by_party=d.party_id,
+                    )
+                done = "photo_saved"
+        except ValueError:
+            return go(f"/team/requests/{issue_id}", "photo_refused")
+        try:
+            if voice is not None and not isinstance(voice, str) and voice.filename:
+                with d.session.begin_nested():
+                    add_voice(
+                        d.session,
+                        issue_id,
+                        content=await voice.read(),
+                        media_type=voice.content_type or "",
+                        by_party=d.party_id,
+                        seconds=seconds_of(raw.get("voice_seconds")),
+                    )
+                done = "voice_saved"
+        except VoiceRefused:
+            return go(f"/team/requests/{issue_id}", "voice_refused")
+    return go(f"/team/requests/{issue_id}", done)
+
+
+@router.post("/requests/{issue_id}/voice/{voice_id}/transcript")
+async def request_transcript(request: Request, issue_id: uuid.UUID, voice_id: uuid.UUID):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        if not d.row(REQUEST_SQL + " AND i.id = :i", p=d.team_properties, i=issue_id):
+            raise HTTPException(404)
+        if not d.value(
+            "SELECT 1 FROM service.issue_voice WHERE id = :v AND issue_id = :i",
+            v=voice_id,
+            i=issue_id,
+        ):
+            raise HTTPException(404)
+        try:
+            type_transcript(d.session, voice_id, form.get("words", ""), d.party_id)
+        except VoiceRefused:
+            return go(f"/team/requests/{issue_id}")
+    return go(f"/team/requests/{issue_id}", "transcript_saved")
 
 
 @router.post("/requests/{issue_id}/{act}")

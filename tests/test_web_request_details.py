@@ -197,3 +197,130 @@ def test_a_closed_job_links_to_its_rating(world):
         ).scalar_one()
         assert rating_link(s, row.id, row.party_id, today) == inv
         s.rollback()
+
+
+# Voice notes and transcripts (decision 0048) ------------------------------------------------
+
+
+class _Ear:
+    """A stand-in transcription engine: hears the same words every time."""
+
+    name = "test-ear"
+
+    def transcribe(self, content, media_type):
+        from upp.service.voice import Heard
+
+        return Heard("The water heater is making a loud banging noise.", "en")
+
+
+def _wav():
+    from upp.web.demo import _demo_audio
+
+    return _demo_audio(0.5)
+
+
+def test_a_resident_may_speak_instead_of_type_and_the_words_appear(world):
+    from upp.service import voice
+
+    voice.use_engine(_Ear())
+    try:
+        r, where = _new_request(
+            world,
+            5,
+            their_words="",
+            voice_seconds="4.2",
+            _files=[("voice", ("voice-note.webm", _wav(), "audio/webm;codecs=opus"))],
+        )
+    finally:
+        voice.use_engine(None)
+    issue = where.rsplit("/", 1)[1]
+    (row,) = q(world, "SELECT summary, their_words FROM service.service_issue WHERE id = :i",
+               i=issue)  # fmt: skip
+    assert row.summary == "Voice note: something needs fixing" and row.their_words is None
+    (v,) = q(world, "SELECT id, media_type, seconds FROM service.issue_voice WHERE issue_id = :i",
+             i=issue)  # fmt: skip
+    assert v.media_type == "audio/webm" and float(v.seconds) == 4.2
+    (t,) = q(world, "SELECT kind, engine, words FROM service.voice_transcript WHERE voice_id = :v",
+             v=v.id)  # fmt: skip
+    assert (t.kind, t.engine) == ("machine", "test-ear")
+    page = r.get(where).text
+    assert "loud banging noise" in page and f"/request-voice/{v.id}" in page
+    assert r.get(f"/request-voice/{v.id}").content[:4] == b"RIFF"
+    assert client(world, world["logins"][3]).get(f"/request-voice/{v.id}").status_code == 404
+    team_page = client(world).get(f"/team/requests/{issue}").text
+    assert "loud banging noise" in team_page and "Transcribed by test-ear" in team_page
+
+
+def test_without_an_engine_a_note_waits_and_the_team_types_its_words(world):
+    r, where = _new_request(world, 6)
+    issue = where.rsplit("/", 1)[1]
+    page = r.get(where).text
+    attached = r.post(
+        f"{where}/attach",
+        data={"csrf": csrf(page)},
+        files=[
+            ("voice", ("note.m4a", _wav(), "audio/m4a")),
+            ("photos", ("x.png", _demo_photo(20, 20), "image/png")),
+        ],  # fmt: skip
+        follow_redirects=False,
+    )
+    assert attached.status_code == 303 and "done=attached" in attached.headers["location"]
+    assert "Its words will appear here once it is transcribed." in r.get(where).text
+    (v,) = q(world, "SELECT id FROM service.issue_voice WHERE issue_id = :i", i=issue)
+    t = client(world)
+    tp = t.get(f"/team/requests/{issue}").text
+    assert "Waiting for its transcript." in tp
+    typed = t.post(
+        f"/team/requests/{issue}/voice/{v.id}/transcript",
+        data={"csrf": csrf(tp), "words": "Please come after three; the dog is out until then."},
+        follow_redirects=False,
+    )
+    assert typed.status_code == 303
+    tp = t.get(f"/team/requests/{issue}").text
+    assert "the dog is out until then" in tp and "Typed by" in tp
+    # The team adds its own note and an after photo from the console.
+    added = t.post(
+        f"/team/requests/{issue}/attach",
+        data={"csrf": csrf(tp), "stage": "after"},
+        files=[
+            ("voice", ("v.ogg", _wav(), "audio/ogg")),
+            ("photo", ("after.png", _demo_photo(20, 20), "image/png")),
+        ],  # fmt: skip
+        follow_redirects=False,
+    )
+    assert "voice_saved" in added.headers["location"]
+    assert len(q(world, "SELECT 1 FROM service.issue_voice WHERE issue_id = :i", i=issue)) == 2
+    assert q(world, "SELECT 1 FROM service.issue_photo WHERE issue_id = :i AND stage = 'after'",
+             i=issue)  # fmt: skip
+    # A file that is not a recording is refused, and the transcript record is append-only.
+    bad = t.post(
+        f"/team/requests/{issue}/attach",
+        data={"csrf": csrf(tp)},
+        files=[("voice", ("v.txt", b"hello", "text/plain"))],
+        follow_redirects=False,
+    )
+    assert "voice_refused" in bad.headers["location"]
+    with Session(world["plain"]) as s, pytest.raises(DBAPIError):
+        s.execute(text("UPDATE service.voice_transcript SET words = 'x' WHERE voice_id = :v"),
+                  {"v": v.id})  # fmt: skip
+
+
+def test_the_field_phone_records_a_note_on_the_visit(world):
+    (row,) = q(
+        world,
+        "SELECT id FROM service.service_issue WHERE status IN ('open', 'responded') "
+        "AND assigned_to IS NOT NULL ORDER BY reported_at LIMIT 1",
+    )
+    t = client(world)
+    page = t.get(f"/field/requests/{row.id}").text
+    assert "Voice notes" in page
+    sent = t.post(
+        f"/field/requests/{row.id}/voice",
+        data={"csrf": csrf(page), "voice_seconds": "3"},
+        files=[("voice", ("v.webm", _wav(), "audio/webm"))],
+        follow_redirects=False,
+    )
+    assert sent.status_code == 303 and "voice_saved" in sent.headers["location"]
+    (v,) = q(world, "SELECT id FROM service.issue_voice WHERE issue_id = :i ORDER BY "
+             "recorded_at DESC LIMIT 1", i=row.id)  # fmt: skip
+    assert t.get(f"/field/voice/{v.id}").status_code == 200
