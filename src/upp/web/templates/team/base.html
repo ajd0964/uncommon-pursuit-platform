@@ -43,6 +43,7 @@
   {% if me.can('acct.billing') %}<a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>{% endif %}
   <span class="section">{{ prop.name if prop else 'Property' }}</span>
   {% if me.can('portfolio.properties') %}<a href="/team/community" {% if nav == 'community' %}aria-current="page"{% endif %}>Community</a>{% endif %}
+  {% if me.can('service.amenities') %}<a class="rail-only" href="/team/amenities" {% if nav == 'amenities' %}aria-current="page"{% endif %}>Amenities{% if nc.get('amenities') is not none %}<span class="count">{{ nc.amenities }}</span>{% endif %}</a>{% endif %}
   {% if me.can('residents.collections') %}<a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open Balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>{% endif %}
   {% if me.can('acct.gl') or me.can('acct.trial_balance') or me.can('pay.card') %}<span class="section">Accounting</span>{% endif %}
   {% if me.can('acct.gl') %}<a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General Ledger</a>{% endif %}

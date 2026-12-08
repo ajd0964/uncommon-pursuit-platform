@@ -1,4 +1,4 @@
-# 0042. Preventive maintenance
+# 0043. Preventive maintenance
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -18,7 +18,7 @@ Cohort trace: register v04 F06.06 (Preventive maintenance, Parity): PM matrix MN
 
 ## Decision
 
-1. **Equipment carries the D17 S-04 fields and its lifecycle** (migration 0038): shut-off location, preferred vendor, expected life, replacement cost, and a meter unit (run hours, cycles, gallons, miles, starts). New kinds cover community plant: boiler, generator, well pump, lift station, water treatment, irrigation, fire and life safety, roof.
+1. **Equipment carries the D17 S-04 fields and its lifecycle** (migration 0039): shut-off location, preferred vendor, expected life, replacement cost, and a meter unit (run hours, cycles, gallons, miles, starts). New kinds cover community plant: boiler, generator, well pump, lift station, water treatment, irrigation, fire and life safety, roof.
 2. **Templates** (`service.pm_template`, `service.pm_step`) say what to do and how often: every so long (daily to annual, the D17 frequencies), every so many on the meter, or at the start of a season. A template is for one kind and, optionally, one manufacturer, and names its source. Steps may ask for a photo or a reading in a unit.
 3. **The library** carries the nine schedules the canon itself names (D17 S-09 seasons, by kind). Manufacturer schedules are written per property from the manual, with the manual as the source. No manufacturer interval is invented.
 4. **Plans** (`service.pm_plan`) apply a template at a property to one piece or to every piece of a kind (and maker), with who does it: a team member or a vendor from the register. The database refuses a template for another kind or maker.

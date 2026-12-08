@@ -1,4 +1,4 @@
-"""Maintenance (decision 0042): the preventive maintenance calendar, its templates, the
+"""Maintenance (decision 0043): the preventive maintenance calendar, its templates, the
 plans on each piece of equipment, compliance and the replacement forecast.
 
 - /team/maintenance: what is overdue, open, due and coming, with the on-time rate over 90

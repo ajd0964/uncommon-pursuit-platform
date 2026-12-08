@@ -40,7 +40,7 @@ class Visit:
     after: list[dict] = field(default_factory=list)
     signed: dict | None = None
     note_left: dict | None = None
-    # Preventive work (decision 0042): its checklist stands in for the after photo, and the
+    # Preventive work (decision 0043): its checklist stands in for the after photo, and the
     # resident's sign-off is asked only when the work is at a home site.
     preventive: bool = False
     at_home_site: bool = True

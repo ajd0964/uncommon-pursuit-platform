@@ -130,7 +130,7 @@ body.field { background: #FFFFFF; font-size: 15px; padding-bottom: 260px; }
 .field .gesture input[type="text"], .field .gesture textarea { width: 100%; box-sizing: border-box; flex: none !important; }
 .field .steps input[type="datetime-local"] { min-height: 44px; padding: 8px 10px; border: 1px solid var(--limestone); border-radius: 8px; font: inherit; flex: 1 1 100%; }
 
-/* Preventive checklist inside a request's steps (decision 0042). */
+/* Preventive checklist inside a request's steps (decision 0043). */
 .field .steps .pmlist { list-style: decimal; margin: 10px 0 0; padding-left: 20px; }
 .field .steps .pmlist li { display: list-item; padding: 10px 0; border-bottom: 1px solid var(--rule-2); }
 .field .steps .pmlist li:last-child { border-bottom: 0; }

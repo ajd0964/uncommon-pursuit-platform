@@ -21,6 +21,7 @@
   <a href="/team/balances">Open Balance <span>{{ owing_count }}</span></a>
   <a href="/team/requests">Service <span>{{ c.service.open }}</span></a>
   <a href="/team/community/books">Books</a>
+  <a href="/team/amenities">Amenities <span>{{ nc.get('amenities', 0) }}</span></a>
   <a href="/team/community/reviews">Reviews <span>{{ review_count }}</span></a>
   <a href="/team/community/market">Market <span>{{ comp_count }}</span></a>
   <a href="/team/surveys">Surveys{% if nc.get('follow_ups') %} <span>{{ nc.follow_ups }}</span>{% endif %}</a>
