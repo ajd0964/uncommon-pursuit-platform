@@ -84,7 +84,13 @@ def greeting(tz: str | None) -> str:
     return "Good evening"
 
 
-templates.env.filters.update(money=money, day=day, clock=clock)
+def dial(number: str) -> str:
+    """A tel: or sms: target from a number as written: digits only, +1 for ten digits."""
+    digits = "".join(ch for ch in number if ch.isdigit())
+    return f"+1{digits}" if len(digits) == 10 else digits
+
+
+templates.env.filters.update(money=money, day=day, clock=clock, dial=dial)
 templates.env.globals.update(charge_label=charge_label)
 templates.env.globals.update(greeting=greeting)
 
@@ -283,6 +289,17 @@ FLASHES: dict[str, tuple[str, str]] = {
         "Choose the gesture and its amount. Above your guideline, write the judgment behind "
         "it; it goes to the daily log.",
     ),
+    "legal_opened": ("ok", "Notice recorded. The household shows its eviction status."),
+    "legal_step": ("ok", "Step recorded on the matter."),
+    "legal_closed": ("ok", "Matter closed with its outcome. The status is cleared."),
+    "legal_incomplete": ("guidance", "Choose the reason or step and the day it happened."),
+    "legal_future": ("guidance", "Only a hearing can be dated in the future."),
+    "legal_order": (
+        "guidance",
+        "That day is before the step already recorded. Record steps in the order they happened.",
+    ),
+    "legal_exists": ("guidance", "This lease already has an open matter. Record its next step."),
+    "legal_none": ("guidance", "There is no open matter on this lease. Record the notice first."),
     "billed": ("ok", "Rent is billed for the month."),
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),

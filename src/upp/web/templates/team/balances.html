@@ -72,7 +72,7 @@
     <thead><tr><th>Household · site</th><th class="hp">Status</th><th class="r">Balance</th>{% for k, label in buckets %}<th class="r hp">{{ label|replace(' days', '')|replace('Not yet due', 'Not due')|replace('Over 90', '90+') }}</th>{% endfor %}<th class="r hp">Carried</th><th class="r hp">Months</th><th class="hp">Last payment</th></tr></thead>
     <tbody>
       {% for r in owing %}
-      <tr><td><a class="n" href="/team/residents/{{ r.id }}/statement">{{ r.names or r.reference }}</a> <span class="mini">{{ r.site or '—' }}</span>{% if ob.everyone|map(attribute='property_id')|unique|list|length > 1 %} <span class="code">{{ r.shortcode }}</span>{% endif %}</td>
+      <tr><td><a class="n" href="/team/residents/{{ r.id }}/statement">{{ r.names or r.reference }}</a> <span class="mini">{{ r.site or '—' }}</span>{% if r.legal_stage %} <span class="pill urgent">Eviction</span>{% endif %}{% if ob.everyone|map(attribute='property_id')|unique|list|length > 1 %} <span class="code">{{ r.shortcode }}</span>{% endif %}</td>
         <td class="hp"><span class="pill {{ '' if r.former else 'src-charge' }}">{{ 'Former' if r.former else 'Current' }}</span></td>
         <td class="r"><b>{{ r.balance|money }}</b></td>
         {% for k, label in buckets %}<td class="r hp">{{ r.aged[k]|money if r.aged[k] else '—' }}</td>{% endfor %}
