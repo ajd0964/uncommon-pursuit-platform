@@ -352,3 +352,6 @@
 .inst button.tog:focus-visible { outline: 2px solid #C4AA6C; outline-offset: 2px; }
 .inst .bc-counts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; margin: 10px 0 0; }
 .inst .bc-counts b { font-variant-numeric: tabular-nums; }
+
+/* Card payments (decision 0033): a one-button form inside a table cell. */
+.inst form.inline { display: inline; margin: 0; }

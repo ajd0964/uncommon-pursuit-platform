@@ -300,67 +300,91 @@ def record_payment(
     """Receive a payment on an agreement and apply it to the open charges, oldest first.
     Any amount beyond the open charges stays on the account as a credit."""
     with unit_of_work(engine) as s:
-        conn = s.connection()
-        a = (
-            conn.execute(
-                text("SELECT * FROM agreement.agreement WHERE id = :a"), {"a": agreement_id}
-            )
-            .mappings()
-            .one()
-        )
-        party = party_id or _primary_lessee(conn, agreement_id, received_on)
-        bank = (
-            conn.execute(
-                text("SELECT * FROM ledger.bank_account WHERE id = :b"), {"b": bank_account_id}
-            )
-            .mappings()
-            .one()
-        )
-        books = use_books(s, a["issuing_entity_id"])
-        from python_accounting.models import Account
-
-        bank_account = s.get(Account, bank["ledger_account_id"])
-        t = draft(
+        return record_payment_in(
             s,
-            ClientReceipt,
-            books["Resident receivables"],
-            [(bank_account, amount)],
-            narration=f"Payment received ({method})",
-            when=_at_noon(received_on),
-        )
-        record_context(
-            s,
-            t.id,
-            "receivables",
-            property_id=a["property_id"],
-            party_id=party,
-            agreement_id=agreement_id,
-        )
-        payment_id = _one(
-            conn,
-            "INSERT INTO ledger.payment (property_id, party_id, agreement_id, bank_account_id, "
-            "amount, method, received_on, reference, processor_token, transaction_id) VALUES "
-            "(:p, :pa, :a, :b, :amt, :m, :r, :ref, :tok, :tx) RETURNING id",
-            p=a["property_id"],
-            pa=party,
-            a=agreement_id,
-            b=bank_account_id,
-            amt=amount,
-            m=method,
-            r=received_on,
-            ref=reference,
-            tok=processor_token,
-            tx=t.id,
-        )
-        t.post(s)
-        _apply(
-            s,
-            source_txn=t,
-            source={"payment_id": payment_id},
-            agreement_id=agreement_id,
+            agreement_id,
             amount=amount,
-            ledger_id=books.ledger_entity.id,
+            method=method,
+            received_on=received_on,
+            bank_account_id=bank_account_id,
+            party_id=party_id,
+            reference=reference,
+            processor_token=processor_token,
         )
+
+
+def record_payment_in(
+    s,
+    agreement_id: uuid.UUID,
+    *,
+    amount: Decimal,
+    method: str,
+    received_on: date,
+    bank_account_id: uuid.UUID,
+    party_id: uuid.UUID | None = None,
+    reference: str | None = None,
+    processor_token: str | None = None,
+) -> uuid.UUID:
+    """record_payment inside a unit of work the caller already holds."""
+    conn = s.connection()
+    a = (
+        conn.execute(text("SELECT * FROM agreement.agreement WHERE id = :a"), {"a": agreement_id})
+        .mappings()
+        .one()
+    )
+    party = party_id or _primary_lessee(conn, agreement_id, received_on)
+    bank = (
+        conn.execute(
+            text("SELECT * FROM ledger.bank_account WHERE id = :b"), {"b": bank_account_id}
+        )
+        .mappings()
+        .one()
+    )
+    books = use_books(s, a["issuing_entity_id"])
+    from python_accounting.models import Account
+
+    bank_account = s.get(Account, bank["ledger_account_id"])
+    t = draft(
+        s,
+        ClientReceipt,
+        books["Resident receivables"],
+        [(bank_account, amount)],
+        narration=f"Payment received ({method})",
+        when=_at_noon(received_on),
+    )
+    record_context(
+        s,
+        t.id,
+        "receivables",
+        property_id=a["property_id"],
+        party_id=party,
+        agreement_id=agreement_id,
+    )
+    payment_id = _one(
+        conn,
+        "INSERT INTO ledger.payment (property_id, party_id, agreement_id, bank_account_id, "
+        "amount, method, received_on, reference, processor_token, transaction_id) VALUES "
+        "(:p, :pa, :a, :b, :amt, :m, :r, :ref, :tok, :tx) RETURNING id",
+        p=a["property_id"],
+        pa=party,
+        a=agreement_id,
+        b=bank_account_id,
+        amt=amount,
+        m=method,
+        r=received_on,
+        ref=reference,
+        tok=processor_token,
+        tx=t.id,
+    )
+    t.post(s)
+    _apply(
+        s,
+        source_txn=t,
+        source={"payment_id": payment_id},
+        agreement_id=agreement_id,
+        amount=amount,
+        ledger_id=books.ledger_entity.id,
+    )
     return payment_id
 
 
