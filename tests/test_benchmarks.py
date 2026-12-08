@@ -279,3 +279,11 @@ def test_the_portfolio_and_reports_show_benchmark_gaps_and_the_csv_names_its_fil
     assert re.search(r"[A-Z0-9]{1,4}_BenchmarkVariance_\d{4}-\d{2}-\d{2}_v01\.csv",
                      csv.headers["content-disposition"])  # fmt: skip
     assert "Industry citation" in csv.text and "Invented for the demonstration" in csv.text
+
+
+def test_only_those_who_hold_sources_may_load_figures_or_mark_a_licence(world):
+    c = client(world)  # a property manager: sees benchmarks and decides, loads nothing
+    page = c.get("/team/benchmarks").text
+    assert "Gap to Benchmark by Property" in page
+    r = c.post("/team/benchmarks/import", data={"csrf": csrf(page), "rows": HEAD})
+    assert r.status_code == 403

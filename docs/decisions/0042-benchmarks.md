@@ -19,14 +19,19 @@ Trace: the owner's direction of 2026-12-08, and the benchmark source research of
 6. **Suggested improvements, ranked, decided by a person.** Each metric carries specific actions. Suggestions are ranked by worth: priced annual gaps first, then one-time cash, then unpriced. Each names the benchmark it rests on, with source, statistic, period and confidence. An action cites a canon standard only where the platform holds that standard as data (`governance.standard`), checked when the screen is drawn; today that is D02 v157 §06 for response time. A person accepts, defers or declines each suggestion with a note; decisions are kept, never changed, and a declined suggestion sinks to the end.
 7. **Where it shows.** A Benchmarks tab on every property record; a portfolio Benchmarks page (gap by property, largest gaps across the portfolio, sources, loading figures, recent figures) in the rail under Insight; a Largest Gaps to Benchmark card on the portfolio overview; and a Benchmark Variance report in the reports library. Each property exports `<SC>_BenchmarkVariance_<date>_v01.csv` with every figure's source, period, confidence and citation.
 
+## Access (decision 0040)
+
+Two catalog features: `portfolio.benchmarks` (see the tab, the page and the card; Edit records a decision on a suggestion) and `portfolio.benchmark_sources` (Add loads figures and adds a source; Edit marks a licence held or not). Route guards cover `/team/benchmarks`, `/team/community/benchmarks` and the source and import routes. Grants: Principal and Asset Manager hold both; District Manager and Property Manager may see benchmarks and decide suggestions, and see sources without changing them. The dashboard widget `c.benchmarks` (Largest Gaps To Benchmark) follows `portfolio.benchmarks` View.
+
 ## Rulings held for the owner's veto
+
+- Only Principal and Asset Manager may load figures or mark a licence held.
 
 - A figure whose period ended more than two years ago is not compared.
 - A peer median needs at least 3 peers.
 - Gaps overlap (occupancy, rent and expense all move NOI), so they are ranked and never added into one total.
 - An expense account is placed on a benchmark line by its name; accounts no keyword matches count under Other and still count toward total opex.
 - Response time is measured as the median hours from report to first response, shown from 10 answered requests; turnover needs twelve months of lease history.
-- Until the roles and permissions work (PR #42) lands, any team member may load figures, add a source or mark a licence held; its catalog should gate these to the owner and controller.
 
 ## Outside dependencies
 

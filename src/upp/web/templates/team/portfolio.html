@@ -68,6 +68,7 @@
   </section>
 </div>
 
+{% if me.can('portfolio.benchmarks') %}
 <section class="pcard flat">
   <header><h2>Largest Gaps to Benchmark</h2><span class="mini">Ranked by what closing each is worth · advisory; a person decides</span><span class="sp"></span><a class="btn quiet small" href="/team/benchmarks">Open Benchmarks</a></header>
   {% if bench_gaps %}
@@ -80,6 +81,7 @@
   <p class="pbody">No gaps to benchmark today, or no benchmark figures on file yet.</p>
   {% endif %}
 </section>
+{% endif %}
 
 <section class="pcard flat">
   <header><h2>Properties</h2><span class="mini">Grouped by class · totals are the sum of the rows</span><span class="sp"></span><a class="btn small" href="/team/portfolio.csv">Export CSV</a></header>
