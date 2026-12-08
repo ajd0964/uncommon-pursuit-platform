@@ -361,6 +361,68 @@ STREETS = (
 )
 
 
+def _contacts(s: Session, prop) -> None:
+    """Invented phone numbers and emails for the people on leases (decision 0025).
+
+    Numbers are in the 555-0100 to 555-0199 block kept for fiction; emails are on the
+    reserved example domain. Every seventh person has a landline only, so the console can
+    show a household that cannot take a text.
+    """
+    people = s.execute(
+        text(
+            "SELECT DISTINCT p.id, p.given_name, p.family_name FROM identity.party p "
+            "JOIN agreement.agreement_party ap ON ap.party_id = p.id "
+            "JOIN agreement.agreement a ON a.id = ap.agreement_id "
+            "WHERE a.property_id = :p ORDER BY p.id"
+        ),
+        {"p": prop},
+    ).all()
+    for n, person in enumerate(people):
+        number = f"(313) 555-01{n % 100:02d}"
+        channels = ["voice"] if n % 7 == 6 else ["voice", "sms"]
+        rows = [(c, number) for c in channels]
+        if n % 5 != 4:
+            handle = f"{person.given_name}.{person.family_name}.{n}".lower()
+            handle = "".join(ch for ch in handle if ch.isalnum() or ch == ".")
+            rows.append(("email", f"{handle}@resident.example"))
+        for channel, value in rows:
+            s.execute(
+                text(
+                    "INSERT INTO identity.contact_point (party_id, channel, value) "
+                    "VALUES (:p, CAST(:c AS identity.channel), :v)"
+                ),
+                {"p": person.id, "c": channel, "v": value},
+            )
+
+
+def _eviction(s: Session, prop, today: date) -> None:
+    """One invented household with a nonpayment matter in court, so the status shows."""
+    from upp.agreement.legal import open_matter, record_step
+
+    owing = s.execute(
+        text(
+            "SELECT a.id FROM agreement.agreement a JOIN ledger.journal_line j "
+            "ON j.agreement_id = a.id AND j.account_type = 'RECEIVABLE' "
+            "WHERE a.property_id = :p AND a.status IN ('active', 'draft') GROUP BY a.id "
+            "ORDER BY sum(j.signed_amount) DESC, a.id LIMIT 1"
+        ),
+        {"p": prop},
+    ).scalar()
+    if owing is None:
+        return
+    open_matter(s, owing, reason="nonpayment", served_on=today - timedelta(days=24), today=today)
+    record_step(
+        s,
+        owing,
+        stage="complaint_filed",
+        on_date=today - timedelta(days=14),
+        case_number="DEMO-26-0001-LT",
+        court="Demonstration District Court",
+        today=today,
+    )
+    record_step(s, owing, stage="hearing_set", on_date=today + timedelta(days=6), today=today)
+
+
 def _streets(s: Session, prop) -> None:
     """Place the home sites on streets, in site-number order, about twenty to a street."""
     lots = (
@@ -602,6 +664,8 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         plan_punch_list(
             s, logins[1][1].id, move_in_on=(now + timedelta(days=4)).date(), items_total=22
         )
+        _contacts(s, prop)
+        _eviction(s, prop, now.date())
         s.commit()
     return {"property": prop, "logins": logins}
 

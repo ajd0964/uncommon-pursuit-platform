@@ -8,9 +8,15 @@
   <div>
     <p class="eyebrow">Household{% if a.site %} · home site {{ a.site }}{% endif %}</p>
     <h1 class="serif">{{ a.names or a.reference }}</h1>
-    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span></p>
+    <p class="facts-line"><span class="pill {{ 'urgent' if a.status == 'active' else '' }}">{{ status_words[a.status] if a.site else 'Former resident' }}</span>{% if legal %}<a class="pill urgent" href="#legal">Eviction · {{ stage_words[legal.stage] }}{% if legal.stage == 'hearing_set' %} {{ legal.on_date|day('short') }}{% endif %}</a>{% endif %}{% if a.balance > 0 %}<span class="pill attn">Owes {{ a.balance|money }}</span>{% elif a.balance < 0 %}<span class="pill ok">In credit {{ (-a.balance)|money }}</span>{% endif %}{% if home_site %}<span>{{ home_site.kind }} · <a href="/team/sites/{{ home_site.id }}"><b>Home site {{ home_site.code }}</b></a></span>{% if home_site.since %}<span>Moved in <b>{{ home_site.since|day }}</b> · {{ '%.1f'|format((today_local - home_site.since.date()).days / 365.25) }} yrs</span>{% endif %}{% endif %}<span>Each month <b>{{ monthly|money }}</b></span><span>Lease <b>{{ a.reference }}</b></span></p>
   </div>
   <div class="actions no-print">
+    <div class="reach" role="group" aria-label="Reach the household">
+      {% for key, label, scheme in [('call', 'Call', 'tel:'), ('text', 'Text', 'sms:'), ('email', 'Email', 'mailto:')] %}{% set r = reach[key] %}
+      {% if r %}<a class="btn quiet small" href="{{ scheme }}{{ r[1] if key == 'email' else r[1]|dial }}" title="{{ label }} {{ r[0] }} · {{ r[1] }}">{{ label }}</a>
+      {% else %}<span class="btn quiet small is-off" aria-disabled="true" title="{{ {'call': 'No phone number on file', 'text': 'No mobile number on file', 'email': 'No email on file'}[key] }}">{{ label }}</span>{% endif %}
+      {% endfor %}
+    </div>
     <a class="btn quiet small" href="/team/residents/{{ a.id }}/statement">Statement</a>
     {% if a.status == 'draft' and a.site %}<form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send the lease for signature</button></form>{% endif %}
   </div>
@@ -48,7 +54,7 @@
 <div class="cols c-main-rail">
   <div class="colstack">
     <section class="pcard">
-      <header><h2>Ledger</h2><span class="mini">Newest first · resident receivable</span><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">All {{ line_count }} lines</a></header>
+      <header><h2>Ledger</h2><span class="mini">Newest first · resident receivable</span><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">{{ 'All %d lines'|format(line_count) if line_count != 1 else 'Statement' }}</a></header>
       {% if recent %}
       <div class="tscroll">
       <table class="t">
@@ -131,6 +137,43 @@
       {% endif %}
     </section>
 
+    {% if matters %}
+    <section class="pcard legal" id="legal">
+      <header><h2>Eviction</h2>{% if legal %}<span class="pill urgent">{{ stage_words[legal.stage] }}</span>{% else %}<span class="mini">Closed</span>{% endif %}</header>
+      {% for m in matters %}
+      <dl class="kv">
+        <div><dt>Reason</dt><dd>{{ reason_words[m.reason] }}</dd></div>
+        {% if m.case_number %}<div><dt>Case</dt><dd>{{ m.case_number }}</dd></div>{% endif %}
+        {% if m.court %}<div><dt>Court</dt><dd>{{ m.court }}</dd></div>{% endif %}
+        {% if m.closed_at %}<div><dt>Outcome</dt><dd>{{ outcome_words[m.outcome] }} · {{ m.closed_at|day('short') }}</dd></div>{% endif %}
+      </dl>
+      <ol class="docket">{% for x in m.steps %}<li class="{{ 'next' if x.on_date > today_local else '' }}"><b>{{ stage_words[x.stage] }}</b><span class="mini">{{ x.on_date|day }}{% if x.on_date > today_local %} · upcoming{% endif %}{% if x.note %} · {{ x.note }}{% endif %}</span></li>{% endfor %}</ol>
+      {% endfor %}
+      {% if legal %}
+      <details class="pbody">
+        <summary class="link small">Record the next step</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/legal/step">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Step</span><select class="select" name="stage">{% for k, l in legal_stages if k != 'notice_served' %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">On</span><input class="input" type="date" name="on_date" value="{{ today_local.isoformat() }}" required><span class="hint">The day it happened. A hearing may be a day ahead.</span></label>
+          {% if not legal.case_number %}<label class="field"><span class="label">Case number</span><input class="input" name="case_number" autocomplete="off"><span class="hint">Optional, once filed</span></label>{% endif %}
+          {% if not legal.court %}<label class="field"><span class="label">Court</span><input class="input" name="court" autocomplete="off"><span class="hint">Optional</span></label>{% endif %}
+          <label class="field"><span class="label">Note</span><input class="input" name="note" autocomplete="off"><span class="hint">Optional</span></label>
+          <div class="field"><button class="btn small" type="submit">Record step</button></div>
+        </form>
+      </details>
+      <details class="pbody">
+        <summary class="link small">Close the matter</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/legal/close">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">How it ended</span><select class="select" name="outcome">{% for k, l in legal_outcomes %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <div class="field"><button class="btn small quiet" type="submit">Close matter</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+    {% endif %}
+
     <section class="pcard">
       <header><h2>Lease</h2><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/lease">{{ a.reference }}</a></header>
       <dl class="kv">
@@ -141,6 +184,18 @@
         <div><dt>Signed</dt><dd>{% set signed = signers|selectattr('signed_at')|list|length %}{{ signed }} of {{ signers|length }} residents</dd></div>
         <div><dt>Documents</dt><dd><a href="/team/residents/{{ a.id }}/lease">{{ documents|length }} filed</a></dd></div>
       </dl>
+      {% if not legal and a.site and a.status not in ('ended', 'cancelled') %}
+      <details class="pbody">
+        <summary class="link small">Record a notice served</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/legal/open">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Why</span><select class="select" name="reason">{% for k, l in legal_reasons %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Served on</span><input class="input" type="date" name="on_date" value="{{ today_local.isoformat() }}" max="{{ today_local.isoformat() }}" required><span class="hint">The demand for possession or notice to quit. The household shows an eviction status from here until the matter is closed.</span></label>
+          <label class="field"><span class="label">Note</span><input class="input" name="note" autocomplete="off"><span class="hint">Optional</span></label>
+          <div class="field"><button class="btn small quiet" type="submit">Record notice</button></div>
+        </form>
+      </details>
+      {% endif %}
     </section>
 
     <section class="pcard">
@@ -155,7 +210,7 @@
     <section class="pcard" id="people">
       <header><h2>People</h2><span class="mini">Household</span></header>
       {% if people %}
-      <dl class="kv">{% for p in people %}<div><dt>{{ p.name }}{% if p.preferred_name %} ({{ p.preferred_name }}){% endif %} <span class="mini">· {{ 'on lease' if p.role == 'lessee' else p.role|replace('_', ' ') }}</span></dt><dd>{% for c in p.contacts %}<span class="u-d-block">{{ c.value }}</span>{% else %}<span class="mini">No phone or email</span>{% endfor %}</dd></div>{% endfor %}</dl>
+      <dl class="kv wide">{% for p in people %}<div><dt>{{ p.name }}{% if p.preferred_name %} ({{ p.preferred_name }}){% endif %} <span class="mini">· {{ 'on lease' if p.role == 'lessee' else p.role|replace('_', ' ') }}</span></dt><dd>{% set seen = namespace(v=[]) %}{% for c in p.contacts if c.channel in ('voice', 'sms', 'email') and c.value not in seen.v %}{% set seen.v = seen.v + [c.value] %}<span class="u-d-block">{% if c.channel != 'email' %}<span class="mini">{{ 'Mobile' if p.contacts|selectattr('channel', 'equalto', 'sms')|selectattr('value', 'equalto', c.value)|list else 'Phone' }}</span> {% endif %}{{ c.value }}</span>{% else %}<span class="mini">No phone or email</span>{% endfor %}</dd></div>{% endfor %}</dl>
       {% else %}<p class="pbody mini">No one is named on this lease.</p>{% endif %}
     </section>
   </aside>

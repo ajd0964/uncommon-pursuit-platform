@@ -14,6 +14,15 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 
+from upp.agreement.legal import (
+    OUTCOME_WORDS,
+    OUTCOMES,
+    REASON_WORDS,
+    REASONS,
+    STAGE_WORDS,
+    STAGES,
+)
+from upp.agreement.legal import history as legal_history
 from upp.agreement.signing import SigningRefused, record_welcome_moment, send_lease
 from upp.receivables.service import record_payment, run_rent
 from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
@@ -162,7 +171,9 @@ SELECT a.id, a.reference, a.status, a.property_id, a.activated_at,
            ON sp.id = s.space_id WHERE s.agreement_id = a.id ORDER BY sp.code LIMIT 1) AS site_id,
        coalesce(b.balance, 0) AS balance,
        (SELECT count(*) FROM service.service_issue i WHERE i.agreement_id = a.id
-           AND i.status IN ('open', 'responded')) AS open_requests
+           AND i.status IN ('open', 'responded')) AS open_requests,
+       (SELECT ls.stage::text FROM agreement.legal_status ls WHERE ls.agreement_id = a.id
+           AND ls.closed_at IS NULL) AS legal_stage
   FROM agreement.agreement a
   LEFT JOIN (SELECT agreement_id, sum(signed_amount) AS balance FROM ledger.journal_line
               WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:props)
@@ -308,7 +319,27 @@ def resident_list(request: Request, q: str = "", show: str = "all"):
             q=q,
             show=show,
             status_words=STATUS_WORDS,
+            stage_words=STAGE_WORDS,
         )
+
+
+def reach(people: list[dict]) -> dict:
+    """How to reach the household from the header (decision 0025): the first person on the
+    lease with each channel. Call takes a voice number, else a mobile one; Text takes only a
+    number held as mobile (sms); Email takes an email address."""
+    lessees = [p for p in people if p["role"] == "lessee"] or people
+    found: dict = {"call": None, "text": None, "email": None}
+    for p in lessees:
+        by = {}
+        for c in p["contacts"]:
+            by.setdefault(c["channel"], c["value"])
+        if not found["call"] and (by.get("voice") or by.get("sms")):
+            found["call"] = (p["name"], by.get("voice") or by.get("sms"))
+        if not found["text"] and by.get("sms"):
+            found["text"] = (p["name"], by["sms"])
+        if not found["email"] and by.get("email"):
+            found["email"] = (p["name"], by["email"])
+    return found
 
 
 def _agreement_or_404(d: Door, agreement_id: uuid.UUID) -> dict:
@@ -371,6 +402,8 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
         }
         bank = _operating_account(d, a["property_id"])
         prop = next(p for p in properties(d) if p["id"] == a["property_id"])
+        people = household(d, agreement_id)
+        matters = legal_history(d.session, agreement_id)
         a["shortcode"] = d.value("SELECT shortcode FROM entity.entity WHERE id = :p", p=prop["id"])
         return page(
             request,
@@ -389,7 +422,16 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             aged=aging(d, [a]) if a["balance"] > 0 else None,
             last_payment=next((x for x in reversed(lines) if x["amount"] < 0), None),
             activity=household_activity(d, prop, agreement_id),
-            people=household(d, agreement_id),
+            people=people,
+            reach=reach(people),
+            matters=matters,
+            legal=next((m for m in matters if m["closed_at"] is None), None),
+            legal_reasons=REASONS,
+            legal_stages=STAGES,
+            legal_outcomes=OUTCOMES,
+            stage_words=STAGE_WORDS,
+            reason_words=REASON_WORDS,
+            outcome_words=OUTCOME_WORDS,
             home_site=site_of(d, agreement_id),
             today_local=_today(prop["time_zone"]),
             lease=lease_summary(d, agreement_id),

@@ -22,7 +22,7 @@
     {% for r in rows %}
     <tr><td><a class="title u-fw-500" href="/team/residents/{{ r.id }}">{{ r.names or r.reference }}</a></td>
       <td data-v="{{ r.site or '' }}">{% if r.site_id %}<a href="/team/sites/{{ r.site_id }}">{{ r.site }}</a>{% else %}<span class="muted">None</span>{% endif %}</td>
-      <td>{{ status_words[r.status] if r.site else 'Former resident' }}</td>
+      <td>{{ status_words[r.status] if r.site else 'Former resident' }}{% if r.legal_stage %} <span class="pill urgent">Eviction · {{ stage_words[r.legal_stage] }}</span>{% endif %}</td>
       <td class="muted">{{ r.reference }}</td>
       <td class="r num">{{ r.open_requests or '' }}</td>
       <td class="r num" data-v="{{ r.balance }}">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="neg">({{ (-r.balance)|money }})</span>{% endif %}</td></tr>
@@ -33,7 +33,7 @@
   {% for r in rows %}
   <li><a class="item" href="/team/residents/{{ r.id }}">
     <span class="what"><span class="title">{{ r.names or r.reference }}</span>
-      <span class="meta">{% if r.site %}Home site {{ r.site }} · {% endif %}{{ status_words[r.status] if r.site else 'Former resident' }}{% if r.open_requests %} · {{ r.open_requests }} open request{{ '' if r.open_requests == 1 else 's' }}{% endif %}</span></span>
+      <span class="meta">{% if r.site %}Home site {{ r.site }} · {% endif %}{{ status_words[r.status] if r.site else 'Former resident' }}{% if r.legal_stage %} · Eviction: {{ stage_words[r.legal_stage]|lower }}{% endif %}{% if r.open_requests %} · {{ r.open_requests }} open request{{ '' if r.open_requests == 1 else 's' }}{% endif %}</span></span>
     <span class="end num">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="muted">{{ (-r.balance)|money }} credit</span>{% endif %}<span class="chev"></span></span>
   </a></li>
   {% endfor %}
