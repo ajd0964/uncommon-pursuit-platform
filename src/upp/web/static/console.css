@@ -368,3 +368,22 @@
 @media (min-width: 640px) { .inst .pcard .row2 { grid-template-columns: 1fr 1fr; gap: 14px; } }
 .inst .pcard .row2 > .field + .field { margin-top: 0; }
 .inst .pcard .row2 + .row2, .inst .pcard .row2 + .field, .inst .pcard .field + .row2 { margin-top: 14px; }
+/* Reviews (decision 0036). Stars are gold marks, never text; counts stay in ink. */
+.inst nav.vs.inhead { margin: 0 0 0 auto; }
+.inst nav.vs.inhead a { height: 24px; padding: 0 9px; font-size: 12px; }
+.inst .stars { display: inline-flex; gap: 2px; vertical-align: -1px; }
+.inst .stars i { width: 11px; height: 11px; background: var(--rule-2); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.inst .stars i.on { background: #C4AA6C; }
+.inst .starbars { display: grid; grid-template-columns: 12px 1fr 28px; gap: 3px 8px; align-items: center; font-size: 11.5px; margin-top: 4px; }
+.inst .starbars .sbar { display: block; width: 100%; height: 6px; }
+.inst ol.reviews { list-style: none; margin: 0; padding: 0; }
+.inst ol.reviews > li { padding: 12px var(--inset); border-bottom: 1px solid var(--rule-2); }
+.inst ol.reviews > li:last-child { border-bottom: 0; }
+.inst .rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+.inst .rbody { margin: 6px 0 0; line-height: 1.5; white-space: pre-line; max-width: 72ch; }
+.inst .rreply { margin: 8px 0 0; padding: 8px 12px; background: var(--panel); border-left: 2px solid var(--plum); border-radius: 0 4px 4px 0; }
+.inst .rreply p { margin: 0; line-height: 1.5; }
+.inst .rreply .mini { margin-bottom: 2px; }
+.inst details.rform { margin-top: 6px; }
+.inst details.rform summary { cursor: pointer; font-size: 12.5px; color: var(--plum); font-weight: 500; }
+.inst details.rform form { margin-top: 8px; }

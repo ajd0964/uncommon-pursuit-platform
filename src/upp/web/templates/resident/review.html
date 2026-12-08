@@ -1,0 +1,28 @@
+{% extends "resident/base.html" %}
+{% block title %}Review Your Community{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>How Are We Doing?</h1>{% if home %}<p class="muted u-mt-4px">Your review goes to the {{ home.community }} team. Only they see it.</p>{% endif %}</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if mine %}
+<div class="card u-mb-24px">
+  <p class="small muted">Your review · {{ mine.reviewed_on|day }}</p>
+  <p class="u-mt-4px"><b>{{ mine.rating }} of 5</b>{% if mine.title %} · {{ mine.title }}{% endif %}</p>
+  {% if mine.body %}<p class="u-mt-4px">{{ mine.body }}</p>{% endif %}
+  {% if mine.response %}<div class="note u-mt-10px"><p class="small muted">The community replied · {{ mine.responded_at|day }}</p><p>{{ mine.response }}</p></div>{% endif %}
+</div>
+{% endif %}
+<form method="post" action="/review" class="stack-lg">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <fieldset class="u-bd-0 u-p-0 u-m-0">
+    <legend class="label">Your rating</legend>
+    <div class="choices">
+      {% for n, words in [(5, 'Excellent'), (4, 'Good'), (3, 'Fair'), (2, 'Poor'), (1, 'Very poor')] %}
+      <label class="choice"><input type="radio" name="rating" value="{{ n }}" required><span><b>{{ n }} of 5</b><small>{{ words }}</small></span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <label class="field"><span class="label">In a few words</span><input class="input" name="title" maxlength="120" placeholder="Quiet streets, quick repairs"></label>
+  <label class="field"><span class="label">Tell us more</span><textarea class="textarea" name="body" maxlength="4000" placeholder="What we do well, and what we could do better."></textarea></label>
+  <button class="btn block" type="submit">Send review</button>
+</form>
+{% endblock %}

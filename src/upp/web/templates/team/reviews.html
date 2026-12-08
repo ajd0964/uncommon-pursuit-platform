@@ -1,0 +1,97 @@
+{% extends "team/base.html" %}
+{% block title %}Reviews · {{ prop.name if prop else '' }}{% endblock %}
+{% macro starline(n) %}<span class="stars" role="img" aria-label="{{ n }} of 5 stars">{% for i in range(5) %}<i class="{{ 'on' if i < n else '' }}"></i>{% endfor %}</span>{% endmacro %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><span aria-current="page">Reviews</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Community · Reviews</p>
+    <h1 class="serif">Reviews</h1>
+    <p class="facts-line"><span><b>{{ s.total }}</b> review{{ '' if s.total == 1 else 's' }} on record</span><span><b>{{ s.last_90 }}</b> in the last 90 days</span><span>Residents' reviews are seen by the team only; online reviews are as posted</span></p>
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Review figures">
+  <div class="kpi"><p class="eyebrow">Online rating</p>{% if s.online is not none %}<p class="v">{{ '%.1f'|format(s.online) }} <span class="of">/ 5</span></p><p class="d">{{ '{:,}'.format(s.online_count) }} reviews on {{ s.online_sites }} site{{ '' if s.online_sites == 1 else 's' }}, weighted by count</p>{% else %}<p class="v nym">None recorded</p><p class="d">Record each site's rating below</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Resident rating · 12 months</p>{% if s.resident_avg is not none %}<p class="v">{{ '%.1f'|format(s.resident_avg) }} <span class="of">/ 5</span></p><p class="d">{{ s.resident_n }} resident reviews</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ s.resident_n }} resident review{{ '' if s.resident_n == 1 else 's' }}; shown from {{ min_reviews }}</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Awaiting reply</p><p class="v">{{ s.waiting }}</p><p class="d">{% if s.waiting_low %}<span class="pill urgent">{{ s.waiting_low }} at {{ low }} stars or fewer</span>{% else %}None at {{ low }} stars or fewer{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Stars on record</p>
+    <div class="starbars">{% for n, k in s.stars %}{% set w = (100 * k / s.total) if s.total else 0 %}<span>{{ n }}</span><svg class="sbar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#F5F3EF"/><rect width="{{ '%.1f'|format(w) }}" height="6" rx="3" fill="#C4AA6C"/></svg><span class="r">{{ k }}</span>{% endfor %}</div></div>
+</section>
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Reviews</h2>
+      <nav class="vs inhead" aria-label="Show">{% for k, l in shows %}<a href="/team/community/reviews?show={{ k }}" {% if show == k %}aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}</nav></header>
+    {% if items %}
+    <ol class="reviews">
+      {% for r in items %}
+      <li id="r-{{ r.id }}">
+        <p class="rhead">{{ starline(r.rating) }}<b>{{ r.title or (r.rating ~ ' stars') }}</b><span class="mini">{% if r.source == 'resident' %}Resident{% if r.site %}, home site {{ r.site }}{% endif %}{% else %}{{ source_words[r.source] }} · {{ r.reviewer or 'Name not shown' }}{% endif %} · {{ r.reviewed_on|day('short') }}{% if r.link %} · <a href="{{ r.link }}" rel="noopener noreferrer">View on site</a>{% endif %}</span>{% if not r.response and r.rating <= low %}<span class="pill urgent">Reply</span>{% endif %}</p>
+        {% if r.body %}<p class="rbody">{{ r.body }}</p>{% endif %}
+        {% if r.response %}
+        <div class="rreply"><p class="mini">Our reply · {{ r.responded_at|day('short') }}</p><p>{{ r.response }}</p></div>
+        {% else %}
+        <details class="rform"><summary>Reply</summary>
+          <form method="post" action="/team/community/reviews/{{ r.id }}/reply">
+            {% include "team/_csrf.html" %}
+            <label class="field"><span class="label">Your reply</span><textarea class="textarea" name="response" rows="3" maxlength="4000" required></textarea><span class="hint">{% if r.source == 'resident' %}The resident sees this in their portal.{% else %}Recorded here; post the same words on {{ source_words[r.source] }}.{% endif %} A reply is recorded once.</span></label>
+            <div class="field"><button class="btn small" type="submit">Record reply</button></div>
+          </form>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="pbody mini">{{ 'No reviews yet.' if show == 'all' else 'None to show.' }}</p>{% endif %}
+  </section>
+
+  <div class="colstack">
+    <section class="pcard flat">
+      <header><h2>Online Ratings</h2><span class="mini">Latest reading on each site</span></header>
+      {% if sites %}
+      <table class="t compact">
+        <thead><tr><th>Site</th><th class="r">Rating</th><th class="r">Reviews</th><th>Read</th></tr></thead>
+        <tbody>{% for x in sites %}<tr><td>{{ source_words[x.platform] }}</td><td class="r num">{{ '%.1f'|format(x.rating) }}{% if x.change %} <span class="mini">{{ '%+.1f'|format(x.change) }}</span>{% endif %}</td><td class="r">{{ '{:,}'.format(x.review_count) }}</td><td>{{ x.observed_on|day('short') }}{% if not x.fresh %} <span class="pill urgent">Stale</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p class="pbody mini">No site ratings recorded yet.</p>{% endif %}
+      <div class="pbody">
+        <form method="post" action="/team/community/reviews/ratings">
+          {% include "team/_csrf.html" %}
+          <div class="row2">
+            <label class="field"><span class="label">Site</span><select class="input" name="platform">{% for k, l in platforms %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">Day read</span><input class="input" type="date" name="observed_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">Rating</span><input class="input num" name="rating" inputmode="decimal" placeholder="4.3" required autocomplete="off"></label>
+            <label class="field"><span class="label">Number of reviews</span><input class="input num" name="review_count" inputmode="numeric" required autocomplete="off"></label>
+          </div>
+          <div class="field"><button class="btn small" type="submit">Record rating</button></div>
+        </form>
+        <p class="mini u-mt-6px">A reading counts for {{ fresh_days }} days.</p>
+      </div>
+    </section>
+    <section class="pcard">
+      <header><h2>Bring In an Online Review</h2></header>
+      <div class="pbody">
+        <form method="post" action="/team/community/reviews/online">
+          {% include "team/_csrf.html" %}
+          <div class="row2">
+            <label class="field"><span class="label">Site</span><select class="input" name="source">{% for k, l in platforms %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+            <label class="field"><span class="label">Stars</span><select class="input" name="rating">{% for n in [5, 4, 3, 2, 1] %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span class="label">Posted on</span><input class="input" type="date" name="reviewed_on" max="{{ today.isoformat() }}" required></label>
+            <label class="field"><span class="label">Name as shown</span><input class="input" name="reviewer" maxlength="120" autocomplete="off"></label>
+          </div>
+          <label class="field"><span class="label">Review</span><textarea class="textarea" name="body" rows="3" maxlength="4000"></textarea></label>
+          <label class="field"><span class="label">Link</span><input class="input" name="link" placeholder="https://" autocomplete="off"></label>
+          <div class="field"><button class="btn small" type="submit">Add review</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
