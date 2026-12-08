@@ -120,6 +120,7 @@ def _community(d: Door, prop: dict) -> dict:
         " AS occupied "
         "FROM inventory.space_category c JOIN inventory.space s ON s.category_id = c.id "
         "AND s.retired_at IS NULL WHERE c.property_id = :p AND c.retired_at IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM amenity.amenity am WHERE am.category_id = c.id) "
         "GROUP BY c.code, c.name ORDER BY 2",
         p=prop["id"],
     )
@@ -169,6 +170,7 @@ def _community(d: Door, prop: dict) -> dict:
         "SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs "
         "JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = :p "
         "AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
+        "AND cs.code NOT LIKE 'amenity\\_%' "
         "AND cs.effective @> current_date",
         p=prop["id"],
     )
@@ -760,6 +762,7 @@ HOUSEHOLD_FACTS_SQL = """
 SELECT a.id,
        (SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs
          WHERE cs.agreement_id = a.id AND cs.frequency = 'monthly'
+         AND cs.code NOT LIKE 'amenity\\_%'
            AND cs.effective @> current_date) AS monthly,
        (SELECT py.amount FROM ledger.payment py WHERE py.agreement_id = a.id
          ORDER BY py.received_on DESC, py.created_at DESC LIMIT 1) AS last_paid,
@@ -810,6 +813,7 @@ def open_balance(d: Door) -> dict:
         "SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs "
         "JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = ANY(:p) "
         "AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
+        "AND cs.code NOT LIKE 'amenity\\_%' "
         "AND cs.effective @> current_date",
         p=d.team_properties,
     )
@@ -1008,6 +1012,7 @@ SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code, c.id AS
                   WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names,
        coalesce((SELECT sum(cs.amount) FROM agreement.charge_schedule cs
                   WHERE cs.agreement_id = a.id AND cs.frequency = 'monthly'
+                  AND cs.code NOT LIKE 'amenity\\_%'
                     AND cs.effective @> current_date), 0) AS monthly,
        coalesce((SELECT sum(j.signed_amount) FROM ledger.journal_line j
                   WHERE j.agreement_id = a.id AND j.account_type = 'RECEIVABLE'), 0) AS balance,

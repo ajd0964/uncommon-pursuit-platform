@@ -1,1 +1,1 @@
-"""The Daily Resident Digest (decision 0042)."""
+"""The Daily Resident Digest (decision 0043)."""

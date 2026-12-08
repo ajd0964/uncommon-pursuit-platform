@@ -1,4 +1,4 @@
-"""The Daily Resident Digest (decision 0042).
+"""The Daily Resident Digest (decision 0043).
 
 D04 v92 §05A: an evening delivery the day before that orients every resident to the next
 day's rhythm of the building, written by the General Manager (never template-assembled),
@@ -14,15 +14,15 @@ frequency and category filters the resident sets.
 
 Residents read their own community's published editions and keep their own preference.
 
-Revision ID: 0038
-Revises: 0037
+Revision ID: 0039
+Revises: 0038
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0038"
-down_revision = "0037"
+revision = "0039"
+down_revision = "0038"
 branch_labels = None
 depends_on = None
 

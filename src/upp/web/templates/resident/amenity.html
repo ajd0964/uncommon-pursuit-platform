@@ -1,0 +1,75 @@
+{% extends "resident/base.html" %}
+{% block title %}{{ a.name }}{% endblock %}
+{% block main %}
+<nav class="crumbs u-mb-10px" aria-label="Back"><a href="/amenities">Amenities</a></nav>
+<header class="u-mb-20px"><h1 class="serif">{{ a.name }}</h1><p class="muted u-mt-4px">{% if a.status != 'open' %}Closed for now{% if a.status_note %}: {{ a.status_note }}{% endif %}{% else %}{{ a.price }}{% if a.deposit %} · {{ a.deposit|money }} deposit, refundable{% endif %}{% endif %}{% if a.location %} · {{ a.location }}{% endif %}</p></header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+{% if a.photos %}<div class="amstrip u-mb-20px">{% for ph in a.photos %}<img src="/amenity-photos/{{ ph.id }}" alt="{{ ph.caption or a.name }}" loading="lazy">{% endfor %}</div>{% endif %}
+
+<div class="stack">
+  <div class="card">
+    {% if a.description %}<p>{{ a.description }}</p>{% endif %}
+    <dl class="amfacts u-mt-10px">
+      {% for label, span in hours_lines %}<div><dt>{{ label }}</dt><dd>{{ span }}</dd></div>{% endfor %}
+      {% if a.capacity %}<div><dt>Holds</dt><dd>Up to {{ a.capacity }} people</dd></div>{% endif %}
+      {% if a.unit == 'night' %}<div><dt>Stays</dt><dd>Check-in 3 PM · check-out 11 AM</dd></div>{% endif %}
+      {% if a.access == 'reserve' %}<div><dt>Cancelling</dt><dd>Free until {{ a.cancel_hours }} hours before</dd></div>{% endif %}
+    </dl>
+    {% if a.rules %}<p class="eyebrow u-mt-14px">House Rules</p><p class="small u-mt-4px">{{ a.rules }}</p>{% endif %}
+  </div>
+
+  {% if a.access == 'reserve' and a.status == 'open' %}
+  {% if a.residents_book %}
+  <div class="card">
+    <p class="eyebrow">Availability</p>
+    <nav class="daypick u-mt-10px" aria-label="Choose a day">{% for d in days %}<a href="/amenities/{{ a.id }}?day={{ d.isoformat() }}" {% if d == day %}aria-current="true"{% endif %}><small>{{ d.strftime('%a') }}</small><b>{{ d.day }}</b></a>{% endfor %}</nav>
+    <p class="u-mt-14px"><b>{{ day.strftime('%A, %B') }} {{ day.day }}</b> · {% if not view.open %}Closed{% else %}{{ view.span_words }}{% endif %}</p>
+    {% if view.busy %}<ul class="busy u-mt-6px">{% for x in view.busy %}<li>{{ 'All day' if x.whole else x['from'] ~ ' to ' ~ x['to'] }} · {{ 'Your booking' if x.mine else 'Booked' }}</li>{% endfor %}</ul>
+    {% elif view.open %}<p class="muted small u-mt-4px">Nothing booked yet this day.</p>{% endif %}
+    {% if a.unit_count > 1 %}<p class="muted small u-mt-4px">{{ view.free_all_day }} of {{ view.units }} free all day.</p>{% endif %}
+  </div>
+
+  <form class="card stack" method="post" action="/amenities/{{ a.id }}/book">
+    <input type="hidden" name="csrf" value="{{ me.csrf }}">
+    <p class="eyebrow">Book {{ a.name }}</p>
+    {% if a.unit == 'hour' %}
+    <label class="field"><span class="label">Day</span><input class="input" type="date" name="day" value="{{ form.day or day.isoformat() }}" min="{{ today.isoformat() }}" max="{{ last.isoformat() }}" required></label>
+    <div class="row2r">
+      <label class="field"><span class="label">From</span><input class="input" type="time" name="start" value="{{ form.start or '' }}" step="1800" required></label>
+      <label class="field"><span class="label">To</span><input class="input" type="time" name="end" value="{{ form.end or '' }}" step="1800" required></label>
+    </div>
+    {% else %}
+    <div class="row2r">
+      <label class="field"><span class="label">{{ 'Check-in' if a.unit == 'night' else 'First day' }}</span><input class="input" type="date" name="day" value="{{ form.day or day.isoformat() }}" min="{{ today.isoformat() }}" max="{{ last.isoformat() }}" required></label>
+      <label class="field"><span class="label">{{ 'Check-out' if a.unit == 'night' else 'Last day' }}</span><input class="input" type="date" name="last_day" value="{{ form.last_day or '' }}" min="{{ today.isoformat() }}" required></label>
+    </div>
+    {% endif %}
+    <div class="row2r">
+      <label class="field"><span class="label">Guests</span><input class="input num" name="guests" value="{{ form.guests or '' }}" inputmode="numeric"></label>
+      <label class="field"><span class="label">Occasion</span><input class="input" name="purpose" value="{{ form.purpose or '' }}" maxlength="240" placeholder="Optional"></label>
+    </div>
+    {% if a.waiver_required %}
+    <details class="card quiet"><summary><b>{{ a.waiver_title }}</b></summary><p class="small u-mt-6px">{{ a.waiver_text }}</p></details>
+    <label class="check"><input type="checkbox" name="waiver" value="yes" required> <span>I have read and accept the {{ a.waiver_title }}.</span></label>
+    {% endif %}
+    <p class="muted small">{{ a.price }}{% if a.min_units > 1 %} · {{ a.min_units }} {{ unit_plural[a.unit] }} or more{% endif %}{% if a.deposit %} · plus a {{ a.deposit|money }} deposit, credited back after the amenity is checked{% endif %}. It goes on your account when you book.</p>
+    <button class="btn block" type="submit">Book</button>
+  </form>
+  {% else %}
+  <div class="card quiet"><p>To book {{ a.name }}, please call the community office.</p></div>
+  {% endif %}
+  {% elif a.access == 'rent' and a.status == 'open' %}
+  <form class="card stack" method="post" action="/amenities/{{ a.id }}/book">
+    <input type="hidden" name="csrf" value="{{ me.csrf }}">
+    <p class="eyebrow">Rent {{ a.name }}</p>
+    <p>{{ free_units }} of {{ a.unit_count }} available · {{ a.price }}. The first, part month goes on your account now; then it's part of your monthly charges until you end it with the office.</p>
+    {% if free_units and a.residents_book %}
+    <label class="field"><span class="label">Starting</span><input class="input" type="date" name="day" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}" max="{{ last.isoformat() }}" required></label>
+    {% if a.waiver_required %}<label class="check"><input type="checkbox" name="waiver" value="yes" required> <span>I have read and accept the {{ a.waiver_title }}.</span></label>{% endif %}
+    <button class="btn block" type="submit">Rent one</button>
+    {% else %}<p class="muted small">Please call the office{% if not free_units %} to join the list{% endif %}.</p>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

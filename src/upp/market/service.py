@@ -280,6 +280,7 @@ def subject(conn, property_id: uuid.UUID, unit_types: list[str]) -> dict:
             "SELECT (SELECT avg(cs.amount) FROM agreement.charge_schedule cs "
             "  JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = :p "
             "  AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
+            "AND cs.code NOT LIKE 'amenity\\_%' "
             "  AND cs.code IN ('lot_rent', 'rent') AND cs.effective @> current_date) AS rent, "
             "(SELECT count(*) FROM inventory.space s WHERE s.property_id = :p "
             "  AND s.space_type::text = ANY(:u) AND s.retired_at IS NULL) AS units, "

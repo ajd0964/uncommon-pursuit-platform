@@ -1,0 +1,87 @@
+{% extends "team/base.html" %}
+{% from "team/_amenity.html" import reach, booking_rows %}
+{% block title %}Amenities · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><span aria-current="page">Amenities</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Community · Amenities</p>
+    <h1 class="serif">Amenities</h1>
+    <p class="facts-line"><span><b>{{ s.amenities }}</b> on the register</span><span><b>{{ s.bookable }}</b> reserved or rented</span><span>Bookings hold the one calendar, so no unit is ever booked twice</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="#add">Add amenity</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Amenity figures">
+  <div class="kpi"><p class="eyebrow">Booked Today</p><p class="v">{{ s.today }}</p><p class="d">{{ s.next7 }} more in the next 7 days</p></div>
+  <div class="kpi"><p class="eyebrow">Rentals</p><p class="v">{{ s.rentals }} <span class="of">/ {{ s.rental_units }}</span></p><p class="d">{% if s.rental_occupancy is not none %}{{ '%.0f'|format(s.rental_occupancy) }}% of rentable units let{% else %}No rentable units yet{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Rental Income</p><p class="v">{{ s.rental_monthly|money }}</p><p class="d">Each month, from the lease lines in force</p></div>
+  <div class="kpi"><p class="eyebrow">Deposits to Settle</p><p class="v">{{ s.deposits_due }}</p><p class="d">{{ s.deposits_held|money }} held on bookings{% if s.deposits_due %} · <a class="link" href="/team/amenities?show=deposits">Settle</a>{% endif %}</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Amenity Register</h2><span class="mini">{{ items|length }} in service · in the order residents see them</span></header>
+  {% if items %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Amenity</th><th data-sort="text">Kind</th><th data-sort="text">How It Is Used</th><th class="hp">Today</th><th class="r" data-sort="num">Units</th><th class="r" data-sort="num">In Use</th><th class="r hp" data-sort="num">Upcoming</th><th>Price</th><th class="r hp">Deposit</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for a in items %}
+      <tr><td><a class="n" href="/team/amenities/{{ a.id }}">{{ a.name }}</a> <span class="code">{{ a.code }}</span>{% if a.location %}<br><span class="mini">{{ a.location }}</span>{% endif %}</td>
+        <td>{{ a.kind_words }}</td>
+        <td>{{ a.access_words }}{% if a.waiver_required %} <span class="pill">Waiver</span>{% endif %}</td>
+        <td class="hp">{{ a.today }}</td>
+        <td class="r">{{ a.unit_count if a.access != 'open' else '' }}</td>
+        <td class="r">{{ a.in_use if a.access != 'open' else '' }}</td>
+        <td class="r hp">{{ a.upcoming or '' }}</td>
+        <td>{{ a.price }}</td>
+        <td class="r hp">{{ a.deposit|money if a.deposit else '' }}</td>
+        <td>{% if a.status == 'open' %}<span class="pill ok">Open</span>{% else %}<span class="pill attn" title="{{ a.status_note or '' }}">Closed</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No amenities on the register yet. Add the first below.</p>{% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Bookings</h2>
+    <nav class="vs inhead" aria-label="Show">{% for k, l in shows %}<a href="/team/amenities?show={{ k }}" {% if show == k %}aria-current="true"{% endif %}>{{ l }}</a>{% endfor %}</nav></header>
+  {{ booking_rows(bookings, show) }}
+</section>
+
+<section class="pcard" id="add">
+  <header><h2>Add an Amenity</h2><span class="mini">A reserved or rented amenity gets its units on the inventory</span></header>
+  <div class="pbody">
+    <form method="post" action="/team/amenities">
+      {% include "team/_csrf.html" %}
+      <div class="row2">
+        <label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ form.name or '' }}" maxlength="80" required autocomplete="off"></label>
+        <label class="field"><span class="label">Kind</span><select class="select" name="kind">{% for k, l in kinds %}<option value="{{ k }}" {% if form.kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">How It Is Used</span><select class="select" name="access">{% for k, l in access %}<option value="{{ k }}" {% if form.access == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><span class="hint">Open needs no booking. Reserved is by the hour, day or night. Rented is monthly, billed on the lease.</span></label>
+        <label class="field"><span class="label">Reserved By</span><select class="select" name="unit"><option value="">Not reserved</option>{% for k, l in units if k != 'month' %}<option value="{{ k }}" {% if form.unit == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Fee</span><input class="input num" name="fee" value="{{ form.fee or '' }}" inputmode="decimal" placeholder="0.00" autocomplete="off"><span class="hint">Per hour, day or night; per month for a rental.</span></label>
+        <label class="field"><span class="label">Refundable Deposit</span><input class="input num" name="deposit" value="{{ form.deposit or '' }}" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Number of Units</span><input class="input num" name="unit_count" value="{{ form.unit_count or '1' }}" inputmode="numeric" autocomplete="off"><span class="hint">Storage units, lots or garages each count as one.</span></label>
+        <label class="field"><span class="label">Capacity</span><input class="input num" name="capacity" value="{{ form.capacity or '' }}" inputmode="numeric" placeholder="People at once" autocomplete="off"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span class="label">Location</span><input class="input" name="location" value="{{ form.location or '' }}" maxlength="120" autocomplete="off"></label>
+        <label class="field"><span class="label">Short Code</span><input class="input" name="code" value="{{ form.code or '' }}" maxlength="16" placeholder="From the name" autocomplete="off"></label>
+      </div>
+      <label class="field"><span class="label">Description</span><textarea class="textarea" name="description" rows="2" maxlength="1200">{{ form.description or '' }}</textarea></label>
+      <label class="field"><span class="label">Rules</span><textarea class="textarea" name="rules" rows="2" maxlength="4000">{{ form.rules or '' }}</textarea></label>
+      <div class="field"><button class="btn small" type="submit">Add amenity</button></div>
+      <p class="mini u-mt-6px">Hours, photos, the waiver and booking windows are set on the amenity's record once it is added.</p>
+    </form>
+  </div>
+</section>
+{% endblock %}

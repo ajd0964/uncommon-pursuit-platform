@@ -1,0 +1,39 @@
+{# Shared pieces for the amenity screens (decision 0042). #}
+{% macro reach(b) -%}
+<span class="reach" role="group" aria-label="Reach {{ b.holder }}">
+  {% if b.phone %}<a class="btn quiet small" href="tel:{{ b.phone|dial }}" title="Call {{ b.holder }} · {{ b.phone }}">Call</a><a class="btn quiet small" href="sms:{{ b.phone|dial }}" title="Text {{ b.holder }} · {{ b.phone }}">Text</a>{% else %}<span class="btn quiet small is-off" aria-disabled="true" title="No phone number on file">Call</span><span class="btn quiet small is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif %}
+  {% if b.email %}<a class="btn quiet small" href="mailto:{{ b.email }}" title="Email {{ b.holder }} · {{ b.email }}">Email</a>{% else %}<span class="btn quiet small is-off" aria-disabled="true" title="No email on file">Email</span>{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro deposit_pill(b) -%}
+{%- if b.deposit_status == 'held' -%}<span class="pill attn">Held {{ b.deposit|money }}</span>
+{%- elif b.deposit_status == 'returned' -%}<span class="pill ok">Returned</span>
+{%- elif b.deposit_status == 'part_kept' -%}<span class="pill">Kept {{ b.deposit_kept|money }}</span>
+{%- elif b.deposit_status == 'kept' -%}<span class="pill">Kept</span>
+{%- elif b.deposit_status == 'credited' -%}<span class="pill">Credited</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro booking_rows(bookings, show, amenity_col=True) -%}
+{% if bookings %}
+<div class="tscroll">
+<table class="t">
+  <thead><tr><th data-sort="text">Booking</th>{% if amenity_col %}<th data-sort="text">Amenity</th>{% endif %}<th data-sort="text">When</th><th class="hp">Length</th><th data-sort="text">Household</th><th class="hp">Reach</th><th class="r" data-sort="num">Fee</th><th class="hp">Deposit</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for b in bookings %}
+    <tr><td><a class="n mono" href="/team/amenities/bookings/{{ b.id }}">{{ b.reference }}</a></td>
+      {% if amenity_col %}<td>{{ b.amenity }}{% if b.unit_name or b.kind == 'rental' %} <span class="code">{{ b.unit_code }}</span>{% endif %}</td>{% endif %}
+      <td data-v="{{ b.start.isoformat() }}">{{ b.when }}</td>
+      <td class="hp">{{ b.length }}</td>
+      <td><a href="/team/residents/{{ b.agreement_id }}">{{ b.holder }}</a>{% if b.home_site %}<br><span class="mini">Home site {{ b.home_site }}</span>{% endif %}</td>
+      <td class="hp">{{ reach(b) }}</td>
+      <td class="r" data-v="{{ b.fee_total }}">{{ b.fee_total|money }}{% if b.kind == 'rental' %}<span class="mini"> / mo</span>{% endif %}</td>
+      <td class="hp">{{ deposit_pill(b) }}</td>
+      <td>{% if b.status == 'cancelled' %}<span class="pill">Cancelled</span>{% elif b.status == 'ended' %}<span class="pill">Ended</span>{% elif b.kind == 'rental' %}<span class="pill ok">Rented</span>{% else %}<span class="pill ok">Confirmed</span>{% endif %}{% if b.channel == 'portal' %} <span class="mini">Portal</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="pbody mini">{{ {'upcoming': 'No bookings to come.', 'today': 'Nothing booked today.', 'rentals': 'No rentals in force.', 'deposits': 'No deposits waiting to be settled.', 'past': 'No past bookings yet.', 'cancelled': 'No cancelled bookings.'}.get(show, 'None to show.') }}</p>{% endif %}
+{%- endmacro %}
