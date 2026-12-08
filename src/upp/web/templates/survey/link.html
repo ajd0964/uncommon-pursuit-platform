@@ -23,7 +23,7 @@
       {% if sv.intro %}<p class="muted u-mt-8px">{{ sv.intro }}</p>{% endif %}
     </header>
     {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
-    {% with action=action, questions=sv.questions, community=sv.community, csrf=none %}{% include "survey/_form.html" %}{% endwith %}
+    {% with action=action, questions=sv.questions, community=sv.community, csrf=none, poll=(sv.kind == 'poll') %}{% include "survey/_form.html" %}{% endwith %}
     {% endif %}
   </main>
 </div>

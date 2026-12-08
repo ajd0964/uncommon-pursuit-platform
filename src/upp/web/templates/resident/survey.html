@@ -12,6 +12,6 @@
 {% else %}
 <header class="u-mb-24px"><h1 class="serif">{{ inv.name }}</h1>{% if inv.intro %}<p class="muted u-mt-8px">{{ inv.intro }}</p>{% endif %}</header>
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
-{% with action='/surveys/' ~ inv.id, questions=qs, community=(home.community if home else 'community'), csrf=me.csrf %}{% include "survey/_form.html" %}{% endwith %}
+{% with action='/surveys/' ~ inv.id, questions=qs, community=(home.community if home else 'community'), csrf=me.csrf, poll=(inv.kind == 'poll') %}{% include "survey/_form.html" %}{% endwith %}
 {% endif %}
 {% endblock %}

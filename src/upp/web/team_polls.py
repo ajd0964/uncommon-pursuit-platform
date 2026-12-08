@@ -108,7 +108,9 @@ def _mine(d, poll_id: uuid.UUID) -> dict:
     return p
 
 
-def _detail(request: Request, d, poll_id: uuid.UUID, problem=None, given=None, code=200):
+def _detail(
+    request: Request, d, poll_id: uuid.UUID, problem=None, given=None, code=200, everyone=False
+):
     p = _mine(d, poll_id)
     prop = _prop_or_404(d)
     today = _today_at(prop)
@@ -126,13 +128,15 @@ def _detail(request: Request, d, poll_id: uuid.UUID, problem=None, given=None, c
         d,
         **_base(d, "polls"),
         p=p,
-        q=q,
+        ques=q,
         st=st,
         state_words=pl.STATE_WORDS,
         today=today,
         tally=pl.tally(d.session, poll_id) if st != "draft" else None,
         reach=pl.reach(d.session, poll_id) if st != "draft" else None,
-        answers=pl.answers(d.session, poll_id) if st != "draft" else [],
+        answers=pl.answers(d.session, poll_id, limit=1000 if everyone else 25)
+        if st != "draft"
+        else [],
         streets=streets(d.session, prop["id"]),
         channels=pl.CHANNELS,
         asks=pl.ASKS,
@@ -150,9 +154,9 @@ def _detail(request: Request, d, poll_id: uuid.UUID, problem=None, given=None, c
 
 
 @router.get("/polls/{poll_id}")
-def detail(request: Request, poll_id: uuid.UUID):
+def detail(request: Request, poll_id: uuid.UUID, all: str = ""):
     with team_door(request) as d:
-        return _detail(request, d, poll_id)
+        return _detail(request, d, poll_id, everyone=all == "1")
 
 
 @router.post("/polls/{poll_id}/save")

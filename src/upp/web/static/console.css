@@ -399,8 +399,8 @@
   .inst .railtog i::before, .inst .railtog i::after { content: ""; position: absolute; left: 0; }
   .inst .railtog i::before { top: -5px; }
   .inst .railtog i::after { top: 5px; }
-  .inst .tabbar { transition: transform .18s ease, visibility .18s; }
-  .inst .shell { transition: padding-left .18s ease; }
+  .inst.rail-anim .tabbar { transition: transform .18s ease, visibility .18s; }
+  .inst.rail-anim .shell { transition: padding-left .18s ease; }
   .inst.rail-closed .tabbar { transform: translateX(-100%); visibility: hidden; }
   .inst.rail-closed .shell { padding-left: 0; }
 }

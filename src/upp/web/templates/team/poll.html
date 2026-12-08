@@ -1,12 +1,12 @@
 {% extends "team/base.html" %}
-{% block title %}{{ q.prompt if q else p.name }} · Polls{% endblock %}
+{% block title %}{{ ques.prompt if ques else p.name }} · Polls{% endblock %}
 {% block styles %}{{ super() }}{% if st == 'open' %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
 {% block main %}
 <nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<a href="/team/polls">Polls</a><span>/</span><span aria-current="page">{{ p.name|truncate(60) }}</span></nav>
 <header class="ph">
   <div>
     <p class="eyebrow">Polls · {{ 'The Team' if p.audience == 'team' else 'Residents' }}</p>
-    <h1 class="serif">{{ q.prompt if q else p.name }}</h1>
+    <h1 class="serif">{{ ques.prompt if ques else p.name }}</h1>
     <p class="facts-line"><span><span class="pill {{ 'attn' if st == 'draft' else ('dark' if st == 'open' else '') }}">{{ state_words[st] }}</span></span>
       {% if st != 'draft' %}<span>To <b>{{ p.audience_label }}</b></span><span>Sent {{ p.published_at|day('short') }}</span><span>{% if st == 'open' %}Open until <b>{{ p.closes_on|day('short') }}</b>{% elif p.retired_at %}Closed {{ p.retired_at|day('short') }}{% else %}Closed {{ p.closes_on|day('short') }}{% endif %}</span><span>Results {{ 'shown' if p.show_results else 'not shown' }} to those who answered</span>{% endif %}</p>
   </div>
@@ -54,11 +54,11 @@
       <div class="pbody">
         <form method="post" action="/team/polls/{{ p.id }}/save">
           {% include "team/_csrf.html" %}<input type="hidden" name="for" value="{{ p.audience }}">
-          <label class="field"><span class="label">Question</span><textarea class="textarea" name="question" rows="2" maxlength="300" required>{{ given.get('question', q.prompt if q else '') }}</textarea></label>
+          <label class="field"><span class="label">Question</span><textarea class="textarea" name="question" rows="2" maxlength="300" required>{{ given.get('question', ques.prompt if ques else '') }}</textarea></label>
           <label class="field"><span class="label">Answered by</span><select class="input" name="ask">
-            {% for k, l in asks %}<option value="{{ k }}" {% if given.get('ask', q.kind if q else 'choice') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            {% for k, l in asks %}<option value="{{ k }}" {% if given.get('ask', ques.kind if ques else 'choice') == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
           </select></label>
-          <label class="field"><span class="label">Choices</span><textarea class="textarea" name="choices" rows="4">{{ given.get('choices', (q.choices or [])|join('\n') if q else '') }}</textarea><span class="hint">Two to eight, one to a line.</span></label>
+          <label class="field"><span class="label">Choices</span><textarea class="textarea" name="choices" rows="4">{{ given.get('choices', (ques.choices or [])|join('\n') if ques else '') }}</textarea><span class="hint">Two to eight, one to a line.</span></label>
           <div class="field"><button class="btn quiet small" type="submit">Save Draft</button></div>
         </form>
       </div>
@@ -81,7 +81,7 @@
 
 <div class="cols c-main-rail">
   <section class="pcard flat">
-    <header><h2>Answers</h2><span class="mini">Newest first, with the person's name</span></header>
+    <header><h2>Answers</h2><span class="mini">Newest first, with the person's name{% if answers|length < tally.answered %} · latest {{ answers|length }} of {{ tally.answered }}{% endif %}</span></header>
     {% if answers %}
     <div class="tscroll">
     <table class="t">
@@ -94,6 +94,7 @@
       </tr>{% endfor %}</tbody>
     </table>
     </div>
+    {% if answers|length < tally.answered %}<p class="pbody mini"><a href="/team/polls/{{ p.id }}?all=1">Show all {{ tally.answered }} answers</a></p>{% endif %}
     {% else %}<p class="pbody mini">No answers yet.</p>{% endif %}
   </section>
 
@@ -114,7 +115,7 @@
     </section>
     <section class="pcard">
       <header><h2>The Question</h2></header>
-      <div class="pbody"><p>{{ q.prompt }}</p><p class="mini u-mt-6px">{{ 'Yes or no' if q.kind == 'confirm' else (q.choices|join(' · ')) }}</p>
+      <div class="pbody"><p>{{ ques.prompt }}</p><p class="mini u-mt-6px">{{ 'Yes or no' if ques.kind == 'confirm' else (ques.choices|join(' · ')) }}</p>
         {% if p.broadcast_id %}<p class="mini u-mt-6px"><a href="/team/broadcasts/{{ p.broadcast_id }}">Open the broadcast record</a></p>{% endif %}</div>
     </section>
   </div>

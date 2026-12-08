@@ -2,7 +2,7 @@
 <section class="card u-mt-20px" aria-label="Results so far">
   <p class="eyebrow">Results So Far</p>
   <p class="u-mt-8px">{{ tally.question }}</p>
-  <ul class="sv-tally u-mt-12px">
+  <ul class="sv-tally u-mt-20px">
     {% for c in tally.choices %}
     <li{% if c.leads %} class="leads"{% endif %}>
       <span class="sv-tally-label">{{ c.choice }}</span>
