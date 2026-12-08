@@ -1,11 +1,13 @@
 {% extends "base.html" %}
-{% block door %}console inst{% endblock %}
+{% block door %}console inst{% if request.cookies.get('upp_rail') == 'closed' %} rail-closed{% endif %}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/console.css">{% endblock %}
 {% block body %}
 {% set nc = nc or {} %}
 {% set assets = assets or [] %}
 {% set here = (assets | selectattr('id', 'equalto', scope) | first) if scope else None %}
+{% set rail_closed = request.cookies.get('upp_rail') == 'closed' %}
 <header class="topbar">
+  <a class="railtog" href="/team/rail?next={{ request.url.path|urlencode }}" role="button" aria-controls="console-rail" aria-expanded="{{ 'false' if rail_closed else 'true' }}" title="{{ 'Show' if rail_closed else 'Hide' }} the sidebar ( [ )"><span class="sr-only">{{ 'Show' if rail_closed else 'Hide' }} the sidebar</span><i></i></a>
   <a class="mark" href="/team/portfolio"><b>The Uncommon Pursuit</b><span>Asset management &amp; operations</span></a>
   <details class="scope">
     <summary><span class="k">Scope</span> {% if here %}{{ here.name }} <span class="code">{{ here.shortcode }}</span>{% else %}Portfolio · {{ assets|length }} {{ 'property' if assets|length == 1 else 'properties' }}{% endif %}</summary>
@@ -20,7 +22,7 @@
     <input id="topsearch" type="search" name="q" value="{{ q or '' }}" placeholder="Search properties, households, home sites, requests" autocomplete="off"></form>
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
-<nav class="tabbar" aria-label="Console">
+<nav class="tabbar" id="console-rail" aria-label="Console">
   <span class="section">Portfolio</span>
   <a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview</a>
   <a class="rail-only" href="/team/properties" {% if nav == 'properties' %}aria-current="page"{% endif %}>Properties<span class="count">{{ assets|length }}</span></a>
