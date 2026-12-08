@@ -25,6 +25,7 @@ from upp.agreement.signing import (
 from upp.comms.service import CHANNELS as COMM_CHANNELS
 from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
+from upp.payments.service import CARD_METHODS, charge_card
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
 from upp.service.service import report_issue
@@ -162,6 +163,21 @@ async def pay_submit(request: Request):
         if method not in dict(PAY_ONLINE):
             method = "ach"
         today = datetime.now(ZoneInfo(home_["time_zone"])).date()
+    if method in CARD_METHODS:
+        # Cards go through our own card processing (decision 0033): authorized, captured into
+        # card clearing, settled later. The simulated processor stands in until the sponsor
+        # bank is connected; the demonstration token is its approved test card.
+        token = "tok_debit_4000" if method == "debit_card" else "tok_visa_4242"
+        result = charge_card(
+            request.app.state.ledger,
+            home_["agreement_id"],
+            amount=amount,
+            token=token,
+            method=method,
+            received_on=today,
+            party_id=d.party_id,
+        )
+        return go("/", "thanks_paid" if result.status == "captured" else "card_declined")
     # The resident's own agreement is confirmed above under row-level security; the bank
     # account it pays into is the community's, which the resident cannot read.
     with request.app.state.ledger.connect() as c:

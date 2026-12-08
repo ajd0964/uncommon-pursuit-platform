@@ -1,0 +1,74 @@
+{% extends "team/base.html" %}
+{% block title %}Card Payments{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Card Payments</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Books · Card Payments and Deposits</p>
+    <h1 class="serif">Card Payments</h1>
+    <p class="facts-line"><span>{{ prop.name if prop else 'No property in scope' }}</span><span>Households are credited when a card is taken; the money waits in card clearing until the acquirer deposits it</span></p>
+  </div>
+</header>
+
+<p class="note u-mb-20px">Card payments run on a simulated processor until the sponsor bank is connected. No money moves.</p>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">The file was not imported. {{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Card payment figures">
+  <div class="kpi"><p class="eyebrow">Waiting to settle</p><p class="v">{{ waiting[1]|money }}</p><p class="d">{{ waiting[0] }} card payment{{ '' if waiting[0] == 1 else 's' }} taken, not yet deposited</p></div>
+  <div class="kpi"><p class="eyebrow">Last deposit</p><p class="v">{{ deposits[0].net|money if deposits else '—' }}</p><p class="d">{{ (deposits[0].deposit_on|day) if deposits else 'None imported yet' }}</p></div>
+  <div class="kpi"><p class="eyebrow">Deposits</p><p class="v">{{ deposits|length }}</p><p class="d">Imported from settlement files</p></div>
+  <div class="kpi"><p class="eyebrow">Exceptions</p><p class="v">{{ exceptions }}</p><p class="d">Deposit lines that matched no card payment</p></div>
+</section>
+
+<section class="pcard">
+  <header><h2>Import a Deposit</h2><span class="mini">The acquirer's settlement file, one deposit per file</span></header>
+  <div class="pbody">
+    <form method="post" action="/team/card-payments/settlements" enctype="multipart/form-data">
+      {% include "team/_csrf.html" %}
+      <label class="field"><span class="label">Settlement file</span><input class="input" type="file" name="file" accept=".csv,text/csv"><span class="hint">Columns: batch_ref, deposit_on, processor_ref, kind (sale, refund or chargeback), amount, fee.</span></label>
+      <label class="field"><span class="label">Or paste its rows</span><textarea class="textarea" name="rows" rows="4" placeholder="batch_ref,deposit_on,processor_ref,kind,amount,fee"></textarea></label>
+      <div class="field"><button class="btn small" type="submit">Import and post</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Deposits</h2><span class="mini">Newest first</span></header>
+  {% if deposits %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Deposited</th><th data-sort="text">Batch</th><th class="r" data-sort="num">Gross</th><th class="r" data-sort="num">Fees</th><th class="r" data-sort="num">Net to bank</th><th class="r hp" data-sort="num">Lines</th><th class="r" data-sort="num">Exceptions</th></tr></thead>
+    <tbody>{% for x in deposits %}<tr>
+      <td><a href="/team/card-payments/settlements/{{ x.id }}">{{ x.deposit_on|day }}</a></td>
+      <td>{{ x.batch_ref }}</td>
+      <td class="r num">{{ x.gross|money }}</td><td class="r num">{{ x.fees|money }}</td><td class="r num">{{ x.net|money }}</td>
+      <td class="r hp">{{ x.lines }}</td>
+      <td class="r">{% if x.exceptions %}<span class="pill urgent">{{ x.exceptions }}</span>{% else %}0{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No deposits imported yet.</p>{% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Recent Card Payments</h2><span class="mini">Newest first</span></header>
+  {% if recent %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">When</th><th data-sort="text">Home Site</th><th>Card</th><th class="r" data-sort="num">Amount</th><th data-sort="text">Status</th><th class="hp">Reference</th><th></th></tr></thead>
+    <tbody>{% for i in recent %}<tr>
+      <td>{{ i.created_at|clock(prop.time_zone if prop else none) }}</td>
+      <td>{% if i.site %}<a href="/team/residents/{{ i.agreement_id }}">{{ i.site }}</a>{% else %}<a href="/team/residents/{{ i.agreement_id }}">Household</a>{% endif %}</td>
+      <td>{{ method_words(i.method) }}{% if i.card_last4 %} · {{ i.card_brand }} ending {{ i.card_last4 }}{% endif %}</td>
+      <td class="r num">{{ i.amount|money }}</td>
+      <td>{{ status_words[i.status] }}{% if i.decline_reason %} <span class="mini">· {{ i.decline_reason }}</span>{% endif %}</td>
+      <td class="hp mini">{{ i.processor_ref or '' }}</td>
+      <td class="r">{% if i.status in ('captured', 'settled') %}
+        <form method="post" action="/team/card-payments/{{ i.id }}/refund" class="inline">{% include "team/_csrf.html" %}<input type="hidden" name="reason" value=""><button class="linkbtn small" type="submit">Refund</button></form>
+      {% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No card payments yet. Residents pay by card from the portal's Pay screen.</p>{% endif %}
+</section>
+{% endblock %}

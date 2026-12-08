@@ -1,0 +1,37 @@
+{% extends "team/base.html" %}
+{% block title %}Deposit {{ s.batch_ref }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/card-payments">Card Payments</a><span>/</span><span aria-current="page">Deposit {{ s.batch_ref }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Books · Card Settlement</p>
+    <h1 class="serif">Deposit {{ s.batch_ref }}</h1>
+    <p class="facts-line"><span>Deposited {{ s.deposit_on|day }}</span>{% if s.file_name %}<span>From {{ s.file_name }}</span>{% endif %}<span><a href="/team/ledger/entry/{{ s.transaction_id }}">Journal entry</a></span></p>
+  </div>
+</header>
+
+<section class="kpis k4" aria-label="Deposit figures">
+  <div class="kpi"><p class="eyebrow">Gross</p><p class="v">{{ s.gross|money }}</p><p class="d">Sales less refunds and chargebacks</p></div>
+  <div class="kpi"><p class="eyebrow">Fees</p><p class="v">{{ s.fees|money }}</p><p class="d">Booked to card processing fees</p></div>
+  <div class="kpi"><p class="eyebrow">Net to bank</p><p class="v">{{ s.net|money }}</p><p class="d">Into the operating account</p></div>
+  {% set ex = lines|selectattr('exception')|list %}
+  <div class="kpi"><p class="eyebrow">Exceptions</p><p class="v">{{ ex|length }}</p><p class="d">{{ 'Every line matched a card payment' if not ex else 'Listed first below' }}</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Lines</h2><span class="mini">{{ lines|length }} in the file</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Reference</th><th data-sort="text">Kind</th><th class="r" data-sort="num">Amount</th><th class="r" data-sort="num">Fee</th><th data-sort="text">Home Site</th><th>Card</th><th data-sort="text">Result</th></tr></thead>
+    <tbody>{% for l in lines %}<tr>
+      <td class="mini">{{ l.processor_ref }}</td>
+      <td>{{ {'sale': 'Sale', 'refund': 'Refund', 'chargeback': 'Chargeback'}[l.kind] }}</td>
+      <td class="r num">{{ l.amount|money }}</td><td class="r num">{{ l.fee|money }}</td>
+      <td>{% if l.agreement_id %}<a href="/team/residents/{{ l.agreement_id }}">{{ l.site or 'Household' }}</a>{% endif %}</td>
+      <td>{% if l.card_last4 %}{{ l.card_brand }} ending {{ l.card_last4 }}{% endif %}</td>
+      <td class="wrap">{% if l.exception %}<span class="pill urgent">Exception</span> {{ l.exception }}{% else %}Matched{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

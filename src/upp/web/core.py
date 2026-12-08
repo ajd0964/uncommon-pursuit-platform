@@ -337,5 +337,9 @@ FLASHES: dict[str, tuple[str, str]] = {
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),
     "thanks_paid": ("ok", "Thank you. Your payment is recorded."),
+    "card_declined": (
+        "guidance",
+        "Your card was not accepted. Please try another card or a bank transfer.",
+    ),
     "nothing_due": ("guidance", "There is nothing to pay right now."),
 }
