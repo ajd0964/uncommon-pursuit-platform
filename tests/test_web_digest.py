@@ -1,4 +1,4 @@
-"""Daily Resident Digest (decision 0043): written by the team for tomorrow, published once,
+"""Daily Resident Digest (decision 0044): written by the team for tomorrow, published once,
 sent by each resident's choices, never changed after, and missed evenings shown.
 Synthetic community only."""
 

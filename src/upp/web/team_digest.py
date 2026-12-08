@@ -1,4 +1,4 @@
-"""The Daily Resident Digest in the console (decision 0043): write tomorrow's Digest with
+"""The Daily Resident Digest in the console (decision 0044): write tomorrow's Digest with
 the day's facts beside the editor, publish and send it, and see the last 30 days, with any
 day it did not go out."""
 

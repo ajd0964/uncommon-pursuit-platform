@@ -437,7 +437,7 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/broadcasts",
     ),
-    # Built by the Daily Resident Digest PR (decision 0043).
+    # Built by the Daily Resident Digest PR (decision 0044).
     _f(
         "comms.digest",
         "Communications",

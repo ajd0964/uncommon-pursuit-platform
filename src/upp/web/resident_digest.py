@@ -1,4 +1,4 @@
-"""The Daily Digest in the resident's portal (decision 0043): how often, which kinds of
+"""The Daily Digest in the resident's portal (decision 0044): how often, which kinds of
 news and by which channel (D04 §05A Opt-Out Discipline), and the recent editions."""
 
 from __future__ import annotations
