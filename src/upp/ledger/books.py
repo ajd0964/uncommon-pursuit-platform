@@ -38,6 +38,9 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     "Parts and supplies inventory": Account.AccountType.INVENTORY,
     "Repairs and maintenance": Account.AccountType.OPERATING_EXPENSE,
     "Inventory adjustments": Account.AccountType.OPERATING_EXPENSE,
+    # Purchase orders (decision 0049): goods received before the vendor's invoice. A matched
+    # invoice is credited to Vendor payables, the one payables control account.
+    "Received not invoiced": Account.AccountType.CURRENT_LIABILITY,
 }
 
 
