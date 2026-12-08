@@ -852,6 +852,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _site_plan(s, prop)
         _comps(s, prop, now.date())
         _reviews(s, prop, now.date(), logins)
+        _floor_plans(s, prop)
         s.commit()
     return {"property": prop, "logins": logins}
 
@@ -900,6 +901,43 @@ RESIDENT_REVIEWS = [
      "Thank you for telling us. Speed bumps go in on the back street next month."),
     (4, 40, 4, "Good place to live", None, None),
 ]  # fmt: skip
+
+
+# Invented floor plans for the two unit types (decision 0037): bedrooms, bathrooms, and each
+# room's name, kind, length and width in feet.
+FLOOR_PLANS = {
+    "UT-1": (2, 1, "Single-section home, 14 by 70 feet", [
+        ("Living room", "living", 15.5, 13.5), ("Kitchen", "kitchen", 13.5, 11),
+        ("Primary bedroom", "bedroom", 13.5, 12), ("Bedroom 2", "bedroom", 10.5, 9.5),
+        ("Bathroom", "bathroom", 8, 5.5), ("Laundry", "laundry", 6, 5)]),
+    "UT-2": (3, 2, "Multi-section home, 28 by 60 feet", [
+        ("Living room", "living", 17, 15), ("Kitchen", "kitchen", 14, 12.5),
+        ("Dining room", "dining", 12, 11), ("Primary bedroom", "bedroom", 15, 13),
+        ("Bedroom 2", "bedroom", 11.5, 10), ("Bedroom 3", "bedroom", 11, 10),
+        ("Primary bath", "bathroom", 10, 7.5), ("Hall bath", "bathroom", 8, 5.5),
+        ("Laundry", "laundry", 7, 6)]),
+}  # fmt: skip
+
+
+def _floor_plans(s: Session, prop) -> None:
+    for code, (beds, baths, words, plan) in FLOOR_PLANS.items():
+        cat = s.execute(
+            text(
+                "UPDATE inventory.space_category SET bedrooms = :b, bathrooms = :ba, "
+                "description = :d WHERE property_id = :p AND code = :c RETURNING id"
+            ),
+            {"b": beds, "ba": baths, "d": words, "p": prop, "c": code},
+        ).scalar()
+        if cat is None:
+            continue
+        for i, (name, kind, length, width) in enumerate(plan, start=1):
+            s.execute(
+                text(
+                    "INSERT INTO inventory.category_room (category_id, property_id, name, kind, "
+                    "length_ft, width_ft, position) VALUES (:c, :p, :n, :k, :l, :w, :i)"
+                ),
+                {"c": cat, "p": prop, "n": name, "k": kind, "l": length, "w": width, "i": i},
+            )
 
 
 def _reviews(s: Session, prop, today: date, logins) -> None:

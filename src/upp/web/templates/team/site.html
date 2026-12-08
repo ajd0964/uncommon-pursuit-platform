@@ -100,7 +100,7 @@
     {% endif %}
     <div class="card quiet">
       <dl class="facts two-wide">
-        <div><dt>Site type</dt><dd>{{ s.kind }}</dd></div>
+        <div><dt>Site type</dt><dd><a href="/team/unit-types/{{ s.kind_id }}">{{ s.kind }}</a></dd></div>
         <div><dt>Status</dt><dd>{{ 'Occupied' if s.agreement_id else 'Open' }}</dd></div>
         <div><dt>Home</dt><dd{% if not home %} class="muted"{% endif %}>{% if home %}{{ 'Community-owned' if home.owner_entity_id else ('Resident-owned' if home.owner_party_id else 'Owner not recorded') }}{% else %}None on record{% endif %}</dd></div>
         <div><dt>Since</dt><dd{% if not s.lower_at %} class="muted"{% endif %}>{{ s.lower_at.year if s.lower_at else 'Open' }}</dd></div>

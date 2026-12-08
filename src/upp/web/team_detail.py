@@ -999,7 +999,7 @@ def _bands(owing: list[dict]) -> list[dict]:
 # Home sites ---------------------------------------------------------------------------------
 
 SITES_SQL = """
-SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code,
+SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code, c.id AS kind_id,
        oc.agreement_id, oc.lower_at,
        a.status, a.reference,
        coalesce((SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '
@@ -1035,6 +1035,7 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
     with team_door(request) as d:
         rows = [dict(r) for r in d.rows(SITES_SQL, props=d.team_properties)]
         kinds = sorted({(r["kind_code"], r["kind"]) for r in rows}, key=lambda k: k[1])
+        type_links = sorted({(r["kind_id"], r["kind"]) for r in rows}, key=lambda k: k[1])
         total, occupied = len(rows), sum(1 for r in rows if r["agreement_id"])
         if kind:
             rows = [r for r in rows if r["kind_code"] == kind]
@@ -1058,6 +1059,7 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
             show=show,
             kind=kind,
             kinds=kinds,
+            type_links=type_links,
             total=total,
             occupied=occupied,
             status_words=STATUS_WORDS,

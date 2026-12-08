@@ -14,7 +14,7 @@
   <button class="btn small apply" type="submit">Apply</button>
   <a class="reset" href="/team/sites">Reset</a>
 </form>
-<p class="filter-note">{{ rows|length }} of {{ total }} home sites match. Click a column heading to sort.</p>
+<p class="filter-note">{{ rows|length }} of {{ total }} home sites match. Click a column heading to sort.{% if kinds %} Unit types: {% for kid, name in type_links %}<a class="link" href="/team/unit-types/{{ kid }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>
 
 {% if not rows %}
 <div class="card quiet empty-state u-mt-24px"><p class="display">No home site matches.</p><p class="u-mt-8px"><a class="link" href="/team/sites">Show every home site</a></p></div>
