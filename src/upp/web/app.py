@@ -24,6 +24,7 @@ from upp.web import (
     resident_reviews,
     survey_pages,
     team,
+    team_access,
     team_assets,
     team_collections,
     team_comms,
@@ -142,6 +143,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     def healthz():
         return {"ok": True}
 
+    app.include_router(team_access.router)
     app.include_router(team_portfolio.router)
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)

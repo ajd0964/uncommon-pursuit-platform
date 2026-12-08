@@ -1,0 +1,69 @@
+{% extends "team/base.html" %}
+{% block title %}{{ role.name }}{% endblock %}
+{% block main %}
+{% set editable = me.can('admin.roles', 'E') and not role.retired_at %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/admin/roles">Roles And Permissions</a><span>/</span><span aria-current="page">{{ role.name }}</span></nav>
+<form method="post" action="/team/admin/roles/{{ role.key }}">
+{% include "team/_csrf.html" %}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration · Roles And Permissions</p>
+    <h1 class="serif">{{ role.name }}</h1>
+    <p class="facts-line"><span>Door <b>{{ door_words[role.door] }}</b></span><span>Scope <b>{{ role.scope|title }}</b></span><span><b>{{ holders }}</b> {{ 'person holds' if holders == 1 else 'people hold' }} it</span><span><b>{{ rights|length }}</b> of {{ team_features }} features enabled</span><span>Last changed <b>{{ role.updated_at|day('short') }}</b></span>{% if role.retired_at %}<span class="pill">Retired · {{ role.retired_reason }}</span>{% endif %}</p>
+  </div>
+  {% if editable %}<div class="actions"><button class="btn small" type="submit">Save Changes</button></div>{% endif %}
+</header>
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Permissions</h2><span class="mini">Enable switches a feature on or off and keeps its rights. Delete retires, withdraws, cancels or reverses; nothing is erased.</span></header>
+      <div class="tscroll"><table class="t compact perm">
+        <thead><tr><th>Feature</th><th class="c">Enable</th>{% for x in 'VAED' %}<th class="c">{{ right_words[x] }}</th>{% endfor %}<th>Status</th><th class="hp">Register</th><th class="hp">Delete Means</th></tr></thead>
+        <tbody>
+        {% for mod, feats in modules %}
+        <tr class="grp"><td colspan="9">{{ mod }}{% if role.door == 'team' %} <label class="mini focus"><input type="checkbox" name="focus:{{ mod }}" {% if mod in role.focus %}checked{% endif %} {% if not editable %}disabled{% endif %}> Leads the dashboard</label>{% endif %}</td></tr>
+        {% for f in feats %}{% set g = grants.get(f.key) %}
+        <tr>
+          <td class="wrap">{{ f.name }}</td>
+          <td class="c"><input type="checkbox" aria-label="Enable {{ f.name }}" name="on:{{ f.key }}" {% if g and g.enabled %}checked{% endif %} {% if not editable %}disabled{% endif %}></td>
+          {% for x, col in [('V', 'can_view'), ('A', 'can_add'), ('E', 'can_edit'), ('D', 'can_delete')] %}
+          <td class="c">{% if x in f.actions %}<input type="checkbox" aria-label="{{ right_words[x] }} {{ f.name }}" name="{{ x }}:{{ f.key }}" {% if g and g[col] %}checked{% endif %} {% if not editable %}disabled{% endif %}>{% else %}<span class="na" aria-label="Does not apply">—</span>{% endif %}</td>
+          {% endfor %}
+          <td><span class="pill {{ {'live': 'ok', 'partial': 'attn', 'planned': ''}[f.status] }}">{{ {'live': 'Live', 'partial': 'Partly Built', 'planned': 'Not Built'}[f.status] }}</span></td>
+          <td class="hp mini">{{ f.functions|join(' ') }}</td>
+          <td class="hp mini wrap">{{ f.delete_means or '' }}</td>
+        </tr>
+        {% endfor %}{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Details</h2></header>
+      <div class="pbody">
+        <label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ role.name }}" maxlength="60" {% if not editable %}disabled{% endif %}></label>
+        {% if role.door == 'team' %}<label class="field"><span class="label">Scope</span><select class="select" name="scope" {% if not editable %}disabled{% endif %}>{% for s in scopes %}<option value="{{ s }}" {% if s == role.scope %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></label>{% endif %}
+        <label class="field"><span class="label">What the role is for</span><input class="input" name="summary" value="{{ role.summary or '' }}" maxlength="300" {% if not editable %}disabled{% endif %}></label>
+      </div>
+    </section>
+    <section class="pcard">
+      <header><h2>Dashboard Preview</h2><span class="mini">As saved</span></header>
+      <table class="t compact"><tbody>
+        {% for w in dash.strip + dash.cards %}<tr><td class="wrap">{{ w.title }}<div class="mini">Needs {{ w.feature }} · {{ right_words[w.right] }}</div></td><td><span class="pill">{{ 'Figure' if w.kind == 'kpi' else 'Card' }}</span></td></tr>{% else %}<tr><td class="mini">Nothing yet: enable a feature to give this role its first widget.</td></tr>{% endfor %}
+      </tbody></table>
+      {% if dash.more %}<p class="pbody mini">And {{ dash.more|length }} more widgets this role allows.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+</form>
+{% if me.can('admin.roles', 'D') and not role.retired_at %}
+<details class="pcard"><summary class="pbody link small">Retire this role</summary>
+  <form class="pbody" method="post" action="/team/admin/roles/{{ role.key }}/retire">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"><span class="hint">The role stays on record with its reason; the people holding it lose its rights.</span></label>
+    <div class="field"><button class="btn small quiet" type="submit">Retire</button></div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
