@@ -4,6 +4,7 @@ A message goes to one person on a lease, by one channel, for one purpose:
 - account: the household's account, service requests, inspections and one-to-one messages
   from the office;
 - community: community news and events, sent as broadcasts;
+- survey: an invitation to answer a survey (decision 0039);
 - legal: notices the lease or the law requires. These are never suppressed by an opt-out,
   except that no text goes to a number that replied STOP (the carriers block it; the notice
   goes by another method).
@@ -28,9 +29,10 @@ PURPOSES = (
     ("account", "Account and service"),
     ("community", "Community news"),
     ("legal", "Required notice"),
+    ("survey", "Surveys"),
 )
 PURPOSE_WORDS = dict(PURPOSES)
-OPTIONAL = ("account", "community")  # the purposes a person may opt out of
+OPTIONAL = ("account", "community", "survey")  # the purposes a person may opt out of
 STATUS_WORDS = {
     "logged": "Logged, not sent",
     "sent": "Sent",

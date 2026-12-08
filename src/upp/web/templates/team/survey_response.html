@@ -1,0 +1,50 @@
+{% extends "team/base.html" %}
+{% block title %}Survey Response · {{ r.person }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<a href="/team/surveys">Surveys</a><span>/</span><span aria-current="page">{{ r.person }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Survey Response · {{ reason_words[r.reason] }}</p>
+    <h1 class="serif">{{ r.survey_name }}</h1>
+    <p class="facts-line"><span>{% if r.agreement_id %}<a href="/team/residents/{{ r.agreement_id }}">{{ r.person }}</a>{% else %}{{ r.person }}{% endif %}</span><span>Answered {{ r.submitted_at|clock(prop.time_zone if prop else none) }} {{ 'from the link' if r.via == 'link' else 'in the portal' }}</span><span>Invited {{ r.invited_at|day('short') }}{% if r.channel %} by {{ 'email' if r.channel == 'email' else 'text' }}{% endif %}</span></p>
+  </div>
+</header>
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Their Answers</h2><span class="mini">As asked, in order</span></header>
+    <ol class="sq">
+      {% for a in r.answers %}
+      <li>
+        <p class="sq-h"><span class="sq-n">{{ a.position }}</span><b>{{ a.prompt }}</b></p>
+        <p class="sq-ans">{% if a.score is not none %}<b class="num">{{ a.score }}</b> <span class="mini">of {{ 10 if a.kind == 'nps' else 5 }}</span>{% elif a.yes is not none %}<b>{{ 'Yes' if a.yes else 'No' }}</b>{% elif a.choice %}<b>{{ a.choice }}</b>{% elif a.words %}“{{ a.words }}”{% else %}<span class="mini">Not answered</span>{% endif %}</p>
+        {% if a.standard or a.signature %}<p class="mini sq-m">{% if a.standard %}Standard {{ a.standard }}, {{ standard_words[a.standard] }}{% endif %}{% if a.standard and a.signature %} · {% endif %}{% if a.signature %}Evidence for {{ signature_words[a.signature] }}{% endif %}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Follow-Up</h2></header>
+      <div class="pbody">
+      {% for f in r.follow_ups %}
+        <p><span class="pill {{ 'urgent' if f.kind == 'recovery' else 'ok' }}">{{ follow_words[f.kind] }}</span></p>
+        <p class="mini u-mt-6px">{{ f.reason }}</p>
+        {% if f.closed_at %}
+        <p class="u-mt-6px"><b>{{ outcome_words[f.outcome] }}</b> <span class="mini">{{ f.closed_at|clock(prop.time_zone if prop else none) }} · {{ f.closed_by }}</span></p>{% if f.note %}<p class="mini">{{ f.note }}</p>{% endif %}
+        {% else %}
+        <form class="u-mt-6px" method="post" action="/team/surveys/follow-ups/{{ f.id }}/close">
+          {% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team/survey-responses/{{ r.id }}">
+          <label class="field"><span class="label">What happened</span><select class="input" name="outcome">{% for k, l in outcomes[f.kind] %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Note</span><textarea class="textarea" name="note" rows="2" maxlength="2000" {% if f.kind == 'recovery' %}required{% endif %}></textarea></label>
+          <div class="field"><button class="btn small" type="submit">Close Follow-Up</button></div>
+        </form>
+        {% endif %}
+      {% else %}
+        <p class="mini">None owed. Every answer met the standard.</p>
+      {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
