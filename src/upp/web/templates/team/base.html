@@ -23,6 +23,7 @@
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
 <nav class="tabbar" id="console-rail" aria-label="Console">
+  <a href="/team/dashboard" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
   {% set back = request.url.path|urlencode %}
   {% for sec in rail_tree(request.url.path, nav, request.cookies.get(rail_fold_cookie), nc, assets, prop.name if prop else None, me.can) %}
   <div class="rgroup{% if not sec.open %} folded{% endif %}">
