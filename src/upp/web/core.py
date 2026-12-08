@@ -347,6 +347,23 @@ FLASHES: dict[str, tuple[str, str]] = {
     "plan_filed": ("ok", "Site plan filed. Place each home site on it with a tap."),
     "site_placed": ("ok", "Placed on the site map."),
     "vendor_added": ("ok", "Vendor added to the register."),
+    "order_drafted": ("ok", "The order is saved as a draft. Submit it to set its approval."),
+    "order_submitted": ("ok", "The order is waiting for approval. Nothing is bought until then."),
+    "order_approved": ("ok", "The order is approved. Mark it ordered when it goes to the vendor."),
+    "order_declined": ("ok", "The order is declined, with the reason on it."),
+    "order_placed": ("ok", "The order is placed with the vendor."),
+    "order_cancelled": ("ok", "The order is cancelled, with the reason on it."),
+    "order_received": ("ok", "What arrived is in stock and on the books."),
+    "invoice_matched": (
+        "ok",
+        "The invoice matches what was received. It is posted and with accounting.",
+    ),
+    "invoice_variance": (
+        "guidance",
+        "The invoice differs from what was received. It is with accounting and waits for "
+        "the difference to be accepted.",
+    ),
+    "invoice_accepted": ("ok", "The difference is accepted and the invoice is posted."),
     "part_added": ("ok", "The part is in the catalog."),
     "stockroom_added": ("ok", "The stockroom is added."),
     "levels_saved": ("ok", "The bin's levels are saved."),

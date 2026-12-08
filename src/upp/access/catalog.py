@@ -374,6 +374,17 @@ FEATURES: tuple[Feature, ...] = (
         route="/team/maintenance/parts",
     ),
     _f(
+        "service.purchasing",
+        "Service And Maintenance",
+        "Purchase Orders",
+        T,
+        "F05.11",
+        "live",
+        "VAED",
+        "cancels the order with its reason",
+        "/team/maintenance/orders",
+    ),
+    _f(
         "service.vendors",
         "Service And Maintenance",
         "Vendor Register",
@@ -870,6 +881,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     # Answering a poll the team was asked is open to every team member (decision 0045).
     (r"^/team/polls(?!/answer/)", "insight.polls"),
     (r"^/team/front-desk", "service.frontdesk"),
+    (r"^/team/maintenance/(orders|orders-from-reorder)", "service.purchasing"),
     (r"^/team/maintenance/(parts|stockrooms)", "service.parts"),
     (r"^/team/maintenance", "service.preventive"),
     (r"^/team/amenities", "service.amenities"),
