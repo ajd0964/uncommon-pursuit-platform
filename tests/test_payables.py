@@ -1,4 +1,4 @@
-"""Accounts payable and vendor payments (decision 0047): the seven stages Ara set on
+"""Accounts payable and vendor payments (decision 0050): the seven stages Ara set on
 2026-12-08 (receipt of invoice, approval of invoice, entry of invoice, request for payment,
 approval of payment, payment issued, invoice marked paid), a Nacha file for direct ACH, the
 payables network path, vendor bank accounts verified by a call, holds that tell the vendor,

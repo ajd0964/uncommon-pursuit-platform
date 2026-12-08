@@ -1,4 +1,4 @@
-"""Accounts Payable in the console (decision 0047): every vendor invoice through the seven
+"""Accounts Payable in the console (decision 0050): every vendor invoice through the seven
 stages Ara set on 2026-12-08 (receipt of invoice, approval of invoice, entry of invoice,
 request for payment, approval of payment, payment issued, invoice marked paid), payment
 requests by direct ACH or the payables network, how each property pays, and each vendor's

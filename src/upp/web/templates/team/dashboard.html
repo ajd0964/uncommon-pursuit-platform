@@ -89,6 +89,10 @@
       </tbody></table></div>
     {% elif w.key == 'c.deposits' %}
       <table class="t compact"><thead><tr><th>Property</th><th class="r">Held in trust</th></tr></thead><tbody>{% for a in c.rows %}<tr><td>{{ a.name }} <span class="code">{{ a.shortcode }}</span></td><td class="r">{{ a.deposits|money }}</td></tr>{% endfor %}{% if c.rows|length > 1 %}<tr class="grp"><td>Total</td><td class="r">{{ c.total|money }}</td></tr>{% endif %}</tbody></table>
+    {% elif w.key == 'c.benchmarks' %}
+      {% if c.rows %}<ul class="signals worth">{% for s in c.rows %}<li><span class="pill {{ 'urgent' if s.impact else 'attn' }}">{% if s.impact %}${{ '{:,.0f}'.format(s.impact.amount) }}{{ '/yr' if s.impact.kind == 'annual' else '' }}{% else %}Not priced{% endif %}</span><a href="/team/scope/{{ s.property.id }}?next=/team/community/benchmarks%23suggestions"><b>{{ s.metric.label }} · {{ s.action.title }}</b><span class="mini">vs {{ 'peer median' if s.against == 'peer' else ('local market' if s.against == 'market' else s.reading.source_name ~ ' (' ~ s.reading.confidence ~ ')') }}</span></a><span class="code">{{ s.property.shortcode }}</span></li>{% endfor %}</ul>
+      {% if c.more %}<p class="pbody mini">{{ c.more }} more on the Benchmarks page.</p>{% endif %}
+      {% else %}<p class="pbody">No gaps to benchmark today, or no benchmark figures on file yet.</p>{% endif %}
     {% elif w.key == 'c.recovery' %}
       {% if c.rows %}<ul class="signals">{% for r in c.rows %}<li><span class="pill attn">Open</span><a href="/team/requests/{{ r.issue_id }}"><b>{{ r.summary }}</b><span class="mini">Recovery opened {{ r.opened_at|day('short') }}; satisfaction not yet confirmed</span></a><span></span></li>{% endfor %}</ul>
       {% else %}<p class="pbody">No recovery open.</p>{% endif %}

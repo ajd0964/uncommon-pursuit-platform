@@ -20,7 +20,7 @@
       {% if carried %}<li class="item"><span class="what"><span class="title">{{ 'Balance carried over' if carried > 0 else 'Credit carried over' }}</span><span class="meta">From your account before this portal</span></span><span class="end num">{{ '' if carried > 0 else '−' }}{{ carried|abs|money }}</span></li>{% endif %}</ul>
     {% else %}<p class="muted">Your charges and payments will appear here.</p>{% endif %}
   </div>
-  <ul class="list flush"><li><a class="item" href="/review"><span class="what"><span class="title">Review your community</span><span class="meta">Tell the team how we're doing</span></span><span class="end"><span class="chev"></span></span></a></li></ul>
+  <ul class="list flush"><li><a class="item" href="/digest"><span class="what"><span class="title">Daily Digest</span><span class="meta">What tomorrow holds, and how often you hear from us</span></span><span class="end"><span class="chev"></span></span></a></li><li><a class="item" href="/review"><span class="what"><span class="title">Review your community</span><span class="meta">Tell the team how we're doing</span></span><span class="end"><span class="chev"></span></span></a></li></ul>
   <div id="reach">
     <h2 class="u-mb-6px">How We Reach You</h2>
     <p class="muted small u-mb-12px">Choose what you'd like to hear from us, and how. Notices your lease or the law requires still reach you.</p>

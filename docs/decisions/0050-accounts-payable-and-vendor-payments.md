@@ -1,4 +1,4 @@
-# 0047. Accounts payable and vendor payments by ACH or a payables network
+# 0050. Accounts payable and vendor payments by ACH or a payables network
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -7,7 +7,7 @@ Status: accepted. The rulings below stand until the owner vetoes them.
 
 The owner, 2026-12-08: "vendor payments through electronic ACH or service like AVID Pay", and then the process every invoice follows: "receipt of invoice > approval of invoice > entry of invoice > request for payment > approval of payment > payment issued > invoice marked paid."
 
-Accounts payable did not exist. Purchase orders (decision of PR 55) leave matched invoices waiting for it, and the vendor register (decision 0028) holds the vendors. The platform keeps its own general ledger, so payables post into it; no outside ledger.
+Accounts payable did not exist. Purchase orders (decision 0049) leave matched invoices waiting for it, and the vendor register (decision 0028) holds the vendors. The platform keeps its own general ledger, so payables post into it; no outside ledger.
 
 Canon trace, read on the canon folder 2026-12-08:
 
@@ -41,7 +41,7 @@ Public sources for the rails, read 2026-12-08: Nacha ACH developer guide, ACH Fi
    Both are simulated (`connected = false`) until an agreement and a D16 §03 evaluation exist.
 4. **Vendor bank accounts** are sealed in the vault like card numbers (`vault.bank_account`, UPP_VAULT_KEYS, upp_vault only, every opening logged). A new or changed account is told to the vendor at the email on the register, verified by a second person who calls the number already on the register (never one given with the change), and usable 72 hours after the call. A return for a closed, missing, invalid or frozen account (R02, R03, R04, R16) retires it.
 5. **Returns** reopen the payment's invoices at stage 3, put the amount back in Vendor payables and tell the vendor.
-6. **Purchase orders**: an invoice that matched three ways, or whose difference a manager accepted, is received at stage 1 with the match as its evidence (`bill_from_po_invoice`), approved like any other invoice, and entered by purchase orders' own posting (Received not invoiced debited, Vendor payables credited). Whichever of PR 55 and this PR merges second wires the call and the foreign key to `supply.vendor_invoice`.
+6. **Purchase orders**: an invoice that matched three ways, or whose difference a manager accepted, is received at stage 1 with the match as its evidence (`bill_from_po_invoice`), approved like any other invoice, and entered by purchase orders' own posting (Received not invoiced debited, Vendor payables credited). `supply.orders.record_invoice` (on a match) and `accept_variance` call it in the same unit of work; `payables.bill.po_invoice_id` references `supply.vendor_invoice` and is unique, so an invoice is billed once. The person who records the invoice is its receiver (the order's requester when none is given). A zero invoice has nothing to pay and is not billed.
 7. **Measures** (D07 §12): acknowledged within 48 hours, paid within terms, paid within net 30, counted from the day the payment is issued.
 8. **Access**: Accounts Payable (`acct.payables`, stages 1 to 3), Payment Requests (`acct.vendor_payments`, stages 4 to 7; delete cancels a request before it is issued) and Vendor Terms And Bank Accounts (`acct.vendor_banking`). The property manager receives and approves invoices; the bookkeeper requests payments; the accountant and controller approve and issue them.
 9. **Screens**: /team/payables (the seven stages with counts, the invoices, the D07 measures, Receive Invoice), each invoice (where it stands in words to read to a vendor who calls, the stage tracker, approve, enter, hold, void, everything said to the vendor), /team/payables/requests (what is ready and what stops each vendor, requests), each request (approve, issue, download the file, mark paid, record a return), /team/payables/settings, and each vendor's terms and bank account.

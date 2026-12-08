@@ -1,4 +1,4 @@
-"""A Nacha ACH file of vendor credits (decision 0047).
+"""A Nacha ACH file of vendor credits (decision 0050).
 
 The layout follows Nacha's ACH developer guide (achdevguide.nacha.org, "ACH File Details",
 read 2026-12-08): 94-character records, blocking factor 10, a file header (1), one batch

@@ -28,9 +28,11 @@ from sqlalchemy.orm import Session
 
 from upp.access.store import assign_role
 from upp.agreement.signing import send_lease, sign_lease, signing_packet
+from upp.benchmark import service as bench
 from upp.config import environment
 from upp.conversion import convert, load_pull
 from upp.db import make_engine
+from upp.digest import demo as digest_demo
 from upp.entity.models import EntityKind
 from upp.entity.service import create_entity, record_ownership
 from upp.frontdesk import demo as frontdesk_demo
@@ -714,7 +716,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         grant_role(s, jordan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, jordan, "jordan@kingsbrook.example", "team_member", prop)
         assign_role(s, jordan, "property_manager", prop, datetime(2026, 1, 1, tzinfo=UTC))
-        # The controller who approves and issues vendor payments (decision 0047).
+        # The controller who approves and issues vendor payments (decision 0050).
         morgan = create_person(s, "Morgan", "Lee", registered_at=prop)
         grant_role(s, morgan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, morgan, CONTROLLER, "team_member", prop)
@@ -863,10 +865,12 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _maintenance(s, prop, now.date())
         _site_plan(s, prop)
         _comps(s, prop, now.date())
+        _benchmarks(s, now.date())
         _reviews(s, prop, now.date(), logins)
         _surveys(s, prop, now, logins)
         _polls(s, prop, now, logins)
         _floor_plans(s, prop)
+        digest_demo.seed(s, prop, now)
         frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
         s.commit()
     _parts(plain, ledger, prop)
@@ -1488,6 +1492,87 @@ def _parts(plain: Engine, ledger: Engine, prop) -> None:
         quantity=Decimal(4),
         actor="",
     )
+    _orders(plain, ledger, prop, shop, by_sku, vendors)
+
+
+def _orders(plain: Engine, ledger: Engine, prop, shop, by_sku: dict, vendors: dict) -> None:
+    """Invented purchase orders (decision 0049): filters bought, received and invoiced; a
+    plumbing order waiting for the General Manager; a pressure tank waiting for the
+    Principal. Prices are invented for demonstration."""
+    from datetime import date
+    from decimal import Decimal
+
+    from upp.supply import orders
+
+    with Session(plain) as s:
+        s.execute(text("SELECT set_config('upp.actor', '', true)"))
+        casey = s.execute(
+            text(
+                "SELECT id FROM identity.party WHERE given_name = 'Casey' AND family_name = "
+                "'Lund' AND registered_entity_id = :p"
+            ),
+            {"p": prop},
+        ).scalar()
+
+        def make(vendor, lines, emergency=False, note=None):
+            o = orders.create(
+                s,
+                property_id=prop,
+                vendor_id=vendors[vendor],
+                requested_by=casey,
+                emergency=emergency,
+                note=note,
+            )
+            for sku, desc, qty, cost in lines:
+                if sku:
+                    orders.add_line(
+                        s,
+                        o,
+                        part_id=by_sku[sku],
+                        stockroom_id=shop,
+                        quantity=Decimal(qty),
+                        unit_cost=Decimal(cost),
+                    )
+                else:
+                    orders.add_line(
+                        s, o, description=desc, quantity=Decimal(qty), unit_cost=Decimal(cost)
+                    )
+            orders.submit(s, o)
+            return o
+
+        filters = make("Demo Heating & Cooling", [("FLT-16251", None, 12, "6.40")])
+        orders.place(s, filters)
+        make(
+            "Demo Plumbing Co.",
+            [
+                ("PLB-FLP-2", None, 10, "6.25"),
+                (None, "Shut-off valve rebuild kit, 1 inch", 1, "320.00"),
+            ],
+        )
+        make(
+            "Demo Plumbing Co.",
+            [(None, "Well 2 pressure tank, 86 gallon", 1, "1450.00")],
+            note="Tank is waterlogged; pre-charge will not hold",
+        )
+        s.commit()
+    with Session(plain) as s:
+        line = orders.lines(s, filters)[0]
+    orders.receive(
+        ledger,
+        filters,
+        {line["id"]: Decimal(12)},
+        packing_slip="HC-20418",
+        by_party=casey,
+        actor="",
+    )
+    orders.record_invoice(
+        ledger,
+        filters,
+        invoice_number="HC-INV-7731",
+        invoice_date=date.today(),
+        amount=Decimal("76.80"),
+        actor="",
+    )
 
 
 # Invented reviews and site ratings (decision 0036). Reviewer names are initials only.
@@ -1859,6 +1944,57 @@ def _comps(s: Session, prop, today: date) -> None:
             )
 
 
+# Benchmark figures for the demonstration (decision 0048). The manufactured housing figures
+# are invented and marked Synthetic on every screen; the one multifamily figure is IREM's
+# published 2024 national median, read from its summary on 2026-12-08, and is Confirmed.
+BENCHMARKS = [
+    # source, metric, class, region, statistic, value, confidence, citation
+    ("manual_report", "occupancy", "manufactured_housing", "MI", "median", "93.0", "synthetic",
+     "Invented for the demonstration"),
+    ("manual_report", "occupancy", "manufactured_housing", "MI", "top_quartile", "97.5",
+     "synthetic", "Invented for the demonstration"),
+    ("manual_report", "occupancy", "manufactured_housing", "US", "median", "92.0", "synthetic",
+     "Invented for the demonstration"),
+    ("manual_report", "avg_rent", "manufactured_housing", "MI", "median", "650", "synthetic",
+     "Invented for the demonstration"),
+    ("manual_report", "noi_margin", "manufactured_housing", "US", "median", "58.0", "synthetic",
+     "Invented for the demonstration"),
+    ("manual_report", "opex_per_unit", "manufactured_housing", "US", "median", "2650",
+     "synthetic", "Invented for the demonstration"),
+    ("manual_report", "delinquency", "manufactured_housing", "US", "median", "9.0",
+     "synthetic", "Invented for the demonstration"),
+    ("manual_report", "response_hours", "manufactured_housing", "US", "median", "20",
+     "synthetic", "Invented for the demonstration"),
+    ("manual_report", "review_rating", "manufactured_housing", "US", "median", "4.4",
+     "synthetic", "Invented for the demonstration"),
+    ("irem_ieiq_2024", "opex_per_unit", "multifamily", "US", "median", "7981.42", "confirmed",
+     "IREM Income/Expense IQ National Summary 2024, total operating expenses per unit"),
+]  # fmt: skip
+
+
+def _benchmarks(s: Session, today: date) -> None:
+    for source, metric, cls, region, stat, value, conf, citation in BENCHMARKS:
+        synthetic = conf == "synthetic"
+        bench.record(
+            s.connection(),
+            bench.Reading(
+                source=source,
+                metric=metric,
+                asset_class=cls,
+                region=region,
+                size_band="any",
+                statistic=stat,
+                value=Decimal(value),
+                period_start=date(2025, 1, 1) if synthetic else date(2024, 1, 1),
+                period_end=date(2025, 12, 31) if synthetic else date(2024, 12, 31),
+                published_on=date(2026, 6, 1) if synthetic else date(2025, 9, 1),
+                confidence=conf,
+                citation=citation,
+            ),
+            today=today,
+        )
+
+
 VENDORS = [
     # name, trade, insurance days from today (None = none on file), W-9 on file
     ("Demo Plumbing Co.", "plumbing", 210, True),
@@ -2070,7 +2206,7 @@ CONTROLLER = "morgan@kingsbrook.example"
 
 
 def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime) -> None:
-    """Invented invoices at each of the seven stages (decision 0047), simulated ACH settings,
+    """Invented invoices at each of the seven stages (decision 0050), simulated ACH settings,
     and verified bank accounts for two vendors. Routing numbers are published test values
     with valid check digits; account numbers are invented. No money moves."""
     from upp.payables import service as ap

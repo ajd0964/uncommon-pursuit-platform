@@ -38,7 +38,7 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     "Parts and supplies inventory": Account.AccountType.INVENTORY,
     "Repairs and maintenance": Account.AccountType.OPERATING_EXPENSE,
     "Inventory adjustments": Account.AccountType.OPERATING_EXPENSE,
-    # Accounts payable and vendor payments (decision 0047): where a bill is coded, and the
+    # Accounts payable and vendor payments (decision 0050): where a bill is coded, and the
     # money between release of a payment run and the bank's debit.
     "Vendor payments in transit": Account.AccountType.CURRENT_LIABILITY,
     "Utilities": Account.AccountType.OPERATING_EXPENSE,
@@ -48,6 +48,9 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     "Insurance expense": Account.AccountType.OPERATING_EXPENSE,
     "Office and administrative": Account.AccountType.OPERATING_EXPENSE,
     "Capital improvements": Account.AccountType.NON_CURRENT_ASSET,
+    # Purchase orders (decision 0049): goods received before the vendor's invoice. A matched
+    # invoice is credited to Vendor payables, the one payables control account.
+    "Received not invoiced": Account.AccountType.CURRENT_LIABILITY,
 }
 
 

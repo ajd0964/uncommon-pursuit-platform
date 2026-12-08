@@ -1,4 +1,4 @@
-"""The two ways a payment run leaves the platform (decision 0047).
+"""The two ways a payment run leaves the platform (decision 0050).
 
 Direct ACH: the platform builds a Nacha CCD file (upp.payables.nacha) and hands it to the bank
 that originates for the entity (the ODFI). Until an ODFI agreement exists, SimulatedOdfi

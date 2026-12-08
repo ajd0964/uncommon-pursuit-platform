@@ -1,4 +1,4 @@
-"""Vendor bank accounts in the vault (decision 0047).
+"""Vendor bank accounts in the vault (decision 0050).
 
 The account number is sealed with AES-256-GCM under the vault's own key ring, bound to its
 token, exactly as card numbers are (decision 0034). Only the role upp_vault reads it, and

@@ -1,4 +1,4 @@
-"""Accounts payable and vendor payments by ACH or a payables network (decision 0047).
+"""Accounts payable and vendor payments by ACH or a payables network (decision 0050).
 
 A vendor's invoice passes seven stages, in order, each recorded with who and when (Ara,
 2026-12-08):
@@ -27,15 +27,15 @@ at the number already on the register, never one from the request, and waits a c
 period before the first payment (Nacha's 2026 fraud monitoring rules; Nacha's guidance to
 confirm a changed account through contact details already held).
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0045
+Revises: 0044
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0042"
-down_revision = "0041"
+revision = "0045"
+down_revision = "0044"
 branch_labels = None
 depends_on = None
 
@@ -191,7 +191,7 @@ def upgrade() -> None:
         due_on            date NOT NULL CHECK (due_on >= bill_date),
         amount            numeric(12, 2) NOT NULL CHECK (amount > 0),
         memo              text,
-        po_invoice_id     uuid,
+        po_invoice_id     uuid UNIQUE REFERENCES supply.vendor_invoice (id),
         status            payables.bill_status NOT NULL DEFAULT 'received',
         -- 1. Receipt of invoice
         received_by_party uuid NOT NULL REFERENCES identity.party (id),

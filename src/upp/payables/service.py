@@ -1,4 +1,4 @@
-"""Accounts payable and vendor payment runs (decision 0047; F05.02, F05.07; D07 v68 §06,
+"""Accounts payable and vendor payment runs (decision 0050; F05.02, F05.07; D07 v68 §06,
 §12; D17 v94 §11; D02 v157 §06).
 
 Every invoice passes seven stages, in order, each recorded with who and when (Ara,
@@ -27,7 +27,7 @@ new date at once (D07 §06). A returned payment puts its invoices back at stage 
 closed or invalid account. A purchase order invoice arrives at stage 3, its first three
 stages done by the order and its three-way match.
 
-Rulings held for the owner's veto (decision 0047):
+Rulings held for the owner's veto (decision 0050):
 - A bill falls due counted from the invoice date.
 - A payment request takes entered invoices falling due within 7 days of its pay date.
 - Approving an invoice and entering it may be the same person; receiving and approving may
@@ -712,7 +712,9 @@ def enter_invoice(engine: Engine, bill_id, *, lines: list[Line], by_party) -> in
         return t.id
 
 
-def bill_from_po_invoice(conn: Connection, vendor_invoice_id) -> uuid.UUID:
+def bill_from_po_invoice(
+    conn: Connection, vendor_invoice_id, *, received_by=None
+) -> uuid.UUID | None:
     """A purchase order invoice that matched three ways, or whose difference a manager
     accepted, is received here at stage 1 with the match as its evidence, and goes through
     approval and entry like any other invoice. Its entry is posted by purchase orders
@@ -732,6 +734,11 @@ def bill_from_po_invoice(conn: Connection, vendor_invoice_id) -> uuid.UUID:
         raise Refused("No such purchase order invoice.")
     if inv["match"] != "matched" and inv["accepted_at"] is None:
         raise Refused("An invoice with a difference is billed once a manager accepts it.")
+    if inv["amount"] == 0:
+        return None  # a zero invoice has nothing to pay and is not billed
+    received_by = received_by or inv["requested_by"]
+    if received_by is None:
+        raise Refused("Say who received the invoice.")
     bill_id = conn.execute(
         text(
             "INSERT INTO payables.bill (property_id, vendor_id, number, bill_date, received_on, "
@@ -747,8 +754,9 @@ def bill_from_po_invoice(conn: Connection, vendor_invoice_id) -> uuid.UUID:
             "due": inv["invoice_date"] + timedelta(days=inv["net_days"]),
             "a": inv["amount"],
             "i": vendor_invoice_id,
-            "m": f"Purchase order {inv['po_number']}, three-way matched",
-            "by": inv["requested_by"],
+            "m": f"Purchase order {inv['po_number']}, "
+            + ("three-way matched" if inv["match"] == "matched" else "difference accepted"),
+            "by": received_by,
         },
     ).scalar_one()
     return bill_id

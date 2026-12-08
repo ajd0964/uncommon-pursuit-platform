@@ -1,4 +1,4 @@
-"""Accounts Payable in the console (decision 0047): an invoice taken through the seven stages
+"""Accounts Payable in the console (decision 0050): an invoice taken through the seven stages
 by two people (the property manager and the controller), the guards that keep each stage to
 its own person, the vendor's terms and bank account, and the access catalog. Synthetic
 community; simulated bank; no money moves."""
