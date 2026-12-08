@@ -8,7 +8,7 @@
 {% set rail_closed = request.cookies.get('upp_rail') == 'closed' %}
 <header class="topbar">
   <a class="railtog" href="/team/rail?next={{ request.url.path|urlencode }}" role="button" aria-controls="console-rail" aria-expanded="{{ 'false' if rail_closed else 'true' }}" title="{{ 'Show' if rail_closed else 'Hide' }} the sidebar ( [ )"><span class="sr-only">{{ 'Show' if rail_closed else 'Hide' }} the sidebar</span><i></i></a>
-  <a class="mark" href="/team/portfolio"><b>The Uncommon Pursuit</b><span>Asset management &amp; operations</span></a>
+  {% if me.can('portfolio.overview') %}<a class="mark" href="/team/portfolio"><b>The Uncommon Pursuit</b><span>Asset management &amp; operations</span></a>{% endif %}
   <details class="scope">
     <summary><span class="k">Scope</span> {% if here %}{{ here.name }} <span class="code">{{ here.shortcode }}</span>{% else %}Portfolio · {{ assets|length }} {{ 'property' if assets|length == 1 else 'properties' }}{% endif %}</summary>
     <div class="menu" role="menu">
@@ -23,33 +23,36 @@
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
 <nav class="tabbar" id="console-rail" aria-label="Console">
-  <span class="section">Portfolio</span>
-  <a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview</a>
-  <a class="rail-only" href="/team/properties" {% if nav == 'properties' %}aria-current="page"{% endif %}>Properties<span class="count">{{ assets|length }}</span></a>
-  <a class="rail-only" href="/team/owners" {% if nav == 'owners' %}aria-current="page"{% endif %}>Owners{% if nc.get('owners') is not none %}<span class="count">{{ nc.owners }}</span>{% endif %}</a>
-  <a href="/team/sites" {% if nav == 'sites' %}aria-current="page"{% endif %}>Units{% if nc.get('sites') is not none %}<span class="count">{{ nc.sites }}</span>{% endif %}</a>
-  <a href="/team/residents" {% if nav == 'residents' %}aria-current="page"{% endif %}>Residents{% if nc.get('residents') is not none %}<span class="count">{{ nc.residents }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/vendors" {% if nav == 'vendors' %}aria-current="page"{% endif %}>Vendors{% if nc.get('vendors') is not none %}<span class="count">{{ nc.vendors }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/assets" {% if nav == 'assets' %}aria-current="page"{% endif %}>Assets{% if nc.get('equipment') is not none %}<span class="count">{{ nc.homes + nc.equipment }}</span>{% endif %}</a>
+  <a href="/team/dashboard" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+  {% if me.can('portfolio.overview') or me.can('portfolio.properties') or me.can('portfolio.owners') or me.can('units.sites') or me.can('residents.households') or me.can('service.vendors') or me.can('units.equipment') %}<span class="section">Portfolio</span>{% endif %}
+  {% if me.can('portfolio.overview') %}<a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview</a>{% endif %}
+  {% if me.can('portfolio.properties') %}<a class="rail-only" href="/team/properties" {% if nav == 'properties' %}aria-current="page"{% endif %}>Properties<span class="count">{{ assets|length }}</span></a>{% endif %}
+  {% if me.can('portfolio.owners') %}<a class="rail-only" href="/team/owners" {% if nav == 'owners' %}aria-current="page"{% endif %}>Owners{% if nc.get('owners') is not none %}<span class="count">{{ nc.owners }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('units.sites') %}<a href="/team/sites" {% if nav == 'sites' %}aria-current="page"{% endif %}>Units{% if nc.get('sites') is not none %}<span class="count">{{ nc.sites }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('residents.households') %}<a href="/team/residents" {% if nav == 'residents' %}aria-current="page"{% endif %}>Residents{% if nc.get('residents') is not none %}<span class="count">{{ nc.residents }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('service.vendors') %}<a class="rail-only" href="/team/vendors" {% if nav == 'vendors' %}aria-current="page"{% endif %}>Vendors{% if nc.get('vendors') is not none %}<span class="count">{{ nc.vendors }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('units.equipment') %}<a class="rail-only" href="/team/assets" {% if nav == 'assets' %}aria-current="page"{% endif %}>Assets{% if nc.get('equipment') is not none %}<span class="count">{{ nc.homes + nc.equipment }}</span>{% endif %}</a>{% endif %}
   <span class="section">Operate</span>
   <a href="/team" {% if nav == 'today' %}aria-current="page"{% endif %}>Today</a>
-  <a class="rail-only" href="/field">Field Mode</a>
-  <a class="rail-only" href="/team/walks" {% if nav == 'walks' %}aria-current="page"{% endif %}>Unit Inspections</a>
-  <a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Service{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/front-desk" {% if nav == 'frontdesk' %}aria-current="page"{% endif %}>Front Desk{% if nc.get('packages') %}<span class="count">{{ nc.packages }}</span>{% endif %}</a>
-  <a class="rail-only" href="/team/digest" {% if nav == 'digest' %}aria-current="page"{% endif %}>Daily Digest</a>
-  <a class="rail-only" href="/team/broadcasts" {% if nav == 'broadcasts' %}aria-current="page"{% endif %}>Broadcasts</a>
-  <a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>
+  {% if me.can('service.field') %}<a class="rail-only" href="/field">Field Mode</a>{% endif %}
+  {% if me.can('service.inspections') %}<a class="rail-only" href="/team/walks" {% if nav == 'walks' %}aria-current="page"{% endif %}>Unit Inspections</a>{% endif %}
+  {% if me.can('service.requests') %}<a href="/team/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Service{% if nc.get('requests') is not none %}<span class="count">{{ nc.requests }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('service.frontdesk') %}<a class="rail-only" href="/team/front-desk" {% if nav == 'frontdesk' %}aria-current="page"{% endif %}>Front Desk{% if nc.get('packages') %}<span class="count">{{ nc.packages }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('comms.digest') %}<a class="rail-only" href="/team/digest" {% if nav == 'digest' %}aria-current="page"{% endif %}>Daily Digest</a>{% endif %}
+  {% if me.can('comms.broadcasts') %}<a class="rail-only" href="/team/broadcasts" {% if nav == 'broadcasts' %}aria-current="page"{% endif %}>Broadcasts</a>{% endif %}
+  {% if me.can('acct.billing') %}<a class="rail-only" href="/team/billing" {% if nav == 'billing' %}aria-current="page"{% endif %}>Billing</a>{% endif %}
   <span class="section">{{ prop.name if prop else 'Property' }}</span>
-  <a href="/team/community" {% if nav == 'community' %}aria-current="page"{% endif %}>Community</a>
-  <a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open Balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>
-  <span class="section">Accounting</span>
-  <a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General Ledger</a>
-  <a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial Balance</a>
-  <a class="rail-only" href="/team/card-payments" {% if nav == 'card_payments' %}aria-current="page"{% endif %}>Card Payments</a>
-  <span class="section">Insight</span>
-  <a class="rail-only" href="/team/reports" {% if nav == 'reports' %}aria-current="page"{% endif %}>Reports</a>
-  <a class="rail-only" href="/team/surveys" {% if nav == 'surveys' %}aria-current="page"{% endif %}>Surveys{% if nc.get('follow_ups') %}<span class="count">{{ nc.follow_ups }}</span>{% endif %}</a>
+  {% if me.can('portfolio.properties') %}<a href="/team/community" {% if nav == 'community' %}aria-current="page"{% endif %}>Community</a>{% endif %}
+  {% if me.can('residents.collections') %}<a class="rail-only" href="/team/balances" {% if nav == 'balances' %}aria-current="page"{% endif %}>Open Balance{% if nc.get('owing') is not none %}<span class="count">{{ nc.owing }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('acct.gl') or me.can('acct.trial_balance') or me.can('pay.card') %}<span class="section">Accounting</span>{% endif %}
+  {% if me.can('acct.gl') %}<a class="rail-only" href="/team/ledger" {% if nav == 'ledger' %}aria-current="page"{% endif %}>General Ledger</a>{% endif %}
+  {% if me.can('acct.trial_balance') %}<a class="rail-only" href="/team/community/books" {% if nav == 'books' %}aria-current="page"{% endif %}>Trial Balance</a>{% endif %}
+  {% if me.can('pay.card') %}<a class="rail-only" href="/team/card-payments" {% if nav == 'card_payments' %}aria-current="page"{% endif %}>Card Payments</a>{% endif %}
+  {% if me.can('insight.reports') or me.can('insight.surveys') %}<span class="section">Insight</span>{% endif %}
+  {% if me.can('insight.reports') %}<a class="rail-only" href="/team/reports" {% if nav == 'reports' %}aria-current="page"{% endif %}>Reports</a>{% endif %}
+  {% if me.can('insight.surveys') %}<a class="rail-only" href="/team/surveys" {% if nav == 'surveys' %}aria-current="page"{% endif %}>Surveys{% if nc.get('follow_ups') %}<span class="count">{{ nc.follow_ups }}</span>{% endif %}</a>{% endif %}
+  {% if me.can('admin.roles') %}<span class="section">Administration</span>
+  <a class="rail-only" href="/team/admin/roles" {% if nav == 'roles' %}aria-current="page"{% endif %}>Roles And Permissions</a>{% endif %}
   <div class="foot">
     <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>
   </div>

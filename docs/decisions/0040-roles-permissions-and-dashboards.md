@@ -33,3 +33,39 @@ Mockups for review (synthetic data, assembled by this code): `/mnt/project-files
 ## Next
 
 PR 2: the role editor (`/team/admin/roles`) and the roles matrix. The dashboard route is assembled from `rights_of`, and the rail and routes follow the rights.
+
+## PR 2: the role editor; the rail and routes follow the rights
+
+- **Roles And Permissions** (`/team/admin/roles`, `upp.web.team_access`) shows the roles matrix: each role's rights by module, the people holding it, and the size of its dashboard. It also has the New Role form, which can start empty or copy another role. The role editor (`/team/admin/roles/{key}`) sets Enable, View, Add, Edit and Delete for every feature on the role's door. It also sets the role's name, scope and summary, and which modules lead its dashboard. A Dashboard Preview shows what the saved role will see. Retiring a role takes Delete and a reason. Every save runs under the administrator's own session.
+- **The rail follows the rights.** Each rail entry appears only if the person's roles hold View on its feature, and a section with nothing in it is hidden. Administration appears only for Roles And Permissions.
+- **Routes follow the rights** (`upp.access.catalog.GUARDS`, checked in the team door). A GET needs View. A POST that retires, removes or withdraws needs Delete, and any other POST needs Add or Edit. A refused request gets a 403 that says to ask the administrator. Today, search, the scope selector, documents and photos are open to every team member, and row-level security still decides which records they see.
+- Property Manager gains View on Owners Of Record and Add on Card Payments (importing the processor's deposit file at the property). Merchant onboarding and risk rules stay with the controller.
+
+Ruling held for the owner's veto: a team member with no role assigned yet holds the Property Manager role's rights, as currently set in the editor, until an administrator assigns one. Everyone who signed in before roles existed keeps working.
+
+Features built by other threads since PR 1 joined the catalog here: Resident And Guest
+Surveys (`insight.surveys`, decision 0039; Delete closes a survey; granted in full to the
+property manager) and the Front Desk (`service.frontdesk`, decision 0041; Delete closes a
+package or withdraws a guest pass; granted in full to the property manager through
+`service.*` and to the community ambassador). Each has its rail entry and route guard.
+
+## PR 3: the live dashboard
+
+`/team/dashboard` ("Dashboard" first in the rail, page title My Dashboard) assembles each person's dashboard from
+the rights their roles hold, by the same rule as the role editor's preview. It is drawn at the
+role's own scope on the portfolio view, at the property scope once a property is chosen, and
+always at `own` for a role scoped to its own work.
+
+A widget shows real figures when `upp.web.team_dashboard` has a provider for it: occupancy,
+vacant units, NOI, open balance, service open, past the clock, on time, deposits, cash and
+leases to sign in the strip; watch list, properties, occupancy by class, service queue, past
+the clock, open balance aging, promises, leases waiting, eviction matters, broadcasts, recovery
+and roles as cards. Every figure is computed under the caller's row-level security from the
+same queries the portfolio and today screens use, so a figure on the dashboard is the figure
+its screen opens to. A live feature without a provider yet links to its screen; a planned
+feature is a frame naming the register functions it waits on. A card's action button shows
+only where its screen exists. Every contact carries Call, Text and Email, with a channel not on
+file shown switched off.
+
+Ruling held for veto: Today stays the landing page for now; My Dashboard becomes the landing
+page once the remaining providers are wired.

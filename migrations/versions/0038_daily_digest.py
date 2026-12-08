@@ -180,6 +180,13 @@ def upgrade() -> None:
         USING (true) WITH CHECK (true);
     """
     )
+    # The Digest joins the access catalog, and the starting roles that hold it get it
+    # (decision 0040 convention).
+    from upp.access.store import grant_new_feature, sync_catalog
+
+    conn = op.get_bind()
+    sync_catalog(conn)
+    grant_new_feature(conn, "comms.digest")
 
 
 def downgrade() -> None:

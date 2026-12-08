@@ -1,0 +1,47 @@
+{% extends "team/base.html" %}
+{% block title %}Roles And Permissions{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><span>Administration</span><span>/</span><span aria-current="page">Roles And Permissions</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration · Roles And Permissions</p>
+    <h1 class="serif">Roles</h1>
+    <p class="facts-line"><span><b>{{ roles|selectattr('retired_at', 'none')|list|length }}</b> roles in use</span><span>Each role grants Enable, View, Add, Edit and Delete per feature; its rail and dashboard follow</span></p>
+  </div>
+</header>
+<section class="pcard">
+  <header><h2>What Each Role Can Do</h2><span class="mini">By module · letters are the rights held on any feature in it · n/m features enabled</span></header>
+  <div class="tscroll"><table class="t compact rolemx">
+    <thead><tr><th>Role</th><th>Door</th><th>Scope</th><th class="r">People</th><th class="r">Dashboard</th>{% for m in modules %}<th class="c">{{ m }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in roles %}
+    <tr{% if r.retired_at %} class="retired"{% endif %}>
+      <td><a class="n" href="/team/admin/roles/{{ r.key }}">{{ r.name }}</a>{% if r.retired_at %} <span class="pill">Retired</span>{% endif %}</td>
+      <td>{{ door_words[r.door] }}</td><td>{{ r.scope|title }}</td><td class="r">{{ r.holders }}</td>
+      <td class="r">{{ r.dashboard.strip|length }} + {{ r.dashboard.cards|length }}</td>
+      {% if r.door == 'team' %}{% for m in modules %}{% set c = cells[(r.key, m)] %}<td class="c mx-{{ c.cls if c.n else 'none' }}">{% if c.n %}{{ c.letters }}<span class="mini">{{ c.n }}/{{ c.of }}</span>{% else %}·{% endif %}</td>{% endfor %}
+      {% else %}<td class="c mx-full" colspan="{{ modules|length }}">{{ door_words[r.door] }} door</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% if me.can('admin.roles', 'A') %}
+<section class="pcard">
+  <header><h2>New Role</h2><span class="mini">Start empty or copy a role, then set its rights</span></header>
+  <form class="pbody" method="post" action="/team/admin/roles">
+    {% include "team/_csrf.html" %}
+    <div class="row2">
+      <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="60" required autocomplete="off"></label>
+      <label class="field"><span class="label">Copy rights from</span><select class="select" name="copy"><option value="">Start empty</option>{% for r in roles if not r.retired_at %}<option value="{{ r.key }}">{{ r.name }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="row2">
+      <label class="field"><span class="label">Door</span><select class="select" name="door">{% for x in doors %}<option value="{{ x }}">{{ door_words[x] }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">Scope</span><select class="select" name="scope">{% for s in scopes %}<option value="{{ s }}" {% if s == 'property' %}selected{% endif %}>{{ s|title }}</option>{% endfor %}</select><span class="hint">Outside doors always see their own records only.</span></label>
+    </div>
+    <label class="field"><span class="label">What the role is for</span><input class="input" name="summary" maxlength="300" autocomplete="off"></label>
+    <div class="field"><button class="btn small" type="submit">Create Role</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

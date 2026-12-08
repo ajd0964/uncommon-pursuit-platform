@@ -94,6 +94,32 @@ def seed_roles(conn: Connection) -> None:
             )
 
 
+def grant_new_feature(conn: Connection, key: str) -> None:
+    """Give a feature added after the roles were seeded to every starting role whose
+    template grants it, where that role holds no grant for it yet. A migration that adds a
+    feature calls this after `sync_catalog`; a grant an administrator set is never touched."""
+    for r in ROLES:
+        rights = r.rights().get(key)
+        if not rights:
+            continue
+        conn.execute(
+            text(
+                "INSERT INTO access.grant (role_id, feature_key, enabled, can_view, can_add, "
+                "can_edit, can_delete) SELECT ro.id, :k, true, :v, :a, :e, :d "
+                "FROM access.role ro WHERE ro.key = :role AND NOT EXISTS (SELECT 1 FROM "
+                "access.grant g WHERE g.role_id = ro.id AND g.feature_key = :k)"
+            ),
+            {
+                "role": r.key,
+                "k": key,
+                "v": "V" in rights,
+                "a": "A" in rights,
+                "e": "E" in rights,
+                "d": "D" in rights,
+            },
+        )
+
+
 @dataclass(frozen=True)
 class Held:
     """What the acting person holds: rights by feature, and the roles behind them."""
@@ -119,7 +145,13 @@ class Held:
         return right in self.rights.get(feature, "")
 
 
-def rights_of(session: Session) -> Held:
+# A team member with no role assigned yet holds this role's rights, as defined in the role
+# editor, until an administrator assigns one (decision 0038, ruling held for veto). It keeps
+# every team member who signed in before roles existed working as before.
+DEFAULT_TEAM_ROLE = "property_manager"
+
+
+def rights_of(session: Session, is_team: bool = False) -> Held:
     """The acting person's effective rights, under their own session."""
     rights = {
         row.feature_key: row.rights
@@ -131,7 +163,37 @@ def rights_of(session: Session) -> Held:
             text("SELECT DISTINCT role_id, key, name, door, scope, focus FROM access.my_roles()")
         )
     ]
+    if not roles and is_team:
+        row = session.execute(
+            text(
+                "SELECT id AS role_id, key, name, door, scope, focus FROM access.role "
+                "WHERE key = :k AND retired_at IS NULL"
+            ),
+            {"k": DEFAULT_TEAM_ROLE},
+        ).one_or_none()
+        if row is not None:
+            roles = [dict(row._mapping)]
+            rights = role_rights(session, row.role_id)
     return Held(rights, roles)
+
+
+def role_rights(session: Session, role_id) -> dict[str, str]:
+    """One role's enabled rights by feature, as the role editor saved them."""
+    out = {}
+    for g in session.execute(
+        text(
+            "SELECT g.feature_key, g.can_view, g.can_add, g.can_edit, g.can_delete "
+            "FROM access.grant g JOIN access.feature f ON f.key = g.feature_key "
+            "WHERE g.role_id = :r AND g.enabled AND g.can_view AND f.removed_at IS NULL"
+        ),
+        {"r": role_id},
+    ):
+        out[g.feature_key] = "".join(
+            x
+            for x, on in zip("VAED", (g.can_view, g.can_add, g.can_edit, g.can_delete), strict=True)
+            if on
+        )
+    return out
 
 
 def assign_role(session: Session, party_id, role_key: str, entity_id, start) -> None:
