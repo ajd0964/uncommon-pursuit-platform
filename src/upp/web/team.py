@@ -881,7 +881,7 @@ def request_detail(request: Request, issue_id: uuid.UUID):
 
 @router.post("/requests/{issue_id}/attach")
 async def request_attach(request: Request, issue_id: uuid.UUID):
-    """A photo or voice note from the console (decision 0049)."""
+    """A photo or voice note from the console (decision 0050)."""
     with team_door(request) as d:
         await form_of(request, d)
         if not d.row(REQUEST_SQL + " AND i.id = :i", p=d.team_properties, i=issue_id):

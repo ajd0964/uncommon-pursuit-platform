@@ -304,7 +304,7 @@ async def add_photo(request: Request, issue_id: uuid.UUID):
 
 @router.post("/requests/{issue_id}/voice")
 async def add_voice_note(request: Request, issue_id: uuid.UUID):
-    """A voice note from the field phone (decision 0049), transcribed beside it."""
+    """A voice note from the field phone (decision 0050), transcribed beside it."""
     with team_door(request) as d:
         form = await form_of(request, d)
         i = _issue_or_404(d, issue_id)
