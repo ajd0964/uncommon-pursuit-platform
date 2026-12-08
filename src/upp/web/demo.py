@@ -730,13 +730,36 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
     # The operating bank account, so payments have somewhere to land.
     with unit_of_work(ledger) as ls:
         books = use_books(ls, prop)
+        operating = (
+            ls.connection()
+            .execute(
+                text(
+                    "INSERT INTO ledger.bank_account (entity_id, ledger_account_id, name, "
+                    "institution, account_last4, is_trust, purpose, opened_on) VALUES (:e, :l, "
+                    "'Operating', 'Demonstration Bank', '0000', false, 'operating', "
+                    "'2026-01-01') RETURNING id"
+                ),
+                {"e": prop, "l": books["Operating bank"].id},
+            )
+            .scalar_one()
+        )
+        # Onboarded as a sponsored merchant so residents can pay by card (decision 0034).
+        # Synthetic details only.
         ls.connection().execute(
             text(
-                "INSERT INTO ledger.bank_account (entity_id, ledger_account_id, name, institution, "
-                "account_last4, is_trust, purpose, opened_on) VALUES (:e, :l, 'Operating', "
-                "'Demonstration Bank', '0000', false, 'operating', '2026-01-01')"
+                "INSERT INTO payments.merchant (property_id, legal_name, doing_business_as, "
+                "tax_id_last4, settlement_account_id, annual_card_volume, largest_payment, "
+                "accepts_cards) VALUES (:p, 'Demonstration Community LLC', :dba, '0000', :b, "
+                "480000, 5000, true)"
             ),
-            {"e": prop, "l": books["Operating bank"].id},
+            {"p": prop, "dba": "Kingsbrook Estates", "b": operating},
+        )
+        ls.connection().execute(
+            text(
+                "INSERT INTO payments.merchant_owner (property_id, name, title, ownership_pct, "
+                "controls) VALUES (:p, 'Demonstration Owner', 'Managing member', 100, true)"
+            ),
+            {"p": prop},
         )
 
     def signed_in(login: str) -> str:

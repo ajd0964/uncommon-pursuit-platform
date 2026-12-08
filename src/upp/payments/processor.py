@@ -43,14 +43,33 @@ DECLINES = {
 BRANDS = {"visa": "Visa", "mastercard": "Mastercard", "debit": "Visa debit"}
 
 
+# Vaulted test cards that decline, as processor sandboxes publish them.
+DECLINING_CARDS = {
+    "4000000000000002": "Declined by the card's bank",
+    "4000000000009995": "Not enough funds on the card",
+}
+
+
 class SimulatedProcessor:
     """Approves any token beginning tok_ except the decline tokens above. A token such as
-    tok_visa_4242 gives the brand and last four for the receipt. No money moves."""
+    tok_visa_4242 gives the brand and last four for the receipt. A vaulted card (tok_v_) is
+    opened from the vault, as the real link will do, and the declining test cards above
+    decline. No money moves."""
 
     name = "simulated"
 
+    def __init__(self, engine=None):
+        self.engine = engine
+
     def authorize(self, token: str, amount: Decimal, idempotency_key: str) -> Authorization:
         ref = "sim_" + hashlib.sha256(idempotency_key.encode()).hexdigest()[:20]
+        if token.startswith("tok_v_") and self.engine is not None:
+            from upp.payments.vault import brand_of, open_card
+
+            pan = open_card(self.engine, token, "authorization")
+            if pan in DECLINING_CARDS:
+                return Authorization(False, ref, decline_reason=DECLINING_CARDS[pan])
+            return Authorization(True, ref, brand_of(pan), pan[-4:])
         if token in DECLINES or not token.startswith("tok_"):
             return Authorization(
                 False, ref, decline_reason=DECLINES.get(token, "The card was not recognised")

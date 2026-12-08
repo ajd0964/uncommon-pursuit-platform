@@ -161,7 +161,18 @@ def test_resident_chooses_bank_transfer_or_card(world):
     assert "We don't take cash or personal checks." in pay
     amount = re.search(r'name="amount" value="([0-9.]+)"', pay).group(1)
     t = re.search(r'name="csrf" value="([^"]+)"', pay).group(1)
-    r = me.post("/pay", data={"csrf": t, "amount": amount, "method": "card"})
+    r = me.post(
+        "/pay",
+        data={
+            "csrf": t,
+            "amount": amount,
+            "method": "card",
+            "card": "new",
+            "card_number": "4242 4242 4242 4242",
+            "exp": "12/30",
+            "cvc": "123",
+        },
+    )
     assert "Thank you" in r.text
     assert q(world, "SELECT method FROM ledger.payment ORDER BY created_at DESC LIMIT 1") == (
         "card"

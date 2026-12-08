@@ -342,4 +342,5 @@ FLASHES: dict[str, tuple[str, str]] = {
         "Your card was not accepted. Please try another card or a bank transfer.",
     ),
     "nothing_due": ("guidance", "There is nothing to pay right now."),
+    "card_removed": ("ok", "That card is no longer saved."),
 }

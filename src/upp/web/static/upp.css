@@ -579,3 +579,13 @@ a.link:hover { border-bottom-color: var(--plum); }
 .chip { font: inherit; font-size: 14px; line-height: 1; padding: 9px 12px; min-height: 36px; border-radius: 999px; border: 1px solid var(--limestone); background: transparent; color: var(--slate); cursor: pointer; }
 .chip.on { background: var(--plum, #2A0F47); border-color: var(--plum, #2A0F47); color: #fff; }
 .chip:focus-visible { outline: 2px solid var(--bronze); outline-offset: 2px; }
+
+/* Card entry (decision 0034): shown only when a card is chosen; no script needed. */
+form:has(input[name=method][value=ach]:checked) .cardbox { display: none; }
+.cardbox .newcard { display: none; padding: 4px 2px 0; }
+.cardbox:has(input[name=card][value=new]:checked) .newcard { display: block; }
+.cardbox .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cardbox label.check { display: flex; gap: 8px; align-items: center; margin: 6px 0 8px; }
+.savedcard { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule, #E1DED7); }
+.cardbox .row2 > .field + .field { margin-top: 0; }
+.cardbox .newcard .field + .row2 { margin-top: 18px; }
