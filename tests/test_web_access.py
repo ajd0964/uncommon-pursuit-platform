@@ -1,5 +1,6 @@
 """Roles And Permissions on screen (decision 0040): the rail and the routes follow a role's
-rights; the role editor sets Enable, View, Add, Edit and Delete. Synthetic people only."""
+rights; the role editor sets Enable, View, Add, Edit and Delete; the dashboard assembles
+from them. Synthetic people only."""
 
 from __future__ import annotations
 
@@ -110,6 +111,47 @@ def test_view_only_refuses_posts(world):
                     "UPDATE access.grant g SET can_add = true FROM access.role r "
                     "WHERE r.id = g.role_id AND r.key = 'property_manager' "
                     "AND g.feature_key = 'acct.billing'"
+                )
+            )
+
+
+def test_the_dashboard_assembles_from_the_role(world):
+    c = client(world)
+    page = c.get("/team/dashboard")
+    assert page.status_code == 200
+    html = page.text
+    assert "My Dashboard" in html and "Property Manager" in html
+    assert "Service Queue" in html and "Open Balance Aging" in html
+    # Every contact carries Call, Text and Email; a missing channel is shown switched off.
+    aging = html.split('id="w-c-aging"')[1].split("</section>")[0]
+    assert "Call</" in aging and "Text</" in aging and "Email</" in aging
+    # A planned feature is a frame naming what it waits on, never a figure.
+    assert "Not built yet." in html and "F02.04" in html
+    # A card's action shows only when its screen exists.
+    assert "Enter Bill" not in html
+    assert "Roles And Permissions" not in html.split("<main")[1]
+
+
+def test_a_role_change_reshapes_the_dashboard(world):
+    c = client(world)
+    assert "Open Balance Aging" in c.get("/team/dashboard").text
+    with world["plain"].begin() as cx:
+        cx.execute(
+            text(
+                "UPDATE access.grant g SET can_edit = false FROM access.role r "
+                "WHERE r.id = g.role_id AND r.key = 'property_manager' "
+                "AND g.feature_key = 'residents.collections'"
+            )
+        )
+    try:
+        assert "Open Balance Aging" not in c.get("/team/dashboard").text
+    finally:
+        with world["plain"].begin() as cx:
+            cx.execute(
+                text(
+                    "UPDATE access.grant g SET can_edit = true FROM access.role r "
+                    "WHERE r.id = g.role_id AND r.key = 'property_manager' "
+                    "AND g.feature_key = 'residents.collections'"
                 )
             )
 

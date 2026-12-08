@@ -23,6 +23,7 @@
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
 <nav class="tabbar" id="console-rail" aria-label="Console">
+  <a href="/team/dashboard" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
   {% if me.can('portfolio.overview') or me.can('portfolio.properties') or me.can('portfolio.owners') or me.can('units.sites') or me.can('residents.households') or me.can('service.vendors') or me.can('units.equipment') %}<span class="section">Portfolio</span>{% endif %}
   {% if me.can('portfolio.overview') %}<a class="rail-only" href="/team/portfolio" {% if nav == 'portfolio' %}aria-current="page"{% endif %}>Overview</a>{% endif %}
   {% if me.can('portfolio.properties') %}<a class="rail-only" href="/team/properties" {% if nav == 'properties' %}aria-current="page"{% endif %}>Properties<span class="count">{{ assets|length }}</span></a>{% endif %}
