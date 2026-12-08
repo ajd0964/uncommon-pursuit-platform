@@ -2,8 +2,8 @@
 first, from the records that hold it. Charges, payments and credits from the ledger; notices
 (eviction steps, promises to pay); service requests and what happened on them; the lease
 (signatures, moves, renewals, welcome moments); documents filed; and every recorded change
-to the household's records, who made it and why. Communications join it once messaging is
-connected (texts, calls, emails, both directions)."""
+to the household's records, who made it and why; and every text, call and email, in either
+direction, including the ones not sent and why (decision 0032)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 from upp.agreement.legal import OUTCOME_WORDS, REASON_WORDS, STAGE_WORDS
 from upp.agreement.promise import promises as promises_for
+from upp.comms.service import messages_for
+from upp.comms.service import status_label as comm_label
 from upp.receivables.methods import words as method_words
 
 KINDS = (
@@ -298,6 +300,27 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
                 "amount": None,
                 "who": c["who"],
             }
+        )
+
+    for m in messages_for(d.session, agreement_id):
+        verb = {"sms": "Text", "email": "Email", "voice": "Call"}[m["channel"]]
+        towards = "to" if m["direction"] == "out" else "from"
+        who_ = m["person"] or (m["from_value"] if m["direction"] == "in" else m["to_value"])
+        what = f"{verb} {towards} {who_}" if who_ else verb
+        if m["broadcast_id"]:
+            what += " · broadcast"
+        detail = " · ".join(
+            x
+            for x in (
+                comm_label(m) if m["status"] != "received" else None,
+                m["status_reason"] if m["status"] in ("suppressed", "failed") else None,
+                (m["subject"] + ": " if m["subject"] else "") + m["body"][:140],
+            )
+            if x
+        )
+        href = f"/team/broadcasts/{m['broadcast_id']}" if m["broadcast_id"] else f"{base}#messages"
+        out.append(
+            _entry(m["created_at"], "communication", what, detail, href, who=m["created_by"], tz=tz)
         )
 
     out.sort(key=lambda e: e["at"], reverse=True)

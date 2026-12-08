@@ -572,3 +572,10 @@ a.link:hover { border-bottom-color: var(--plum); }
   .console .card { padding: 16px; }
   .console .figure { font-size: 32px; }
 }
+/* How we reach you (decision 0032): one chip per channel, filled when allowed. */
+.reach-row { flex-wrap: wrap; gap: 10px; }
+.reach-tog { display: flex; gap: 6px; flex-wrap: wrap; }
+.reach-tog form { margin: 0; }
+.chip { font: inherit; font-size: 14px; line-height: 1; padding: 9px 12px; min-height: 36px; border-radius: 999px; border: 1px solid var(--limestone); background: transparent; color: var(--slate); cursor: pointer; }
+.chip.on { background: var(--plum, #2A0F47); border-color: var(--plum, #2A0F47); color: #fff; }
+.chip:focus-visible { outline: 2px solid var(--bronze); outline-offset: 2px; }

@@ -59,7 +59,7 @@ def test_the_timeline_brings_money_notices_and_the_lease_together(world):
     money = c.get(f"/team/residents/{lease}/activity?show=money").text
     assert 'class="k-notice"' not in money and money.count('class="k-money"') == lines
     comms = c.get(f"/team/residents/{lease}/activity?show=communication").text
-    assert "once messaging is connected" in comms
+    assert "No texts, calls or emails with this household yet" in comms
 
 
 def test_newest_first_and_on_the_overview(world):

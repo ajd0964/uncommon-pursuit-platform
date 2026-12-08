@@ -239,10 +239,55 @@
       </dl>
     </section>
 
+    <section class="pcard" id="messages">
+      <header><h2>Messages</h2><span class="mini">Text, email or a call, kept on the record</span></header>
+      {% if messages %}
+      <ul class="msgs">{% for m in messages %}<li>
+        <p class="mini"><b>{{ comm_channel_words[m.channel] }}</b> {{ 'to' if m.direction == 'out' else 'from' }} {{ m.person or (m.from_value if m.direction == 'in' else m.to_value) or 'unknown' }} · {{ m.created_at|clock(tz) }}{% if m.broadcast_id %} · <a class="link" href="/team/broadcasts/{{ m.broadcast_id }}">Broadcast</a>{% endif %} <span class="pill {{ 'ok' if m.status in ('sent', 'delivered', 'received') else ('attn' if m.status in ('suppressed', 'failed') else '') }}">{{ comm_label(m) }}</span></p>
+        <p class="msg-body">{% if m.subject %}<b>{{ m.subject }}</b> · {% endif %}{{ m.body|truncate(160) }}</p>
+        {% if m.status in ('suppressed', 'failed') and m.status_reason %}<p class="mini">{{ m.status_reason }}</p>{% endif %}
+      </li>{% endfor %}</ul>
+      <p class="pbody mini"><a class="link" href="/team/residents/{{ a.id }}/activity?show=communication">All communications</a></p>
+      {% else %}<p class="pbody mini">No messages yet.</p>{% endif %}
+      {% set lessees = people|selectattr('role', 'equalto', 'lessee')|list or people %}
+      {% if lessees %}
+      <details class="pbody"{% if request.query_params.get('done', '').startswith('message_') and request.query_params.get('done') not in ('message_sent', 'message_logged') %} open{% endif %}>
+        <summary class="link small">Send a message</summary>
+        {% if not comm_live %}<p class="note small u-mt-10px">Messaging keys are not set yet. Messages are written on the record but not sent.</p>{% endif %}
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/message">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">To</span><select class="select" name="person">{% for p in lessees %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">By</span><select class="select" name="channel">{% for k, l in comm_channels %}<option value="{{ k }}">{{ l if k != 'voice' else 'Call (message read aloud)' }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">About</span><select class="select" name="purpose"><option value="account">Account and service</option><option value="legal">Required notice</option></select><span class="hint">A required notice is sent even if they opted out, except by text after they replied STOP.</span></label>
+          <label class="field"><span class="label">Subject</span><input class="input" name="subject" autocomplete="off"><span class="hint">Email only</span></label>
+          <label class="field"><span class="label">Message</span><textarea class="textarea" name="body" maxlength="1600" required></textarea></label>
+          <div class="field"><button class="btn small" type="submit">Send</button></div>
+        </form>
+      </details>
+      <details class="pbody">
+        <summary class="link small">Note a call</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/call">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">With</span><select class="select" name="person">{% for p in lessees %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Who called</span><select class="select" name="direction"><option value="out">We called them</option><option value="in">They called us</option></select></label>
+          <label class="field"><span class="label">What was said</span><textarea class="textarea" name="notes" required></textarea></label>
+          <div class="field"><button class="btn small" type="submit">Save the call</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
     <section class="pcard" id="people">
       <header><h2>People</h2><span class="mini">Household</span></header>
       {% if people %}
-      <dl class="kv wide">{% for p in people %}<div><dt>{{ p.name }}{% if p.preferred_name %} ({{ p.preferred_name }}){% endif %} <span class="mini">· {{ 'on lease' if p.role == 'lessee' else p.role|replace('_', ' ') }}</span></dt><dd>{% set seen = namespace(v=[]) %}{% for c in p.contacts if c.channel in ('voice', 'sms', 'email') and c.value not in seen.v %}{% set seen.v = seen.v + [c.value] %}<span class="u-d-block">{% if c.channel != 'email' %}<span class="mini">{{ 'Mobile' if p.contacts|selectattr('channel', 'equalto', 'sms')|selectattr('value', 'equalto', c.value)|list else 'Phone' }}</span> {% endif %}{{ c.value }}</span>{% else %}<span class="mini">No phone or email</span>{% endfor %}</dd></div>{% endfor %}</dl>
+      <dl class="kv wide">{% for p in people %}<div><dt>{{ p.name }}{% if p.preferred_name %} ({{ p.preferred_name }}){% endif %} <span class="mini">· {{ 'on lease' if p.role == 'lessee' else p.role|replace('_', ' ') }}</span></dt><dd>{% set seen = namespace(v=[]) %}{% for c in p.contacts if c.channel in ('voice', 'sms', 'email') and c.value not in seen.v %}{% set seen.v = seen.v + [c.value] %}<span class="u-d-block">{% if c.channel != 'email' %}<span class="mini">{{ 'Mobile' if p.contacts|selectattr('channel', 'equalto', 'sms')|selectattr('value', 'equalto', c.value)|list else 'Phone' }}</span> {% endif %}{{ c.value }}</span>{% else %}<span class="mini">No phone or email</span>{% endfor %}
+        {% set pr = prefs.get(p.id) %}{% if pr %}
+        <details class="prefs"><summary class="link small">Contact preferences{% if pr.stopped %} · replied STOP{% endif %}{% set off = pr.grid.values()|reject|list|length %}{% if off %} · {{ off }} opted out{% endif %}</summary>
+          <table class="t compact u-mt-6px"><thead><tr><th></th>{% for k, l in comm_channels %}<th class="c">{{ l }}</th>{% endfor %}</tr></thead><tbody>
+          {% for u, ul in comm_purposes if u in comm_optional %}<tr><td class="pl">{{ ul }}</td>{% for k, l in comm_channels %}{% set yes = pr.grid[(u, k)] %}<td class="c"><form method="post" action="/team/residents/{{ a.id }}/preference">{% include "team/_csrf.html" %}<input type="hidden" name="person" value="{{ p.id }}"><input type="hidden" name="purpose" value="{{ u }}"><input type="hidden" name="channel" value="{{ k }}"><input type="hidden" name="allowed" value="{{ 'no' if yes else 'yes' }}"><button class="tog{{ ' off' if not yes }}" type="submit" aria-pressed="{{ 'true' if yes else 'false' }}" title="{{ ('Opt out of ' if yes else 'Opt back in to ') ~ ul|lower ~ ' by ' ~ l|lower }}">{{ 'On' if yes else 'Off' }}</button></form></td>{% endfor %}</tr>{% endfor %}
+          </tbody></table>
+          <p class="mini u-mt-6px">On means they hear from us that way; Off means they opted out. Required notices always go by the method the lease or the law requires.{% if pr.stopped %} They replied STOP by text, so no texts go to them until they reply START.{% endif %}</p>
+        </details>{% endif %}</dd></div>{% endfor %}</dl>
       {% else %}<p class="pbody mini">No one is named on this lease.</p>{% endif %}
     </section>
   </aside>
