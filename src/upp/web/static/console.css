@@ -460,3 +460,21 @@
 .inst ol.shiftlog p { margin: 0; line-height: 1.5; white-space: pre-line; }
 .inst ol.shiftlog p + p { margin-top: 4px; }
 @media (max-width: 760px) { .inst .reach.inline .btn { min-height: 32px; height: 32px; } }
+
+
+/* Roles And Permissions (decision 0038) */
+.inst .tscroll { overflow-x: auto; }
+.inst .rolemx th.c, .inst .rolemx td.c, .inst .perm th.c, .inst .perm td.c { text-align: center; }
+.inst .rolemx th.c { white-space: normal; font-size: 10px; line-height: 1.15; min-width: 64px; }
+.inst .rolemx td.c { font-family: ui-monospace, Menlo, monospace; font-size: 11px; letter-spacing: .05em; }
+.inst .rolemx td.c .mini { display: block; font-family: var(--ui, Inter, sans-serif); font-size: 9.5px; }
+.inst .rolemx td.mx-full { background: var(--plum, #2A0F47); color: #fff; }
+.inst .rolemx td.mx-full .mini { color: #D7D0E1; }
+.inst .rolemx td.mx-some { background: #E9E2F2; color: var(--plum, #2A0F47); }
+.inst .rolemx td.mx-view { background: #F5F3EF; }
+.inst .rolemx td.mx-none { color: #C9C4BC; }
+.inst .rolemx tr.retired td { opacity: .55; }
+.inst .perm tr.grp td { background: #FAF9F6; font-weight: 600; color: var(--plum, #2A0F47); }
+.inst .perm .focus { font-weight: 400; margin-left: 12px; }
+.inst .perm .na { color: #C9C4BC; }
+.inst .perm input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--plum, #2A0F47); }

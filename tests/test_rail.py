@@ -98,3 +98,26 @@ def test_rail_tree_rules():
     units = next(e for s in secs for e in s["entries"] if e["key"] == "sites")
     assert units["current"] and units["count"] == 3
     assert next(s for s in secs if s["key"] == "property")["label"] == "Kingsbrook"
+
+
+def test_every_rail_entry_names_a_real_feature_and_follows_rights():
+    """Decision 0040: an entry the caller's roles cannot View is left out with its
+    sub-pages, and a section left empty is not drawn."""
+    from upp.access import catalog
+    from upp.web import rail
+
+    known = {f.key for f in catalog.FEATURES}
+    assert set(rail.FEATURES.values()) <= known
+    every = {e.key for s in rail.TREE for e in s.entries} | {
+        c.key for s in rail.TREE for e in s.entries for c in e.children
+    }
+    assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today"}
+
+    def no_books(feature):
+        return feature not in {"acct.gl", "acct.trial_balance", "pay.card", "admin.roles"}
+
+    secs = rail.build("/team", "today", "", {}, [], None, no_books)
+    keys = {s["key"] for s in secs}
+    assert "accounting" not in keys and "admin" not in keys and "operate" in keys
+    allowed = rail.build("/team", "today", "", {}, [], None, lambda f: True)
+    assert {"accounting", "admin"} <= {s["key"] for s in allowed}

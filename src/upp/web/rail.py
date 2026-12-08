@@ -11,6 +11,7 @@ flipped from their default, so a new section or sub-page arrives in its default 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -136,6 +137,44 @@ TREE: tuple[Section, ...] = (
     ),
 )
 
+TREE = TREE + (
+    Section(
+        "admin",
+        "Administration",
+        (Entry("roles", "Roles And Permissions", "/team/admin/roles", "roles"),),
+    ),
+)
+
+# The catalog feature whose View shows each entry (decision 0040, upp.access.catalog). An
+# entry not listed here (Today) is shown to every team member.
+FEATURES = {
+    "portfolio": "portfolio.overview",
+    "properties": "portfolio.properties",
+    "owners": "portfolio.owners",
+    "sites": "units.sites",
+    "residents": "residents.households",
+    "vendors": "service.vendors",
+    "assets": "units.equipment",
+    "field": "service.field",
+    "requests": "service.requests",
+    "walks": "service.inspections",
+    "frontdesk": "service.frontdesk",
+    "broadcasts": "comms.broadcasts",
+    "billing": "acct.billing",
+    "community": "portfolio.properties",
+    "sitemap": "units.sitemap",
+    "reviews": "portfolio.reviews",
+    "market": "portfolio.market",
+    "balances": "residents.collections",
+    "ledger": "acct.gl",
+    "books": "acct.trial_balance",
+    "card_payments": "pay.card",
+    "onboarding": "pay.merchant",
+    "reports": "insight.reports",
+    "surveys": "insight.surveys",
+    "roles": "admin.roles",
+}
+
 SECTION_KEYS = frozenset(s.key for s in TREE)
 PARENT_KEYS = frozenset(e.key for s in TREE for e in s.entries if e.children)
 FOLD_KEYS = SECTION_KEYS | PARENT_KEYS
@@ -172,33 +211,50 @@ def _count(entry: Entry, nc: dict, assets: list) -> Any:
 
 
 def build(
-    path: str, nav: str | None, cookie: str | None, nc: dict, assets: list, prop: str | None
+    path: str,
+    nav: str | None,
+    cookie: str | None,
+    nc: dict,
+    assets: list,
+    prop: str | None,
+    can: Callable[[str], bool] | None = None,
 ) -> list[dict]:
     """The rail as drawn for this page: each section and entry with its open state, the
     current page marked, and each parent that holds the current page marked as holding it.
     The deepest match wins, so Reviews is current on /team/community/reviews, not
-    Community."""
+    Community. An entry whose feature the caller's roles cannot View is left out, its
+    sub-pages with it, and a section left empty is not drawn (decision 0040)."""
     flips = flipped(cookie)
+
+    def shown(entry: Entry) -> bool:
+        feature = FEATURES.get(entry.key)
+        return can is None or feature is None or bool(can(feature))
+
+    tree = []
+    for sec in TREE:
+        es = [(e, [c for c in e.children if shown(c)]) for e in sec.entries if shown(e)]
+        if es:
+            tree.append((sec, es))
 
     def current(entry: Entry) -> bool:
         return _owns(entry, path) or (entry.nav is not None and entry.nav == nav)
 
     # One entry is current: a sub-page that owns the path beats its parent (Trial Balance
     # lives under /team/community/books), then a page by path or by its nav key.
-    every = [(e, c) for s in TREE for e in s.entries for c in e.children]
+    every = [(e, c) for _, es in tree for e, kids in es for c in kids]
     chosen = next((c.key for _, c in every if _owns(c, path)), None)
     if chosen is None:
-        chosen = next((e.key for s in TREE for e in s.entries if current(e)), None)
+        chosen = next((e.key for _, es in tree for e, _k in es if current(e)), None)
     if chosen is None:
         chosen = next((c.key for _, c in every if c.nav and c.nav == nav), None)
 
     sections = []
-    for s in TREE:
+    for s, es in tree:
         entries = []
-        for e in s.entries:
+        for e, children in es:
             kids = [
                 {"key": c.key, "label": c.label, "href": c.href, "current": c.key == chosen}
-                for c in e.children
+                for c in children
             ]
             holds = any(k["current"] for k in kids)
             entries.append(

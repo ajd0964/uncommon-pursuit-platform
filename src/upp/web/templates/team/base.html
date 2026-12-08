@@ -8,7 +8,7 @@
 {% set rail_closed = request.cookies.get('upp_rail') == 'closed' %}
 <header class="topbar">
   <a class="railtog" href="/team/rail?next={{ request.url.path|urlencode }}" role="button" aria-controls="console-rail" aria-expanded="{{ 'false' if rail_closed else 'true' }}" title="{{ 'Show' if rail_closed else 'Hide' }} the sidebar ( [ )"><span class="sr-only">{{ 'Show' if rail_closed else 'Hide' }} the sidebar</span><i></i></a>
-  <a class="mark" href="/team/portfolio"><b>The Uncommon Pursuit</b><span>Asset management &amp; operations</span></a>
+  {% if me.can('portfolio.overview') %}<a class="mark" href="/team/portfolio"><b>The Uncommon Pursuit</b><span>Asset management &amp; operations</span></a>{% endif %}
   <details class="scope">
     <summary><span class="k">Scope</span> {% if here %}{{ here.name }} <span class="code">{{ here.shortcode }}</span>{% else %}Portfolio · {{ assets|length }} {{ 'property' if assets|length == 1 else 'properties' }}{% endif %}</summary>
     <div class="menu" role="menu">
@@ -24,7 +24,7 @@
 </header>
 <nav class="tabbar" id="console-rail" aria-label="Console">
   {% set back = request.url.path|urlencode %}
-  {% for sec in rail_tree(request.url.path, nav, request.cookies.get(rail_fold_cookie), nc, assets, prop.name if prop else None) %}
+  {% for sec in rail_tree(request.url.path, nav, request.cookies.get(rail_fold_cookie), nc, assets, prop.name if prop else None, me.can) %}
   <div class="rgroup{% if not sec.open %} folded{% endif %}">
     <a class="section" id="rs-{{ sec.key }}" href="/team/rail/fold?key={{ sec.key }}&amp;next={{ back }}" role="button" data-fold="{{ sec.key }}" aria-controls="rl-{{ sec.key }}" aria-expanded="{{ 'true' if sec.open else 'false' }}">{{ sec.label }}<i class="rchev" aria-hidden="true"></i></a>
     <div class="rlinks" id="rl-{{ sec.key }}" role="group" aria-labelledby="rs-{{ sec.key }}">

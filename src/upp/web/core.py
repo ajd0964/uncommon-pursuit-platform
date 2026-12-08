@@ -164,6 +164,16 @@ class Door:
     # team_properties to one asset (decision 0016). None means the portfolio.
     all_properties: list[uuid.UUID] = field(default_factory=list)
     scope: uuid.UUID | None = None
+    # What the caller's roles allow (decision 0038). Set by the team door; None elsewhere.
+    held: object | None = None
+
+    def can(self, feature: str, right: str = "V") -> bool:
+        """Whether the caller's roles hold `right` on `feature`. Any one of several letters
+        ("AE") suffices."""
+        if self.held is None:
+            return True
+        got = self.held.rights.get(feature, "")
+        return any(r in got for r in right)
 
     @property
     def is_team(self) -> bool:
@@ -345,4 +355,12 @@ FLASHES: dict[str, tuple[str, str]] = {
     ),
     "nothing_due": ("guidance", "There is nothing to pay right now."),
     "card_removed": ("ok", "That card is no longer saved."),
+    "role_created": ("ok", "Role created. Set what it can do; its dashboard follows."),
+    "role_saved": ("ok", "Saved. Everyone holding this role sees the change on their next page."),
+    "role_retired": ("ok", "Role retired with its reason. People holding it lose its rights."),
+    "role_incomplete": (
+        "guidance",
+        "A role needs a name of up to 60 characters, a door and a scope.",
+    ),
+    "role_retire_why": ("guidance", "Say why the role is retired."),
 }

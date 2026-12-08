@@ -16,6 +16,7 @@ Trace: the owner's direction of 2026-12-08. No cohort comparison was run for thi
 - One entry is current: a sub-page that owns the path beats its parent, so Reviews, not Community, is current on the Reviews tab. The branch and section holding the current page are always drawn open.
 - What is folded is kept in one cookie (`upp_rail_fold`, path `/team`) listing only the keys that differ from the default, and the page is drawn with it, so it arrives the way it was left with no flash. Without script each arrow is a link to `/team/rail/fold`, which flips one key and returns to the same page, only ever inside the console.
 - Every toggle reports its state to screen readers (`aria-expanded`, `aria-controls`).
+- Each entry names the catalog feature whose View shows it (`rail.FEATURES`, decision 0040). An entry the caller cannot View is left out with its sub-pages, and an empty section is not drawn. Today is shown to every team member. Administration (Roles And Permissions) is its own section.
 - On a phone the tree flattens back to the bottom tab bar; its tabs are unchanged.
 
 ## Rulings held for the owner's veto

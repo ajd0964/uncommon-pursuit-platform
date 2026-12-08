@@ -5,15 +5,17 @@ card numbers only; no money moves."""
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 from tests.conftest import TEMPLATE, _recreate
+from upp.access.store import assign_role
 from upp.ledger import ledger_engine
 from upp.payments.service import CardsUnavailable, charge_card
 from upp.payments.vault import (
@@ -46,6 +48,13 @@ def world(admin):
         prop = c.execute(
             text("SELECT property_id FROM payments.merchant WHERE accepts_cards LIMIT 1")
         ).scalar()
+    # Merchant onboarding and risk rules belong to the controller (decision 0038).
+    with Session(plain) as s:
+        jordan = s.execute(
+            text("SELECT party_id FROM identity.user_account WHERE login = :l"), {"l": TEAM}
+        ).scalar_one()
+        assign_role(s, jordan, "controller", prop, datetime(2026, 1, 1, tzinfo=UTC))
+        s.commit()
     app = create_app(plain, ledger)
     yield {"plain": plain, "ledger": ledger, "prop": prop, "app": app, **demo}
     plain.dispose()
