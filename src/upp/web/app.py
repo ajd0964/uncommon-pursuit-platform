@@ -21,6 +21,7 @@ from upp.web import (
     field,
     resident,
     resident_reviews,
+    survey_pages,
     team,
     team_assets,
     team_collections,
@@ -34,6 +35,7 @@ from upp.web import (
     team_reports,
     team_reviews,
     team_sitemap,
+    team_surveys,
     team_unit_types,
     team_vendors,
     team_walks,
@@ -153,6 +155,8 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_reviews.router)
     app.include_router(team_unit_types.router)
     app.include_router(resident_reviews.router)
+    app.include_router(team_surveys.router)
+    app.include_router(survey_pages.router)
     app.include_router(field.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)
