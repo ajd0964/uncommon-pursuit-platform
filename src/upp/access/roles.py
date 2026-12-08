@@ -87,6 +87,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("service.requests", "V"),
         ("service.amenities", "V"),
         ("comms.broadcasts", "V"),
+        ("comms.digest", "V"),
         ("acct.*", "V"),
         ("acct.budgets", "VAE"),
         ("acct.owner_statements", "VE"),
@@ -134,6 +135,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("units.*", "VAED"),
         ("service.*", "VAED"),
         ("comms.*", "VA"),
+        ("comms.digest", "VAD"),  # the General Manager writes the Digest (D04 §05A)
         ("acct.gl", "V"),
         ("acct.trial_balance", "V"),
         ("acct.billing", "VA"),
@@ -193,6 +195,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("service.frontdesk", "VAED"),
         ("comms.messages", "VA"),
         ("comms.chat", "VA"),
+        ("comms.digest", "VA"),
         ("portfolio.reviews", "V"),
         ("insight.polls", "VA"),
         ("pay.methods", "V"),

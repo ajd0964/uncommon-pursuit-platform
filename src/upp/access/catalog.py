@@ -447,6 +447,18 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/broadcasts",
     ),
+    # Built by the Daily Resident Digest PR (decision 0047).
+    _f(
+        "comms.digest",
+        "Communications",
+        "Daily Resident Digest",
+        T,
+        "F01.07",
+        "live",
+        "VAD",
+        "removes an entry from an edition not yet sent",
+        route="/team/digest",
+    ),
     _f(
         "comms.chat",
         "Communications",
@@ -846,6 +858,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
     (r"^/team/broadcasts", "comms.broadcasts"),
+    (r"^/team/digest", "comms.digest"),
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),
     (r"^/team/ledger", "acct.gl"),

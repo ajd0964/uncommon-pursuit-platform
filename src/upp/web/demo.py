@@ -31,6 +31,7 @@ from upp.agreement.signing import send_lease, sign_lease, signing_packet
 from upp.config import environment
 from upp.conversion import convert, load_pull
 from upp.db import make_engine
+from upp.digest import demo as digest_demo
 from upp.entity.models import EntityKind
 from upp.entity.service import create_entity, record_ownership
 from upp.frontdesk import demo as frontdesk_demo
@@ -862,6 +863,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _surveys(s, prop, now, logins)
         _polls(s, prop, now, logins)
         _floor_plans(s, prop)
+        digest_demo.seed(s, prop, now)
         frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
         s.commit()
     _parts(plain, ledger, prop)
