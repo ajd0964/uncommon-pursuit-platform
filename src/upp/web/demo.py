@@ -36,6 +36,7 @@ from upp.identity.service import create_account, create_person, grant_role, sign
 from upp.ledger import ledger_engine
 from upp.ledger.books import use_books
 from upp.ledger.engine import unit_of_work
+from upp.market import service as market
 from upp.service.service import assign, plan_punch_list, report_issue
 from upp.web.core import transaction
 
@@ -848,8 +849,64 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _equipment(s, prop, now.date())
         _vendors(s, prop, now)
         _site_plan(s, prop)
+        _comps(s, prop, now.date())
         s.commit()
     return {"property": prop, "logins": logins}
+
+
+# Invented comparable communities (decision 0035): name, operator, city, miles, sites, built,
+# then readings as (days ago, rent, occupancy %, source). The last comp's only reading is
+# stale, so the screen shows how an old reading is kept and left out.
+COMPS = {
+    "KBX": [
+        ("Demo Maple Ridge", "Demo Communities LLC", "Demo Township", 2.4, 212, 1978,
+         [(150, 585.0, 93.0, "call"), (21, 598.0, 94.5, "call")]),
+        ("Demo Lakeview Estates", None, "Demo Township", 4.1, 168, 1985,
+         [(35, 640.0, 97.0, "website")]),
+        ("Demo Sunset Meadows", "Demo Housing Group", "Demo City", 6.8, 254, 1972,
+         [(12, 575.0, 88.0, "visit")]),
+        ("Demo Briarwood", None, "Demo City", 7.5, 120, 1990,
+         [(48, 655.0, None, "listing"), (48, None, 96.0, "call")]),
+        ("Demo Oak Hollow", "Demo Communities LLC", "Demo Village", 9.2, 96, 1968,
+         [(140, 540.0, 85.0, "report")]),
+    ],
+    "CHX": [
+        ("Demo Pine Crest", None, "Demo Falls", 3.0, 150, 1981, [(18, 610.0, 95.0, "call")]),
+        ("Demo Riverbend", None, "Demo Falls", 5.6, 205, 1976, [(26, 585.0, 92.0, "website")]),
+        ("Demo Cedar Glen", None, "Demo Junction", 8.1, 132, 1988, [(40, 625.0, 97.0, "visit")]),
+    ],
+    "WBX": [
+        ("Demo Prairie View", None, "Demo Crossing", 4.4, 110, 1979, [(30, 525.0, 89.0, "call")]),
+        ("Demo Elm Park", None, "Demo Crossing", 6.0, 90, 1983, [(55, 505.0, 86.0, "website")]),
+    ],
+}  # fmt: skip
+
+
+def _comps(s: Session, prop, today: date) -> None:
+    code = s.execute(text("SELECT shortcode FROM entity.entity WHERE id = :p"), {"p": prop})
+    for name, operator, city, miles, sites, built, readings in COMPS.get(code.scalar(), []):
+        comp = market.add_comp(
+            s.connection(),
+            prop,
+            name=name,
+            operator=operator,
+            locality=city,
+            distance_mi=Decimal(str(miles)),
+            units=sites,
+            year_built=built,
+        )
+        for ago, rent, occupancy, source in readings:
+            market.record(
+                s.connection(),
+                prop,
+                comp,
+                observed_on=today - timedelta(days=ago),
+                rent=Decimal(str(rent)) if rent is not None else None,
+                occupancy=Decimal(str(occupancy)) if occupancy is not None else None,
+                source=source,
+                source_note="Invented for the demonstration",
+                today=today,
+            )
 
 
 VENDORS = [
@@ -985,6 +1042,7 @@ def build_companions(plain: Engine, ledger: Engine, seed: int = 11) -> list:
                 text("UPDATE inventory.property_profile SET region = :r WHERE entity_id = :p"),
                 {"r": region, "p": conv.property_id},
             )
+            _comps(s, conv.property_id, date.today())
             s.commit()
         made.append(conv.property_id)
     with Session(plain) as s:

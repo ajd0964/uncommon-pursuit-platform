@@ -290,6 +290,10 @@ def community(request: Request):
             activity=activity(d, prop),
             status_words=STATUS_WORDS,
             sm=_site_map(d, prop, c["site_map"]),
+            comp_count=d.value(
+                "SELECT count(*) FROM market.comp WHERE property_id = :p AND removed_at IS NULL",
+                p=prop["id"],
+            ),
         )
 
 
