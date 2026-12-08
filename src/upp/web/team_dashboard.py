@@ -1,0 +1,390 @@
+"""The live dashboard (decision 0040, PR 3): each person's dashboard assembled from the rights
+their roles hold, by the one rule in upp.access.widgets. Nobody draws a dashboard per role.
+
+A widget shows real figures when a provider below computes them from the record of truth,
+under the caller's row-level security. A widget whose feature is live but has no provider
+yet opens its screen. A widget whose feature is planned is a frame that names the register
+functions it waits on, so the dashboard shows its whole shape and its gaps, never a number
+that misleads. Every contact carries Call, Text and Email (Ara 2026-12-08, standing)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Request
+
+from upp.access.catalog import BY_KEY
+from upp.access.widgets import BY_WIDGET, assemble
+from upp.web.core import SCOPE_COOKIE, Door, page
+from upp.web.team import STAGE_WORDS, _base, clock_state, residents, team_door
+from upp.web.team_portfolio import portfolio
+
+router = APIRouter(prefix="/team")
+
+ZERO = Decimal(0)
+SCOPE_WORDS = {
+    "portfolio": "Portfolio",
+    "district": "District",
+    "property": "Property",
+    "own": "My Work",
+}
+
+
+def dashboard_scope(d: Door, chosen: str | None) -> str:
+    """The scope the dashboard is drawn at: the role's own scope until a property is chosen in
+    the scope selector (or when Portfolio is chosen), the property scope once one is, and
+    always `own` for a role scoped to its own work."""
+    held = d.held.scope
+    if held == "own":
+        return "own"
+    if chosen and chosen != "portfolio" and held != "property":
+        return "property"
+    return held
+
+
+class Figures:
+    """Computed once per request, shared by every widget that reads them."""
+
+    def __init__(self, d: Door, scope: str):
+        self.d = d
+        self.scope = scope
+        self._p = None
+        self.ids = d.all_properties if scope in ("portfolio", "district") else d.team_properties
+
+    @property
+    def p(self) -> dict:
+        if self._p is None:
+            saved = self.d.all_properties
+            self.d.all_properties = list(self.ids)
+            try:
+                self._p = portfolio(self.d)
+            finally:
+                self.d.all_properties = saved
+        return self._p
+
+    @property
+    def t(self) -> dict:
+        return self.p["totals"]
+
+    def assets(self) -> list[dict]:
+        return [a for g in self.p["groups"] for a in g["assets"]]
+
+
+def _money(v) -> str:
+    n = Decimal(v or 0)
+    return f"{'-' if n < 0 else ''}${abs(n):,.0f}"
+
+
+def _pct(v) -> str:
+    return "—" if v is None else f"{v:.1f}%"
+
+
+# Figures for the strip: each returns (value, detail, link). ------------------------------
+
+
+def k_occupancy(f: Figures):
+    t = f.t
+    return _pct(t["occupancy"]), f"{t['occupied']:,} of {t['units']:,} occupied", "/team/sites"
+
+
+def k_vacant(f: Figures):
+    t = f.t
+    return f"{t['units'] - t['occupied']:,}", f"Of {t['units']:,} units", "/team/sites"
+
+
+def k_noi(f: Figures):
+    t = f.t
+    if not t["expense"]:
+        return "Not yet meaningful", "No expenses posted this year", "/team/ledger"
+    return _money(t["income"] - t["expense"]), f"Year to date {t['year']}", "/team/ledger"
+
+
+def k_open_balance(f: Figures):
+    t = f.t
+    return _money(t["owed"]), f"{t['owing']} households owing", "/team/balances"
+
+
+def k_service_open(f: Figures):
+    t = f.t
+    late = f"{t['late']} past the clock" if t["late"] else "None past the clock"
+    return str(t["open"]), late, "/team/requests"
+
+
+def k_past_clock(f: Figures):
+    return str(f.t["late"]), "Open requests past a clock", "/team/requests"
+
+
+def k_on_time(f: Figures):
+    r = f.t["on_time"]
+    if not r.meaningful:
+        return "Not yet meaningful", f"{r.whole} clocked; shown from {r.minimum}", None
+    return _pct(r.pct), f"{r.part} of {r.whole} clocked, 30 days", "/team/requests"
+
+
+def k_deposits(f: Figures):
+    return _money(f.t["deposits"]), "In trust, per the ledger", "/team/ledger"
+
+
+def k_cash(f: Figures):
+    return _money(f.t["cash"]), "Bank accounts in the ledger", "/team/ledger"
+
+
+def k_unsigned(f: Figures):
+    t = f.t
+    return str(t["unsigned"]), f"{t['signed']} signed", "/team/residents?show=waiting"
+
+
+KPIS: dict[str, Callable[[Figures], tuple]] = {
+    "k.occupancy": k_occupancy,
+    "k.vacant": k_vacant,
+    "k.noi": k_noi,
+    "k.open_balance": k_open_balance,
+    "k.service_open": k_service_open,
+    "k.past_clock": k_past_clock,
+    "k.on_time": k_on_time,
+    "k.deposits": k_deposits,
+    "k.cash": k_cash,
+    "k.unsigned": k_unsigned,
+}
+
+
+# Cards: each returns a dict the template's macro of the same name renders. ---------------
+
+
+def c_watch(f: Figures):
+    return {"rows": f.p["watch"][:6], "more": max(len(f.p["watch"]) - 6, 0)}
+
+
+def c_assets(f: Figures):
+    return {"rows": f.assets()}
+
+
+c_properties = c_assets
+
+
+def c_noi(f: Figures):
+    rows = f.assets()
+    return {"rows": rows, "t": f.t}
+
+
+def c_deposits(f: Figures):
+    rows = f.assets()
+    return {"rows": rows, "total": sum((a["deposits"] for a in rows), ZERO)}
+
+
+def c_occupancy_class(f: Figures):
+    rows = []
+    for g in f.p["groups"]:
+        u = sum(a["units"] for a in g["assets"])
+        o = sum(a["occupied"] for a in g["assets"])
+        rows.append({"code": g["code"], "words": g["words"], "units": u, "occupied": o})
+    return {"rows": rows}
+
+
+def c_service_queue(f: Figures, late_only: bool = False):
+    now = datetime.now(ZoneInfo("UTC"))
+    rows = [
+        dict(r)
+        for r in f.d.rows(
+            "SELECT i.id, i.summary, i.status, i.response_due, i.resolution_due, "
+            "i.category, c.response_late, c.resolution_late, "
+            "(SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
+            " ON sp.id = s.space_id WHERE s.agreement_id = i.agreement_id LIMIT 1) AS site "
+            "FROM service.service_issue i JOIN service.issue_clock c ON c.id = i.id "
+            "WHERE i.property_id = ANY(:p) AND i.status IN ('open', 'responded') "
+            + ("AND (c.response_late OR c.resolution_late) " if late_only else "")
+            + "ORDER BY (c.response_late OR c.resolution_late) DESC, "
+            "coalesce(CASE WHEN i.status = 'open' THEN i.response_due END, i.resolution_due) "
+            "NULLS LAST LIMIT 8",
+            p=f.ids,
+        )
+    ]
+    for r in rows:
+        r["clock"] = clock_state(r, now)
+    return {"rows": rows}
+
+
+def c_past_clock(f: Figures):
+    return c_service_queue(f, late_only=True)
+
+
+def _contacts(d: Door, agreement_ids: list) -> dict:
+    """The first lessee's phone and email per lease: Call takes voice else mobile, Text only
+    mobile, Email only email (decision 0025)."""
+    if not agreement_ids:
+        return {}
+    out: dict = {}
+    for r in d.rows(
+        "SELECT ap.agreement_id, cp.channel::text AS channel, cp.value "
+        "FROM agreement.agreement_party ap JOIN identity.contact_point cp "
+        "ON cp.party_id = ap.party_id AND cp.retired_at IS NULL "
+        "WHERE ap.agreement_id = ANY(:a) AND ap.role = 'lessee' "
+        "AND (upper_inf(ap.valid) OR upper(ap.valid) > current_date) "
+        "ORDER BY ap.agreement_id, ap.id, cp.channel",
+        a=agreement_ids,
+    ):
+        by = out.setdefault(r["agreement_id"], {})
+        by.setdefault(r["channel"], r["value"])
+    return {
+        a: {
+            "call": by.get("voice") or by.get("sms"),
+            "text": by.get("sms"),
+            "email": by.get("email"),
+        }
+        for a, by in out.items()
+    }
+
+
+def c_aging(f: Figures):
+    owing = residents(f.d, show="owing")
+    top = owing[:6]
+    reach = _contacts(f.d, [r["id"] for r in top])
+    for r in top:
+        r["reach"] = reach.get(r["id"], {})
+    return {
+        "rows": top,
+        "count": len(owing),
+        "total": sum((r["balance"] for r in owing), ZERO),
+    }
+
+
+def c_promises(f: Figures):
+    rows = f.d.rows(
+        "SELECT pp.agreement_id, pp.amount, pp.promised_on, a.reference, "
+        "(SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
+        " ON sp.id = s.space_id WHERE s.agreement_id = a.id LIMIT 1) AS site "
+        "FROM agreement.promise_to_pay pp JOIN agreement.agreement a ON a.id = pp.agreement_id "
+        "WHERE a.property_id = ANY(:p) AND pp.withdrawn_at IS NULL "
+        "AND pp.promised_on >= current_date - 7 ORDER BY pp.promised_on LIMIT 8",
+        p=f.ids,
+    )
+    return {"rows": [dict(r) for r in rows]}
+
+
+def c_leases(f: Figures):
+    rows = [r for r in residents(f.d, show="waiting")][:8]
+    return {"rows": rows}
+
+
+def c_broadcasts(f: Figures):
+    rows = f.d.rows(
+        "SELECT b.id, b.subject, b.channel::text AS channel, b.audience_label, b.created_at "
+        "FROM comms.broadcast b WHERE b.property_id = ANY(:p) "
+        "ORDER BY b.created_at DESC LIMIT 5",
+        p=f.ids,
+    )
+    return {"rows": [dict(r) for r in rows]}
+
+
+def c_roles(f: Figures):
+    rows = f.d.rows(
+        "SELECT r.key, r.name, r.scope, "
+        "(SELECT count(*) FROM access.assignment x WHERE x.role_id = r.id "
+        " AND x.valid @> now()) AS holders "
+        "FROM access.role r WHERE r.retired_at IS NULL AND r.door = 'team' "
+        "ORDER BY holders DESC, r.name LIMIT 8"
+    )
+    return {"rows": [dict(r) for r in rows]}
+
+
+def c_legal(f: Figures):
+    rows = [r for r in residents(f.d, show="all") if r["legal_stage"]]
+    rows += [r for r in residents(f.d, show="past") if r["legal_stage"] and r not in rows]
+    return {"rows": rows[:8]}
+
+
+def c_recovery(f: Figures):
+    rows = f.d.rows(
+        "SELECT rc.issue_id, rc.opened_at, i.summary FROM service.recovery_case rc "
+        "JOIN service.service_issue i ON i.id = rc.issue_id "
+        "WHERE i.property_id = ANY(:p) AND rc.satisfaction_confirmed_at IS NULL "
+        "ORDER BY rc.opened_at LIMIT 6",
+        p=f.ids,
+    )
+    return {"rows": [dict(r) for r in rows]}
+
+
+CARDS: dict[str, Callable[[Figures], dict]] = {
+    "c.watch": c_watch,
+    "c.assets": c_assets,
+    "c.properties": c_properties,
+    "c.occupancy_class": c_occupancy_class,
+    "c.service_queue": c_service_queue,
+    "c.past_clock": c_past_clock,
+    "c.aging": c_aging,
+    "c.promises": c_promises,
+    "c.leases": c_leases,
+    "c.broadcasts": c_broadcasts,
+    "c.roles": c_roles,
+    "c.recovery": c_recovery,
+    "c.legal": c_legal,
+    "c.deposits": c_deposits,
+    "c.noi": c_noi,
+}
+
+ACTION_LINKS = {
+    "New Request": "/team/requests#new",
+    "Record Promise": "/team/balances",
+    "New Broadcast": "/team/broadcasts#new",
+    "Report Something": "/field",
+    "New Role": "/team/admin/roles#new",
+    "New Entry": "/team/ledger",
+}
+
+
+def _tile(w, f: Figures, provided: dict) -> dict:
+    feature = BY_KEY[w.feature]
+    tile = {
+        "w": w,
+        "feature": feature,
+        "route": feature.route,
+        "functions": ", ".join(feature.functions),
+        "state": "frame" if feature.status == "planned" else "link",
+        "data": None,
+    }
+    fn = provided.get(w.key)
+    if fn is not None and f.ids:
+        tile["data"] = fn(f)
+        tile["state"] = "live"
+    return tile
+
+
+@router.get("/dashboard")
+def dashboard(request: Request):
+    with team_door(request) as d:
+        ctx = _base(d, "dashboard")
+        scope = dashboard_scope(d, request.cookies.get(SCOPE_COOKIE))
+        held = d.held
+        dash = assemble(held.rights, scope, held.focus)
+        f = Figures(d, scope)
+        strip = [_tile(w, f, KPIS) for w in dash.strip]
+        for t in strip:
+            if t["state"] == "live":
+                t["value"], t["detail"], t["href"] = t["data"]
+        cards = [_tile(w, f, CARDS) for w in dash.cards]
+        # An action shows only where its screen exists: a planned feature offers no button.
+        actions = {
+            k: (label, ACTION_LINKS[label])
+            for k, label in dash.actions
+            if label in ACTION_LINKS and BY_KEY[BY_WIDGET[k].action[0]].status != "planned"
+        }
+        as_of = datetime.now(ZoneInfo(ctx["prop"]["time_zone"] if ctx["prop"] else "UTC"))
+        return page(
+            request,
+            "team/dashboard.html",
+            d,
+            **ctx,
+            dscope=scope,
+            scope_words=SCOPE_WORDS,
+            roles=held.roles,
+            strip=strip,
+            cards=cards,
+            more=dash.more,
+            actions=actions,
+            stage_words=STAGE_WORDS,
+            today_local=as_of.date(),
+            as_of=as_of,
+        )
