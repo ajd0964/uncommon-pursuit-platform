@@ -181,7 +181,9 @@ SELECT
   (SELECT count(*) FROM survey.follow_up f WHERE f.property_id = ANY(:p)
       AND f.closed_at IS NULL AND f.kind = 'recovery') AS follow_ups,
   (SELECT count(*) FROM survey.survey v WHERE v.property_id = ANY(:p) AND v.kind = 'poll'
-      AND v.status = 'live' AND v.closes_on >= current_date) AS polls
+      AND v.status = 'live' AND v.closes_on >= current_date) AS polls,
+  (SELECT count(*) FROM frontdesk.package k WHERE k.outcome IS NULL
+      AND k.property_id = ANY(:p)) AS packages
 """
 
 

@@ -1,4 +1,4 @@
-"""Polls (decision 0040).
+"""Polls (decision 0043).
 
 A poll is a survey of one question, sent once to a group the team picks: every household at
 a property, the households that owe, one street, listed home sites, or the property's own
@@ -16,15 +16,15 @@ pages. What differs:
 - a poll sent to households is recorded as a broadcast, so the record of broadcasts shows
   it beside the others, while each person still receives their own link.
 
-Revision ID: 0036
-Revises: 0035
+Revision ID: 0037
+Revises: 0036
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0036"
-down_revision = "0035"
+revision = "0037"
+down_revision = "0036"
 branch_labels = None
 depends_on = None
 

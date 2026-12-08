@@ -59,7 +59,7 @@ def test_the_timeline_brings_money_notices_and_the_lease_together(world):
     money = c.get(f"/team/residents/{lease}/activity?show=money").text
     assert 'class="k-notice"' not in money and money.count('class="k-money"') == lines
     comms = c.get(f"/team/residents/{lease}/activity?show=communication").text
-    # The demonstration's only messages to this household are its poll texts (decision 0040).
+    # The demonstration's only messages to this household are its poll texts (decision 0043).
     assert (
         q(
             world,

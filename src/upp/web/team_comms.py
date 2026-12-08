@@ -297,7 +297,7 @@ async def twilio_sms(request: Request):
                 "id": form.get("MessageSid"),
             },
         ).scalar()
-        # A reply of one number answers the person's open poll (decision 0040).
+        # A reply of one number answers the person's open poll (decision 0043).
         answered = answer_by_text(s, message_id)
     if answered:
         thanks = escape(f"Thank you. Your answer, {answered['choice']}, is counted.")

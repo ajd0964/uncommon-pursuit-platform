@@ -502,7 +502,7 @@ def _recent(s: Session, party_id: uuid.UUID, days: int, today: date) -> bool:
     return bool(
         s.execute(
             text(
-                # A poll is one tap and never counts toward the gap (ruling, decision 0040).
+                # A poll is one tap and never counts toward the gap (ruling, decision 0043).
                 "SELECT EXISTS (SELECT 1 FROM survey.invitation WHERE party_id = :p "
                 "AND created_at >= :since AND reason <> 'poll')"
             ),
