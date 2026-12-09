@@ -335,6 +335,18 @@ FEATURES: tuple[Feature, ...] = (
         "cancels the request with its reason",
         "/team/requests",
     ),
+    # Intake (decision 0063): a need in the person's own words from any channel, filed as a
+    # request by a named team member. AI proposes the category and summary (register A28).
+    _f(
+        "service.intake",
+        "Service And Maintenance",
+        "Service Intake",
+        T,
+        "F01.08 F06.01",
+        "live",
+        "VAE",
+        route="/team/intake",
+    ),
     _f(
         "service.recovery",
         "Service And Maintenance",
@@ -1046,6 +1058,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/requests/[^/]+/pm-skip", "service.preventive"),
     (r"^/team/requests/[^/]+/parts", "service.parts"),
     (r"^/team/requests", "service.requests"),
+    (r"^/team/intake", "service.intake"),
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
     (r"^/team/broadcasts", "comms.broadcasts"),

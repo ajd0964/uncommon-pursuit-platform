@@ -102,6 +102,8 @@ def test_controller_uses_an_ai_draft_and_sees_bank_proposals(world):
     # The property manager sees the drafts and cannot use them.
     pm = signed_in(world)
     assert 'value="use"' not in pm.get(url).text  # no form without Edit
+    queue = pm.get("/team/ai").text  # the AI queue sends a close draft to the close
+    assert "Open In The Close" in queue and f"{url}#task-" in queue
     r = pm.post(
         f"{url}/proposal",
         data={"csrf": csrf(pm.get(url).text), "proposal_id": pid, "act": "use"},
