@@ -1,5 +1,18 @@
-"""Password hashing (scrypt) and time-based one-time passwords (RFC 6238), standard
-library only."""
+"""Password hashing, password policy and time-based one-time passwords (RFC 6238), standard
+library only (decision 0062).
+
+Passwords are hashed with PBKDF2-HMAC-SHA256 (NIST SP 800-132), the password-hashing scheme
+with FIPS 140-validated implementations, at 600,000 iterations, the work factor OWASP's
+Password Storage Cheat Sheet gives where FIPS 140 compliance is required. Hashes made before
+decision 0062 used scrypt, which is not a FIPS-approved algorithm; they still verify, and a
+successful sign-in re-hashes them (`needs_rehash`), so the old scheme leaves the database as
+people sign in.
+
+The policy follows NIST SP 800-63B-4 section 3.1.1.2: at least 15 characters (the floor for
+a password used on its own, applied to everyone), at least 64 accepted, no composition rules,
+and the whole password checked against values that are commonly used, expected or tied to the
+account.
+"""
 
 from __future__ import annotations
 
@@ -9,35 +22,116 @@ import hmac
 import os
 import struct
 import time
+from functools import lru_cache
+from pathlib import Path
 
-# scrypt cost: n=2**15, r=8, p=1 (about 32 MiB per hash), per OWASP's current guidance.
-_N, _R, _P, _LEN = 2**15, 8, 1, 32
+PBKDF2_ITERATIONS = 600_000
+_LEN = 32
+# scrypt parameters of hashes written before decision 0062 (verification only).
+_SCRYPT_R, _SCRYPT_P = 8, 1
+
+MIN_LENGTH = 15
+MAX_LENGTH = 256
+SERVICE_WORDS = ("uncommonpursuit", "theuncommonpursuit", "tirequities", "kingsbrook")
 
 
-def hash_password(password: str, *, n: int = _N) -> str:
+def hash_password(password: str, *, n: int = PBKDF2_ITERATIONS) -> str:
+    """The stored form: $pbkdf2-sha256$<iterations>$<salt>$<digest>. `n` is the iteration
+    count; tests pass a small one for speed."""
     salt = os.urandom(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=n, r=_R, p=_P, dklen=_LEN, maxmem=2**26)
-    return f"$scrypt${n}${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}"
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, n, _LEN)
+    return (
+        f"$pbkdf2-sha256${n}${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}"
+    )
 
 
 def verify_password(password: str, stored: str) -> bool:
     try:
         _, scheme, n, salt, digest = stored.split("$")
+        cost = int(n)
+        expected = base64.b64decode(digest)
+        raw_salt = base64.b64decode(salt)
     except ValueError:
         return False
-    if scheme != "scrypt":
+    if scheme == "pbkdf2-sha256":
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), raw_salt, cost, len(expected))
+    elif scheme == "scrypt":
+        actual = hashlib.scrypt(
+            password.encode(),
+            salt=raw_salt,
+            n=cost,
+            r=_SCRYPT_R,
+            p=_SCRYPT_P,
+            dklen=len(expected),
+            maxmem=2**26,
+        )
+    else:
         return False
-    expected = base64.b64decode(digest)
-    actual = hashlib.scrypt(
-        password.encode(),
-        salt=base64.b64decode(salt),
-        n=int(n),
-        r=_R,
-        p=_P,
-        dklen=len(expected),
-        maxmem=2**26,
-    )
     return hmac.compare_digest(actual, expected)
+
+
+def needs_rehash(stored: str, *, n: int = PBKDF2_ITERATIONS) -> bool:
+    """True when a stored hash is not PBKDF2-HMAC-SHA256 at the current work factor or more."""
+    parts = stored.split("$")
+    if len(parts) != 5 or parts[1] != "pbkdf2-sha256":
+        return True
+    try:
+        return int(parts[2]) < n
+    except ValueError:
+        return True
+
+
+@lru_cache(maxsize=1)
+def _blocklist() -> frozenset[str]:
+    path = Path(__file__).with_name("password_blocklist.txt")
+    return frozenset(
+        _normal(line)
+        for line in path.read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    )
+
+
+def _normal(value: str) -> str:
+    return "".join(value.lower().split())
+
+
+def _repeats_a_short_pattern(value: str) -> bool:
+    """True for values such as 'aaaaaaaaaaaaaaa' or 'abcabcabcabcabc'."""
+    for size in range(1, 5):
+        unit = value[:size]
+        if unit and unit * (len(value) // size) + unit[: len(value) % size] == value:
+            return True
+    return False
+
+
+def _is_a_run(value: str) -> bool:
+    """True for keyboard or counting runs such as '123456789012345'."""
+    runs = (
+        "0123456789" * 3,
+        "1234567890" * 3,
+        "abcdefghijklmnopqrstuvwxyz",
+        "qwertyuiopasdfghjklzxcvbnm",
+    )
+    return any(value in r or value in r[::-1] for r in runs)
+
+
+def password_problems(password: str, *, login: str = "") -> list[str]:
+    """Why a new password is refused, in words the person reads; empty if it is accepted."""
+    problems: list[str] = []
+    if len(password) < MIN_LENGTH:
+        problems.append(
+            f"Use at least {MIN_LENGTH} characters. A short sentence you will remember works well."
+        )
+    if len(password) > MAX_LENGTH:
+        problems.append(f"Use no more than {MAX_LENGTH} characters.")
+    norm = _normal(password)
+    local = _normal(login.split("@", 1)[0]) if login else ""
+    context = {w for w in (_normal(login), local, *SERVICE_WORDS) if w}
+    if norm in _blocklist() or _repeats_a_short_pattern(norm) or _is_a_run(norm):
+        problems.append("That password is too common to protect the account. Choose another.")
+    elif norm in context:
+        problems.append("A password cannot be your sign-in name or the name of the service.")
+    return problems
 
 
 STEP_SECONDS = 30

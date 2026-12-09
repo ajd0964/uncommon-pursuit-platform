@@ -24,7 +24,7 @@ from upp.identity.service import (
 )
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
-FAST = 2**4  # scrypt cost for tests only
+FAST = 2**4  # password hashing cost for tests only
 
 
 @pytest.fixture
@@ -192,7 +192,7 @@ def test_rfc_6238_reference_values():
 
 def test_passwords_are_stored_hashed_and_verify():
     h = secrets.hash_password("correct horse", n=FAST)
-    assert h.startswith("$scrypt$") and "correct horse" not in h
+    assert h.startswith("$pbkdf2-sha256$") and "correct horse" not in h
     assert secrets.verify_password("correct horse", h)
     assert not secrets.verify_password("wrong", h)
 
@@ -211,33 +211,33 @@ def test_database_refuses_a_plaintext_password(session):
 def test_organizations_have_no_sign_in(session):
     org = create_organization(session, "Acme Plumbing")
     with db_raises(session, DBAPIError, match="belongs to a person"):
-        create_account(session, org, "acme@x.com", "pw", n=FAST)
+        create_account(session, org, "acme@x.com", "a long pass phrase", n=FAST)
 
 
 def test_one_account_per_person_and_logins_are_unique(session):
     a = create_person(session, "A", "One")
     b = create_person(session, "B", "Two")
-    create_account(session, a, "Sam@Example.com ", "pw", n=FAST)
+    create_account(session, a, "Sam@Example.com ", "a long pass phrase", n=FAST)
     assert (
         q(session, "SELECT login FROM identity.user_account WHERE party_id = :a", a=a).scalar_one()
         == "sam@example.com"
     )
     with db_raises(session, IntegrityError):
-        create_account(session, b, "sam@example.com", "pw", n=FAST)
+        create_account(session, b, "sam@example.com", "a long pass phrase", n=FAST)
 
 
 @pytest.fixture
 def member(session, ke):
     p = create_person(session, "Jordan", "Blake")
     role = grant_role(session, p, "team_member", ke, start=T0)
-    acct = create_account(session, p, "jordan@example.com", "s3cret pass", n=FAST)
+    acct = create_account(session, p, "jordan@example.com", "a s3cret pass phrase", n=FAST)
     return p, role, acct
 
 
 def test_full_sign_in_with_two_factor(session, member):
     _, _, acct = member
     now = T0 + timedelta(days=5)
-    assert sign_in(session, "jordan@example.com", "s3cret pass", now=now).outcome == (
+    assert sign_in(session, "jordan@example.com", "a s3cret pass phrase", now=now).outcome == (
         SignIn.NEEDS_ENROLMENT
     )
     auth, secret = enroll_totp(session, acct)
@@ -245,17 +245,17 @@ def test_full_sign_in_with_two_factor(session, member):
         session, auth, secrets.totp(secret, secrets.totp_step(now.timestamp())), at=now.timestamp()
     )
     later = now + timedelta(minutes=5)
-    assert sign_in(session, "jordan@example.com", "s3cret pass", now=later).outcome == (
+    assert sign_in(session, "jordan@example.com", "a s3cret pass phrase", now=later).outcome == (
         SignIn.NEEDS_CODE
     )
     code = secrets.totp(secret, secrets.totp_step(later.timestamp()))
-    assert sign_in(session, "jordan@example.com", "s3cret pass", code, now=later).outcome == (
-        SignIn.OK
-    )
+    assert sign_in(
+        session, "jordan@example.com", "a s3cret pass phrase", code, now=later
+    ).outcome == (SignIn.OK)
     # The same code is never accepted twice.
-    assert sign_in(session, "jordan@example.com", "s3cret pass", code, now=later).outcome == (
-        SignIn.DENIED
-    )
+    assert sign_in(
+        session, "jordan@example.com", "a s3cret pass phrase", code, now=later
+    ).outcome == (SignIn.DENIED)
 
 
 def test_wrong_password_and_unknown_login_look_the_same(session, member):
@@ -270,12 +270,12 @@ def test_access_ends_when_the_last_role_ends(session, member):
     end_role(session, role, at=last_day_close)
     q(session, "UPDATE identity.user_account SET mfa_required = false WHERE id = :a", a=acct)
     just_before = last_day_close - timedelta(seconds=1)
-    assert sign_in(session, "jordan@example.com", "s3cret pass", now=just_before).outcome == (
-        SignIn.OK
-    )
-    assert sign_in(session, "jordan@example.com", "s3cret pass", now=last_day_close).outcome == (
-        SignIn.DENIED
-    )
+    assert sign_in(
+        session, "jordan@example.com", "a s3cret pass phrase", now=just_before
+    ).outcome == (SignIn.OK)
+    assert sign_in(
+        session, "jordan@example.com", "a s3cret pass phrase", now=last_day_close
+    ).outcome == (SignIn.DENIED)
 
 
 def test_a_merged_person_cannot_sign_in_with_the_old_account(session, member, ke):
