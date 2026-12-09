@@ -238,6 +238,7 @@ def door(request: Request) -> Iterator[Door]:
         )
         if me is None:
             raise SignInRequired
+        s.execute(text("SELECT identity.touch_session()"))  # idle limit (decision 0059)
         given = me["preferred_name"] or me["given_name"] or ""
         yield Door(
             session=s,

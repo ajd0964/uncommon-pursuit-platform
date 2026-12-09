@@ -265,10 +265,10 @@ def test_notice_and_move_out_end_the_lease_and_free_the_lot(session, ke):
 
 def _account_and_session(session, party, prop, login):
     grant_role(session, party, "resident", prop, start=T0)
-    acct = create_account(session, party, login, "pass phrase", n=2**4)
+    acct = create_account(session, party, login, "a long pass phrase", n=2**4)
     q(session, "UPDATE identity.user_account SET mfa_required = false WHERE id = :a", a=acct)
     with as_role(session, "upp_auth"):
-        return sign_in(session, login, "pass phrase").session_token
+        return sign_in(session, login, "a long pass phrase").session_token
 
 
 def test_a_team_sees_its_agreements_and_a_resident_sees_only_their_own(session, ke):
