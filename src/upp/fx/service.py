@@ -1,4 +1,4 @@
-"""Foreign-currency postings, revaluation and translation (decision 0061; ASC 830).
+"""Foreign-currency postings, revaluation and translation (decision 0062; ASC 830).
 
 - An entity keeps its books in its functional currency. A posting in another currency is
   converted at the spot rate of its date; the ledger holds the functional amount and

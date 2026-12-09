@@ -1,4 +1,4 @@
-"""A person's primary and secondary language (decision 0061).
+"""A person's primary and secondary language (decision 0062).
 
 The languages are the person's own choice: set by them, or by a team member at their spoken
 request, and recorded as such. It is never inferred and never taken from the Primary
