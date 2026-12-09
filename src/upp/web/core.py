@@ -39,7 +39,7 @@ from upp.web import rail
 
 COOKIE = "upp_session"
 SCOPE_COOKIE = "upp_scope"
-# The language chosen before sign-in (decision 0062). After sign-in the person's own
+# The language chosen before sign-in (decision 0063). After sign-in the person's own
 # recorded choice (locale.preference) governs.
 LANG_COOKIE = "upp_lang"
 HERE = Path(__file__).parent
@@ -299,6 +299,7 @@ def door(request: Request) -> Iterator[Door]:
         mine = language_choice.chosen(s.connection(), me["id"])
         if mine:
             catalog.current.set(mine)
+        s.execute(text("SELECT identity.touch_session()"))  # idle limit (decision 0062)
         given = me["preferred_name"] or me["given_name"] or ""
         yield Door(
             session=s,

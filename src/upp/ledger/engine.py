@@ -41,10 +41,14 @@ def configure_ledger_salt() -> None:
 
 
 def ledger_engine(url: str | None = None, **kwargs) -> Engine:
+    from upp.config import check_database_tls
+
     configure_ledger_salt()
+    url = url or database_url()
+    check_database_tls(url)
     connect_args = dict(kwargs.pop("connect_args", {}))
     connect_args["options"] = (connect_args.get("options", "") + " -c search_path=ledger").strip()
-    return create_engine(url or database_url(), connect_args=connect_args, **kwargs)
+    return create_engine(url, connect_args=connect_args, **kwargs)
 
 
 def ledger_session(engine: Engine):

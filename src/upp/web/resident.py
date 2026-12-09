@@ -592,7 +592,7 @@ def account(request: Request):
 
 @router.post("/account/language")
 async def account_language(request: Request):
-    """The resident chooses the language of their door and their messages (decision 0062).
+    """The resident chooses the language of their door and their messages (decision 0063).
     Their own choice, recorded as theirs; nothing else reads it."""
     with resident_door(request) as d:
         form = await form_of(request, d)
@@ -605,7 +605,7 @@ async def account_language(request: Request):
 
 @router.post("/account/languages")
 async def account_languages(request: Request):
-    """The resident records a primary and a second language (decision 0062). Either may be a
+    """The resident records a primary and a second language (decision 0063). Either may be a
     language not yet offered; the door uses the first of the two that is."""
     with resident_door(request) as d:
         form = await form_of(request, d)

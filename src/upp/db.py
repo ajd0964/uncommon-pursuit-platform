@@ -16,7 +16,11 @@ def database_url() -> str:
 
 
 def make_engine(url: str | None = None) -> Engine:
-    return create_engine(url or database_url(), future=True)
+    from upp.config import check_database_tls
+
+    url = url or database_url()
+    check_database_tls(url)
+    return create_engine(url, future=True)
 
 
 def set_context(

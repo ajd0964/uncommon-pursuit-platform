@@ -1,4 +1,4 @@
-# Spanish drafts for the resident door (decision 0062).
+# Spanish drafts for the resident door (decision 0063).
 #
 # Machine drafts written 2026-12-09. Every string loads as a DRAFT and reaches no resident
 # until a fluent reviewer other than its drafter approves it on /team/translations
