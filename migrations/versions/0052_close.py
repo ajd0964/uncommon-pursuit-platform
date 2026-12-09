@@ -1,4 +1,4 @@
-"""Month-end and year-end close (decision 0056).
+"""Month-end and year-end close (decision 0057).
 
 Ara, 2026-12-09: "accounting has to have a formal monthly and year end close procedure,
 finalized by human, tasks delegated to AI agents that complete specialized reconciliation
@@ -26,15 +26,15 @@ and month end / year end close tasks."
 - `close.adjustment`: every close adjustment, with the person who posted it.
 - `close.flux_note`: the explanation of each variance the flux agent flags.
 
-Revision ID: 0051
-Revises: 0050
+Revision ID: 0052
+Revises: 0051
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0051"
-down_revision = "0050"
+revision = "0052"
+down_revision = "0051"
 branch_labels = None
 depends_on = None
 

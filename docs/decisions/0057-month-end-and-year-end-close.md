@@ -1,4 +1,4 @@
-# 0056. Month-end and year-end close: agents prepare, a person certifies
+# 0057. Month-end and year-end close: agents prepare, a person certifies
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.

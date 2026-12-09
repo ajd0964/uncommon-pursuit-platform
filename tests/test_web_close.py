@@ -1,4 +1,4 @@
-"""Month-End Close in the console (decision 0056): the controller opens a close, the agents
+"""Month-End Close in the console (decision 0057): the controller opens a close, the agents
 prepare, the controller soft closes, signs off, posts an adjustment and certifies; the
 property manager sees it and cannot act; the trial balance rolls prior years' income and
 expense into retained earnings. Synthetic community."""
