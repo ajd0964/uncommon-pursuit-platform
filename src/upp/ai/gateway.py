@@ -79,6 +79,14 @@ class DemonstrationEngine:
     model = "demonstration"
 
     def complete(self, system: str, prompt: str) -> Reply:
+        if "\nFacts:\n" in prompt:
+            # An insight: the first facts, each cited, as a reader would want them first.
+            facts = prompt.split("\nFacts:\n", 1)[1].split("\n\n", 1)[0].splitlines()
+            lines = []
+            for row in facts[:4]:
+                num, _, fact = row.partition(" ")
+                lines.append(f"{fact.rstrip('.')}. {num}")
+            return Reply("\n".join(lines), self.model)
         ask = prompt.split("Request:", 1)[-1].strip().splitlines()[0] if prompt else ""
         body = ask[:1].upper() + ask[1:]
         if body and body[-1] not in ".?":

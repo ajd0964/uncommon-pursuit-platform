@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -210,6 +211,107 @@ def draft(
         **{**common, "model": reply.model},
     )
     return Drafted(aid, "drafted", words, found, None, dropped)
+
+
+INSIGHT_SYSTEM = (
+    "You help a member of a residential community's team prepare. You are given numbered "
+    "facts from the community's own record. Answer only from them. End every line with the "
+    "number of each fact it rests on, in square brackets, such as [2] or [1][4]. Never guess "
+    "at a person's feelings, health, beliefs, family or finances beyond what a fact states; "
+    "never score or label a person. People are shown as tokens such as [PERSON 1]; keep each "
+    "token exactly as written. Plain sentences, no headings, no more lines than asked."
+)
+CITE = re.compile(r"\[(\d{1,3})\]")
+
+
+@dataclass(frozen=True)
+class Answered:
+    action_id: uuid.UUID
+    lines: list[tuple[str, list[int]]]  # each line with the facts it cites
+    facts: list[tuple[str, str | None]]  # (fact, link to the record)
+    dropped: int  # lines the model gave that cited no fact, left out
+
+
+def insight(
+    session: Session,
+    feature: str,
+    property_id: uuid.UUID,
+    ask: str,
+    facts: list[tuple[str, str | None]],
+    *,
+    names: list[str] | None = None,
+    subject: tuple[str, uuid.UUID] | None = None,
+    canon_section: str = BASE_CANON,
+    system_text: str = INSIGHT_SYSTEM,
+    engine: Engine | None = None,
+) -> Answered:
+    """An L0 answer from numbered facts of the record. It sends nothing and needs no
+    approval. A line that cites no fact it was given is dropped (the grounding check), so
+    every line shown can be traced to the record."""
+    f = BY_CODE.get(feature)
+    if f is None:
+        raise AIRefused("That AI feature is not in the register.")
+    if f.level != "L0":
+        raise AIRefused(f"{f.name} drafts; it does not answer on its own.")
+    if not facts:
+        raise AIRefused("There is nothing on the record to read yet.")
+    if not is_on(session, feature, property_id):
+        raise AIOff(f"{f.name} is switched off here.")
+    numbered = "\n".join(f"[{i}] {fact}" for i, (fact, _) in enumerate(facts, 1))
+    body = f"Ask: {ask.strip()}\n\nFacts:\n{numbered}\n\nAnswer:"
+    engine = engine or engine_from_env()
+    prompt_id = prompt_for(session, feature, canon_section, system_text)
+    masker = Pseudonymizer(names=list(names or []))
+    reply = engine.complete(system_text, masker.strip(body))
+    words = masker.restore(reply.text).strip()
+    kept, dropped = [], 0
+    for line in (x.strip(" -•\t") for x in words.splitlines()):
+        if not line:
+            continue
+        cites = sorted({int(n) for n in CITE.findall(line) if 1 <= int(n) <= len(facts)})
+        if not cites:
+            dropped += 1
+            continue
+        kept.append((CITE.sub("", line).strip(), cites))
+    output = "\n".join(t + " " + "".join(f"[{n}]" for n in c) for t, c in kept) or "(none)"
+    aid = _record(
+        session,
+        feature=feature,
+        property_id=property_id,
+        subject_kind=subject[0] if subject else None,
+        subject_id=subject[1] if subject else None,
+        engine=engine.name,
+        model=reply.model,
+        digest=hashlib.sha256(body.encode()).hexdigest(),
+        status="answered",
+        prompt_id=prompt_id,
+        output_text=output,
+        findings=[f"Uncited lines dropped: {dropped}"] if dropped else [],
+        tokens_in=reply.tokens_in,
+        tokens_out=reply.tokens_out,
+        cost=reply.cost,
+    )
+    return Answered(aid, kept, facts, dropped)
+
+
+def latest_answer(session: Session, feature: str, subject: tuple[str, uuid.UUID]) -> dict | None:
+    row = session.execute(
+        text(
+            "SELECT id, output_text, created_at, created_by, engine, model FROM ai.action "
+            "WHERE feature_code = :f AND subject_kind = :k AND subject_id = :s "
+            "AND status = 'answered' ORDER BY seq DESC LIMIT 1"
+        ),
+        {"f": feature, "k": subject[0], "s": subject[1]},
+    ).first()
+    if row is None:
+        return None
+    out = dict(row._mapping)
+    out["lines"] = [
+        (CITE.sub("", ln).strip(), [int(n) for n in CITE.findall(ln)])
+        for ln in (row.output_text or "").splitlines()
+        if ln.strip() and ln.strip() != "(none)"
+    ]
+    return out
 
 
 def review(
