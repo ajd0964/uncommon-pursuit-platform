@@ -25,6 +25,8 @@ from upp.agreement.signing import (
 from upp.comms.service import CHANNELS as COMM_CHANNELS
 from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
+from upp.locale import catalog
+from upp.locale import preference as language_choice
 from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
 from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
@@ -582,7 +584,21 @@ def account(request: Request):
             carried=carried,
             reach=reach,
             reach_channels=COMM_CHANNELS,
+            languages=language_choice.offered(d.session.connection()),
         )
+
+
+@router.post("/account/language")
+async def account_language(request: Request):
+    """The resident chooses the language of their door and their messages (decision 0060).
+    Their own choice, recorded as theirs; nothing else reads it."""
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        tag = form.get("language", "")
+        if tag in {lang["tag"] for lang in language_choice.offered(d.session.connection())}:
+            language_choice.choose(d.session.connection(), d.party_id, tag, "self")
+            catalog.current.set(tag)
+    return go("/account#language", "language_saved")
 
 
 @router.post("/account/reach")

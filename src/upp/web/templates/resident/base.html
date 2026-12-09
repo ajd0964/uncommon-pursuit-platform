@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block door %}portal{% endblock %}
 {% block body %}
-<header class="topbar"><a class="mark" href="/"><b>{{ (home.property_name if home and home.property_name) or 'Your home' }}</b><span>The Uncommon Pursuit</span></a></header>
-<nav class="tabbar" aria-label="Your home">
-  <a href="/" {% if nav == 'home' %}aria-current="page"{% endif %}>Home</a>
-  <a href="/pay" {% if nav == 'pay' %}aria-current="page"{% endif %}>Pay</a>
-  <a href="/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>Requests</a>
-  <a href="/amenities" {% if nav == 'amenities' %}aria-current="page"{% endif %}>Amenities</a>
-  <a href="/packages" {% if nav == 'packages' %}aria-current="page"{% endif %}>Packages</a>
-  <a href="/account" {% if nav == 'account' %}aria-current="page"{% endif %}>Account</a>
+<header class="topbar"><a class="mark" href="/"><b>{{ (home.property_name if home and home.property_name) or _('Your home') }}</b><span>The Uncommon Pursuit</span></a></header>
+<nav class="tabbar" aria-label="{{ _('Your home') }}">
+  <a href="/" {% if nav == 'home' %}aria-current="page"{% endif %}>{{ _('Home') }}</a>
+  <a href="/pay" {% if nav == 'pay' %}aria-current="page"{% endif %}>{{ _('Pay') }}</a>
+  <a href="/requests" {% if nav == 'requests' %}aria-current="page"{% endif %}>{{ _('Requests') }}</a>
+  <a href="/amenities" {% if nav == 'amenities' %}aria-current="page"{% endif %}>{{ _('Amenities') }}</a>
+  <a href="/packages" {% if nav == 'packages' %}aria-current="page"{% endif %}>{{ _('Packages') }}</a>
+  <a href="/account" {% if nav == 'account' %}aria-current="page"{% endif %}>{{ _('Account') }}</a>
 </nav>
 <div class="shell">
   <main id="main" class="page">

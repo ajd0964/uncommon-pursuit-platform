@@ -192,7 +192,7 @@ fieldset.choices legend { padding: 0; margin-bottom: 10px; }
   padding-bottom: env(safe-area-inset-bottom); display: flex; justify-content: space-around; align-items: stretch;
   background: color-mix(in srgb, var(--cream) 88%, transparent); backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px);
   border-top: 1px solid var(--limestone); }
-.tabbar a { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: var(--slate); position: relative; min-height: 44px; }
+.tabbar a { flex: 1 1 0; min-width: 0; padding: 0 2px; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: var(--slate); position: relative; min-height: 44px; }
 .tabbar a[aria-current="page"] { color: var(--noir); font-weight: 600; }
 .tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 2px; background: var(--noir); border-radius: 0 0 2px 2px; }
 .tabbar .count { margin-left: 6px; }
@@ -574,7 +574,8 @@ a.link:hover { border-bottom-color: var(--plum); }
 }
 /* How we reach you (decision 0032): one chip per channel, filled when allowed. */
 .reach-row { flex-wrap: wrap; gap: 10px; }
-.reach-tog { display: flex; gap: 6px; flex-wrap: wrap; }
+.reach-tog { display: flex; gap: 6px; flex-wrap: wrap; max-width: 100%; min-width: 0; }
+.reach-row .end { max-width: 100%; min-width: 0; }
 .reach-tog form { margin: 0; }
 .chip { font: inherit; font-size: 14px; line-height: 1; padding: 9px 12px; min-height: 36px; border-radius: 999px; border: 1px solid var(--limestone); background: transparent; color: var(--slate); cursor: pointer; }
 .chip.on { background: var(--plum, #2A0F47); border-color: var(--plum, #2A0F47); color: #fff; }

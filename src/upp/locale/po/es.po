@@ -1,0 +1,350 @@
+# Spanish drafts for the resident door (decision 0060).
+#
+# Machine drafts written 2026-12-09. Every string loads as a DRAFT and reaches no resident
+# until a fluent reviewer other than its drafter approves it on /team/translations
+# (D16 Rule 5). Vocabulary follows D15: residente (never inquilino), hogar (never unidad),
+# inquietud (never queja), saldo pendiente.
+msgid ""
+msgstr ""
+"Project-Id-Version: The Uncommon Pursuit Platform\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%(brand)s ending %(last4)s"
+msgstr "%(brand)s que termina en %(last4)s"
+
+msgid "%(community)s, home site %(site)s"
+msgstr "%(community)s, sitio %(site)s"
+
+msgid "3 or 4 digits"
+msgstr "3 o 4 dígitos"
+
+msgid "A change because of a disability, or an assistance animal"
+msgstr "Un cambio por una discapacidad, o un animal de asistencia"
+
+msgid "A credit of %(amount)s will be applied to your next charges."
+msgstr "Un crédito de %(amount)s se aplicará a sus próximos cargos."
+
+msgid "A few questions now and then; they also wait for you here"
+msgstr "Algunas preguntas de vez en cuando; también le esperan aquí"
+
+msgid "A new card"
+msgstr "Una tarjeta nueva"
+
+msgid "Account"
+msgstr "Cuenta"
+
+msgid "Amenities"
+msgstr "Amenidades"
+
+msgid "Amount"
+msgstr "Monto"
+
+msgid "Applied to your next charges"
+msgstr "Se aplicará a sus próximos cargos"
+
+msgid "Ask for an accommodation"
+msgstr "Solicitar una adaptación"
+
+msgid "Balance"
+msgstr "Saldo"
+
+msgid "Balance carried over"
+msgstr "Saldo anterior"
+
+msgid "Bank transfer (ACH)"
+msgstr "Transferencia bancaria (ACH)"
+
+msgid "Being prepared"
+msgstr "En preparación"
+
+msgid "Call"
+msgstr "Llamada"
+
+msgid "Card"
+msgstr "Tarjeta"
+
+msgid "Card details"
+msgstr "Datos de la tarjeta"
+
+msgid "Card number"
+msgstr "Número de tarjeta"
+
+msgid "Choose what you'd like to hear from us, and how. Notices your lease or the law requires still reach you."
+msgstr "Elija qué desea recibir de nosotros y cómo. Los avisos que exigen su contrato o la ley le seguirán llegando."
+
+msgid "Community news"
+msgstr "Noticias de la comunidad"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Credit"
+msgstr "Crédito"
+
+msgid "Credit card"
+msgstr "Tarjeta de crédito"
+
+msgid "Credit carried over"
+msgstr "Crédito anterior"
+
+msgid "Daily Digest"
+msgstr "Resumen diario"
+
+msgid "Debit card"
+msgstr "Tarjeta de débito"
+
+msgid "Due %(date)s"
+msgstr "Vence el %(date)s"
+
+msgid "Each month"
+msgstr "Cada mes"
+
+msgid "Email"
+msgstr "Correo electrónico"
+
+msgid "Ended"
+msgstr "Terminado"
+
+msgid "Enter your password again with the six-digit code from your authenticator app."
+msgstr "Escriba su contraseña de nuevo con el código de seis dígitos de su aplicación de autenticación."
+
+msgid "Equal Housing Opportunity"
+msgstr "Igualdad de oportunidades en la vivienda"
+
+msgid "Equal Housing Opportunity."
+msgstr "Igualdad de oportunidades en la vivienda."
+
+msgid "Equal housing opportunity"
+msgstr "Igualdad de oportunidades en la vivienda"
+
+msgid "Events, updates and reminders for everyone"
+msgstr "Eventos, novedades y recordatorios para todos"
+
+msgid "Expires"
+msgstr "Vence"
+
+msgid "From your account before this portal"
+msgstr "De su cuenta antes de este portal"
+
+msgid "Good afternoon"
+msgstr "Buenas tardes"
+
+msgid "Good evening"
+msgstr "Buenas noches"
+
+msgid "Good morning"
+msgstr "Buenos días"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "Home"
+msgstr "Inicio"
+
+msgid "Home site %(site)s"
+msgstr "Sitio %(site)s"
+
+msgid "How We Reach You"
+msgstr "Cómo nos comunicamos con usted"
+
+msgid "In progress"
+msgstr "En curso"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Money orders and cashier's checks are welcome at the community office. We don't take cash or personal checks."
+msgstr "Aceptamos giros postales y cheques de caja en la oficina de la comunidad. No aceptamos efectivo ni cheques personales."
+
+msgid "One More Step"
+msgstr "Un paso más"
+
+msgid "One question, a poll"
+msgstr "Una pregunta, una encuesta"
+
+msgid "Open balance"
+msgstr "Saldo pendiente"
+
+msgid "Open until %(date)s"
+msgstr "Abierta hasta el %(date)s"
+
+msgid "Our fair housing policy"
+msgstr "Nuestra política de vivienda justa"
+
+msgid "Packages"
+msgstr "Paquetes"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Pay"
+msgstr "Pagar"
+
+msgid "Pay %(amount)s"
+msgstr "Pagar %(amount)s"
+
+msgid "Pay with"
+msgstr "Pagar con"
+
+msgid "Payments, service requests, inspections"
+msgstr "Pagos, solicitudes de servicio, inspecciones"
+
+msgid "Ready to sign"
+msgstr "Listo para firmar"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Request service"
+msgstr "Solicitar servicio"
+
+msgid "Requests"
+msgstr "Servicio"
+
+msgid "Review and sign"
+msgstr "Revisar y firmar"
+
+msgid "Review your community"
+msgstr "Califique su comunidad"
+
+msgid "Review your lease and sign it here. It takes about two minutes."
+msgstr "Revise su contrato y fírmelo aquí. Toma unos dos minutos."
+
+msgid "Save this card for next time"
+msgstr "Guardar esta tarjeta para la próxima vez"
+
+msgid "Saved Cards"
+msgstr "Tarjetas guardadas"
+
+msgid "Security code"
+msgstr "Código de seguridad"
+
+msgid "Security deposit held"
+msgstr "Depósito de seguridad retenido"
+
+msgid "See your account history"
+msgstr "Ver el historial de su cuenta"
+
+msgid "Sign In"
+msgstr "Iniciar sesión"
+
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+msgid "Sign out"
+msgstr "Cerrar sesión"
+
+msgid "Signed"
+msgstr "Firmado"
+
+msgid "Signed by you"
+msgstr "Firmado por usted"
+
+msgid "Six-digit code"
+msgstr "Código de seis dígitos"
+
+msgid "Skip to content"
+msgstr "Ir al contenido"
+
+msgid "Surveys"
+msgstr "Encuestas"
+
+msgid "Tell the team how we're doing"
+msgstr "Díganos cómo lo estamos haciendo"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Thank you for signing."
+msgstr "Gracias por firmar."
+
+msgid "That didn't match what we have on file. Please check and try again, or ask the community office to help."
+msgstr "Eso no coincide con lo que tenemos registrado. Revíselo e inténtelo de nuevo, o pida ayuda a la oficina de la comunidad."
+
+msgid "This is a demonstration. No money moves; the payment is recorded so you can see it applied. Test card: 4242 4242 4242 4242, any future date, any 3 digits."
+msgstr "Esta es una demostración. No se mueve dinero; el pago se registra para que pueda verlo aplicado. Tarjeta de prueba: 4242 4242 4242 4242, cualquier fecha futura, 3 dígitos cualesquiera."
+
+msgid "To pay today, call or stop by the community office and we'll take care of it with you. We take bank transfer, credit and debit cards, money orders and cashier's checks."
+msgstr "Para pagar hoy, llame o pase por la oficina de la comunidad y lo resolveremos con usted. Aceptamos transferencia bancaria, tarjetas de crédito y débito, giros postales y cheques de caja."
+
+msgid "Two minutes, when you have them"
+msgstr "Dos minutos, cuando los tenga"
+
+msgid "We do business in accordance with the Fair Housing Act and every state and local fair housing law."
+msgstr "Operamos de acuerdo con la Ley de Vivienda Justa y con todas las leyes estatales y locales de vivienda justa."
+
+msgid "We don't see a home on your account yet. The community office will set it up with you."
+msgstr "Todavía no vemos un hogar en su cuenta. La oficina de la comunidad lo configurará con usted."
+
+msgid "We respond within four hours, any day"
+msgstr "Respondemos en cuatro horas, cualquier día"
+
+msgid "We'll be in touch by %(when)s"
+msgstr "Le contactaremos a más tardar %(when)s"
+
+msgid "Welcome Home."
+msgstr "Le damos la bienvenida a casa."
+
+msgid "What tomorrow holds, and how often you hear from us"
+msgstr "Lo que trae mañana, y con qué frecuencia sabe de nosotros"
+
+msgid "You replied STOP to one of our texts, so we won't text you. Reply START to any of our texts to hear from us that way again."
+msgstr "Respondió STOP a uno de nuestros mensajes, así que no le enviaremos mensajes de texto. Responda START a cualquiera de nuestros mensajes para volver a recibirlos."
+
+msgid "You're all paid up."
+msgstr "Está al día con sus pagos."
+
+msgid "Your account needs a second sign-in step set up first. The community office will set it up with you in a minute."
+msgstr "Su cuenta necesita primero un segundo paso de inicio de sesión. La oficina de la comunidad lo configurará con usted en un minuto."
+
+msgid "Your card number is sealed in our vault the moment you send it. We never keep the security code."
+msgstr "El número de su tarjeta queda sellado en nuestra bóveda en cuanto lo envía. Nunca guardamos el código de seguridad."
+
+msgid "Your charges and payments will appear here."
+msgstr "Sus cargos y pagos aparecerán aquí."
+
+msgid "Your home"
+msgstr "Su hogar"
+
+msgid "Your home and account"
+msgstr "Su hogar y su cuenta"
+
+msgid "Your home, your lease and your requests, in one place."
+msgstr "Su hogar, su contrato y sus solicitudes, en un solo lugar."
+
+msgid "Your home, your messages and your notices, in the language you choose. You can change it any time."
+msgstr "Su hogar, sus mensajes y sus avisos, en el idioma que elija. Puede cambiarlo cuando quiera."
+
+msgid "Your language is saved."
+msgstr "Su idioma quedó guardado."
+
+msgid "Your lease"
+msgstr "Su contrato"
+
+msgid "Your lease is ready"
+msgstr "Su contrato está listo"
+
+msgid "Your lease takes effect when everyone on it has signed."
+msgstr "Su contrato entra en vigor cuando todos los que aparecen en él hayan firmado."
+
+msgid "expires %(month)s/%(year)s"
+msgstr "vence %(month)s/%(year)s"
+
+msgid "{date}, {time}"
+msgstr "{date}, {time}"
+
+msgid "{time} today"
+msgstr "hoy a las {time}"
+
+msgid "{time} tomorrow"
+msgstr "mañana a las {time}"
+
+msgid "{time} yesterday"
+msgstr "ayer a las {time}"
+
+msgid "{weekday} {time}"
+msgstr "{weekday} a las {time}"

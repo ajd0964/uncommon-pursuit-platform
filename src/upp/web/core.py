@@ -29,33 +29,41 @@ from sqlalchemy.orm import Session
 
 from upp.agreement.signing import charge_label
 from upp.config import SecretMissing, get_secret, is_production
+from upp.locale import catalog
+from upp.locale import formats as fmt
+from upp.locale import preference as language_choice
+from upp.locale.catalog import gettext as _
 from upp.receivables.methods import in_sentence as method_in_sentence
 from upp.receivables.methods import words as method_words
 from upp.web import rail
 
 COOKIE = "upp_session"
 SCOPE_COOKIE = "upp_scope"
+# The language chosen before sign-in (decision 0060). After sign-in the person's own
+# recorded choice (locale.preference) governs.
+LANG_COOKIE = "upp_lang"
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
+templates.env.add_extension("jinja2.ext.i18n")
+templates.env.install_gettext_callables(  # type: ignore[attr-defined]
+    catalog.gettext,
+    catalog.ngettext,
+    newstyle=True,
+    pgettext=catalog.pgettext,
+    npgettext=catalog.npgettext,
+)
 
 
 # Formatting ---------------------------------------------------------------------------------
 
 
-def money(value) -> str:
-    v = Decimal(value or 0)
-    sign = "-" if v < 0 else ""
-    return f"{sign}${abs(v):,.2f}"
+def money(value, currency: str = "USD") -> str:
+    """Money in the reader's language; English keeps "-$1,234.56" exactly."""
+    return fmt.money(value, currency)
 
 
-def day(value: date | datetime | None, fmt: str = "long") -> str:
-    if value is None:
-        return ""
-    if fmt == "short":
-        return f"{value:%b} {value.day}"
-    if fmt == "weekday":
-        return f"{value:%A}, {value:%B} {value.day}"
-    return f"{value:%B} {value.day}, {value.year}"
+def day(value: date | datetime | None, form: str = "long") -> str:
+    return fmt.day(value, form)
 
 
 def clock(value: datetime | None, tz: str | None = None) -> str:
@@ -65,26 +73,26 @@ def clock(value: datetime | None, tz: str | None = None) -> str:
     zone = ZoneInfo(tz) if tz else None
     local = value.astimezone(zone) if zone else value
     now = datetime.now(zone) if zone else datetime.now(local.tzinfo)
-    t = f"{local:%I:%M %p}".lstrip("0")
+    t = fmt.time_of_day(local)
     delta = (local.date() - now.date()).days
     if delta == 0:
-        return f"{t} today"
+        return _("{time} today").format(time=t)
     if delta == 1:
-        return f"{t} tomorrow"
+        return _("{time} tomorrow").format(time=t)
     if delta == -1:
-        return f"{t} yesterday"
+        return _("{time} yesterday").format(time=t)
     if -6 <= delta < 0 or 1 < delta <= 6:
-        return f"{local:%A} {t}"
-    return f"{local:%b} {local.day}, {t}"
+        return _("{weekday} {time}").format(weekday=fmt.weekday(local), time=t)
+    return _("{date}, {time}").format(date=fmt.day(local, "short"), time=t)
 
 
 def greeting(tz: str | None) -> str:
     hour = datetime.now(ZoneInfo(tz) if tz else None).hour
     if hour < 12:
-        return "Good morning"
+        return _("Good morning")
     if hour < 17:
-        return "Good afternoon"
-    return "Good evening"
+        return _("Good afternoon")
+    return _("Good evening")
 
 
 def dial(number: str) -> str:
@@ -111,6 +119,56 @@ templates.env.filters.update(
 templates.env.globals.update(charge_label=charge_label)
 templates.env.globals.update(greeting=greeting)
 templates.env.globals.update(rail_tree=rail.build, rail_fold_cookie=rail.FOLD_COOKIE)
+templates.env.globals.update(
+    current_lang=lambda: catalog.current.get(), text_dir=lambda: fmt.direction()
+)
+
+# Strings drawn in Python rather than in a template, listed so the catalog's coverage
+# counts them with the door that shows them (upp.locale.catalog.door_strings).
+PYTHON_STRINGS = (
+    "Good morning",
+    "Good afternoon",
+    "Good evening",
+    "{time} today",
+    "{time} tomorrow",
+    "{time} yesterday",
+    "{weekday} {time}",
+    "{date}, {time}",
+    # Channel and payment-method labels drawn from Python (upp.comms, upp.receivables).
+    "Text",
+    "Email",
+    "Call",
+    "Bank transfer (ACH)",
+    "Credit card",
+    "Debit card",
+    "Your language is saved.",
+)
+
+
+# Language ------------------------------------------------------------------------------------
+
+_offered_cache: dict[str, object] = {"at": 0.0, "tags": ["en"]}
+
+
+def offered_tags(engine: Engine) -> list[str]:
+    """The offered languages, re-read at most once a minute."""
+    import time as _time
+
+    if _time.monotonic() - _offered_cache["at"] > 60:  # type: ignore[operator]
+        with engine.connect() as c:
+            _offered_cache["tags"] = [r["tag"] for r in language_choice.offered(c)]
+        _offered_cache["at"] = _time.monotonic()
+    return _offered_cache["tags"]  # type: ignore[return-value]
+
+
+def request_language(request: Request) -> str:
+    """Before sign-in: the language chosen on this device, else the browser's best offered
+    language, else English."""
+    tags = offered_tags(request.app.state.engine)
+    chosen = request.cookies.get(LANG_COOKIE)
+    if chosen in tags:
+        return chosen
+    return language_choice.negotiate(request.headers.get("accept-language"), tags)
 
 
 # Secrets and form protection ----------------------------------------------------------------
@@ -238,6 +296,9 @@ def door(request: Request) -> Iterator[Door]:
         )
         if me is None:
             raise SignInRequired
+        mine = language_choice.chosen(s.connection(), me["id"])
+        if mine:
+            catalog.current.set(mine)
         given = me["preferred_name"] or me["given_name"] or ""
         yield Door(
             session=s,
@@ -264,6 +325,7 @@ def go(url: str, done: str | None = None) -> RedirectResponse:
 # Confirmations shown after an action. Fixed text, chosen by key, so a link cannot put
 # words in the platform's mouth.
 FLASHES: dict[str, tuple[str, str]] = {
+    "language_saved": ("ok", "Your language is saved."),
     "sent": ("ok", "The lease is on its way. They can sign it from their phone."),
     "sent_all": ("ok", "Every waiting lease is on its way to its residents."),
     "called": ("ok", "Noted. The call is on the record."),

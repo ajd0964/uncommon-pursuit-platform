@@ -2890,6 +2890,11 @@ def main(argv: list[str] | None = None) -> int:
     ledger = ledger_engine()
     result = build(plain, ledger)
     build_companions(plain, ledger)
+    from upp.locale.seed import approve_for_demo, load_drafts
+
+    with plain.begin() as c:
+        load_drafts(c, "es")
+        approve_for_demo(c, "es")
     print("Synthetic Kingsbrook is ready. Password for every sign-in:", PASSWORD)
     print("  Team console:    jordan@kingsbrook.example")
     print(f"  Controller:      {CONTROLLER} (approves and issues vendor payments)")
