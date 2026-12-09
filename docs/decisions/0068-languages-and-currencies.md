@@ -1,4 +1,4 @@
-# 0063. Languages and currencies: the person's own language, reviewed translations, ASC 830 currency
+# 0068. Languages and currencies: the person's own language, reviewed translations, ASC 830 currency
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.

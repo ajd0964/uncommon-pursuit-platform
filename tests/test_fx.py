@@ -1,4 +1,4 @@
-"""Currencies (decision 0063; ASC 830): rates, postings in a foreign currency, revaluation of
+"""Currencies (decision 0068; ASC 830): rates, postings in a foreign currency, revaluation of
 foreign-currency monetary accounts at the closing rate, and translation of a trial balance
 to the reporting currency with its cumulative translation adjustment."""
 

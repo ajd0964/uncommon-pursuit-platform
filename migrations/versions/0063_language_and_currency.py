@@ -1,4 +1,4 @@
-"""Languages and currencies (decision 0063).
+"""Languages and currencies (decision 0068).
 
 Language (D04 Language Access During Residency, D03 Language and Cultural Accommodation,
 D16 Rule 5, D15 Vocabulary Standard):
@@ -31,8 +31,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0058"
-down_revision = "0057"
+revision = "0063"
+down_revision = "0062"
 branch_labels = None
 depends_on = None
 

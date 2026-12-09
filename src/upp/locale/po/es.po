@@ -1,4 +1,4 @@
-# Spanish drafts for the resident door (decision 0063).
+# Spanish drafts for the resident door (decision 0068).
 #
 # Machine drafts written 2026-12-09. Every string loads as a DRAFT and reaches no resident
 # until a fluent reviewer other than its drafter approves it on /team/translations
@@ -366,3 +366,18 @@ msgstr "Usamos el primero de estos que ofrecemos. Si nos indica un idioma que a�
 
 msgid "Save"
 msgstr "Guardar"
+
+msgid "Enter your password again with the six-digit code from your authenticator app, or one of your recovery codes."
+msgstr "Vuelva a escribir su contraseña con el código de seis dígitos de su aplicación de autenticación, o uno de sus códigos de recuperación."
+
+msgid "Six-digit code or recovery code"
+msgstr "Código de seis dígitos o código de recuperación"
+
+msgid "Sign In With a Passkey"
+msgstr "Iniciar sesión con una llave de acceso"
+
+msgid "Sign-In Security"
+msgstr "Seguridad del inicio de sesión"
+
+msgid "Your second step, recovery codes and recent sign-ins"
+msgstr "Su segundo paso, códigos de recuperación e inicios de sesión recientes"

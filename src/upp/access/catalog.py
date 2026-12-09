@@ -199,6 +199,17 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "withdraws the promise with its reason",
     ),
+    # Decision 0063: release a sign-in lock or reset a lost second step for a household
+    # member, after confirming who is asking.
+    _f(
+        "residents.sign_in",
+        "Residents And Leasing",
+        "Portal Sign-In Help",
+        T,
+        "F01.05",
+        "live",
+        "VAE",
+    ),
     _f(
         "residents.legal",
         "Residents And Leasing",
@@ -323,6 +334,18 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "cancels the request with its reason",
         "/team/requests",
+    ),
+    # Intake (decision 0065): a need in the person's own words from any channel, filed as a
+    # request by a named team member. AI proposes the category and summary (register A28).
+    _f(
+        "service.intake",
+        "Service And Maintenance",
+        "Service Intake",
+        T,
+        "F01.08 F06.01",
+        "live",
+        "VAE",
+        route="/team/intake",
     ),
     _f(
         "service.recovery",
@@ -499,7 +522,7 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/signatures",
     ),
-    # Languages (decision 0063): View coverage and drafts, Add = import a translator's file,
+    # Languages (decision 0068): View coverage and drafts, Add = import a translator's file,
     # Edit = approve a draft (never one's own), Delete = retire a translation.
     _f(
         "comms.translations",
@@ -649,7 +672,7 @@ FEATURES: tuple[Feature, ...] = (
         "reopens a locked month, with the reason",
         "/team/close",
     ),
-    # Currencies (decision 0063): View rates, foreign accounts and the translated trial
+    # Currencies (decision 0068): View rates, foreign accounts and the translated trial
     # balance, Add = record a rate, Edit = post a revaluation.
     _f(
         "acct.currency",
@@ -1011,7 +1034,26 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "withdraws the invoice before it is approved",
     ),
-    _f("vendor.payments", "Vendor Door", "Payment Status", V, "F03.09", "planned", "V"),
+    _f(
+        "vendor.payments",
+        "Vendor Door",
+        "Payments And Direct Deposit",
+        V,
+        "F03.09 F05.07",
+        "live",
+        "VE",
+        route="/vendor",
+    ),
+    _f(
+        "acct.vendor_portal",
+        "Accounting",
+        "Vendor Portal Access",
+        T,
+        "F03.09",
+        "live",
+        "VAD",
+        "ends the contact and disables the sign-in",
+    ),
     _f(
         "vendor.compliance",
         "Vendor Door",
@@ -1047,6 +1089,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),
     (r"^/team/residents/[^/]+/brief", "ai.copilot"),
+    (r"^/team/residents/[^/]+/sign-in/", "residents.sign_in"),
     (r"^/team/residents/[^/]+/(promise)", "residents.promises"),
     (r"^/team/residents/[^/]+/legal", "residents.legal"),
     (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),
@@ -1059,6 +1102,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/requests/[^/]+/pm-skip", "service.preventive"),
     (r"^/team/requests/[^/]+/parts", "service.parts"),
     (r"^/team/requests", "service.requests"),
+    (r"^/team/intake", "service.intake"),
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
     (r"^/team/broadcasts", "comms.broadcasts"),
@@ -1067,6 +1111,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/signatures", "comms.signatures"),
     (r"^/team/inbox", "comms.inbox"),
     (r"^/team/payables/(requests|settings)", "acct.vendor_payments"),
+    (r"^/team/payables/vendors/[^/]+/contacts", "acct.vendor_portal"),
     (r"^/team/payables/vendors", "acct.vendor_banking"),
     (r"^/team/payables", "acct.payables"),
     (r"^/team/close", "acct.close"),

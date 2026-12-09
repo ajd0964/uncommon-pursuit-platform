@@ -86,6 +86,9 @@ class resident_door:
         if d.is_team:
             self.cm.__exit__(None, None, None)
             raise HTTPException(303, headers={"Location": "/team"})
+        if not my_home(d) and d.value("SELECT count(*) FROM payables.my_vendors()"):
+            self.cm.__exit__(None, None, None)
+            raise HTTPException(303, headers={"Location": "/vendor"})
         return d
 
     def __exit__(self, *exc):
@@ -132,6 +135,8 @@ def home(request: Request):
         if d.is_team:
             return go("/team")
         ctx = _ctx(d, "home")
+        if not ctx["home"] and d.value("SELECT count(*) FROM payables.my_vendors()"):
+            return go("/vendor")
         due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
         return page(
             request,
@@ -592,7 +597,7 @@ def account(request: Request):
 
 @router.post("/account/language")
 async def account_language(request: Request):
-    """The resident chooses the language of their door and their messages (decision 0063).
+    """The resident chooses the language of their door and their messages (decision 0068).
     Their own choice, recorded as theirs; nothing else reads it."""
     with resident_door(request) as d:
         form = await form_of(request, d)
@@ -605,7 +610,7 @@ async def account_language(request: Request):
 
 @router.post("/account/languages")
 async def account_languages(request: Request):
-    """The resident records a primary and a second language (decision 0063). Either may be a
+    """The resident records a primary and a second language (decision 0068). Either may be a
     language not yet offered; the door uses the first of the two that is."""
     with resident_door(request) as d:
         form = await form_of(request, d)

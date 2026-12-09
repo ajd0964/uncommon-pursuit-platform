@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block body %}
+<main id="main" class="signin">
+  <section class="signin-band">
+    <p class="eyebrow">The Uncommon Pursuit</p>
+    <h1 class="serif">Welcome.</h1>
+    <p class="muted u-mt-12px u-maxw-34ch u-c-limestone">The vendor portal: where each invoice stands, and direct deposit for your payments.</p>
+  </section>
+  <section class="signin-form">
+    {% if step == 'gone' %}
+    <h2>This Link Has Ended</h2>
+    <p class="muted u-mt-6px">It was already used or is more than seven days old. Ask the community office for a new invitation, or <a href="/sign-in">sign in</a>.</p>
+    {% elif step == 'password' %}
+    <form method="post" action="/welcome/{{ token }}" class="stack-lg" novalidate>
+      <div><h2>Choose A Password</h2>{% if login %}<p class="muted u-mt-6px">You will sign in as {{ login }}.</p>{% endif %}</div>
+      {% if problem == 'match' %}<p class="note guidance" role="alert">The two passwords do not match.</p>{% elif problem == 'short' %}<p class="note guidance" role="alert">Use at least {{ min_password or 12 }} characters.</p>{% endif %}
+      <div>
+        <label class="field"><span class="label">Password</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="12" required autofocus></label>
+        <label class="field"><span class="label">Password again</span><input class="input" type="password" name="password_again" autocomplete="new-password" minlength="12" required></label>
+      </div>
+      <button class="btn block" type="submit">Continue</button>
+    </form>
+    {% else %}
+    <form method="post" action="/welcome/{{ token }}/code" class="stack-lg" novalidate>
+      <div><h2>One More Step</h2><p class="muted u-mt-6px">Because this portal holds bank details, every sign-in also asks for a six-digit code. Add this key to an authenticator app, then enter the code it shows.</p></div>
+      {% if problem == 'code' %}<p class="note guidance" role="alert">That code did not match. Codes change every 30 seconds; try the current one.</p>{% endif %}
+      <p class="mono u-mt-6px"><b>{{ key }}</b></p>
+      <p class="small"><a href="{{ uri }}">Open in your authenticator app</a></p>
+      <input type="hidden" name="auth_id" value="{{ auth_id }}"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="uri" value="{{ uri }}">
+      <label class="field"><span class="label">Six-digit code</span><input class="input num" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
+      <button class="btn block" type="submit">Finish</button>
+    </form>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Dates, times, numbers and money in the reader's language (decision 0063), from the
+"""Dates, times, numbers and money in the reader's language (decision 0068), from the
 Unicode CLDR data that Babel carries. English keeps the platform's own forms exactly; every
 other language takes its own order and words ("9 de diciembre de 2026", "4:30 p.m.")."""
 

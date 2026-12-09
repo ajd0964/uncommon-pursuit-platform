@@ -1,0 +1,31 @@
+{% extends "team/base.html" %}
+{% block title %}Write Down A Need · {{ p.name }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/requests">Service</a><span>/</span><a href="/team/intake">Intake</a><span>/</span><span aria-current="page">Write Down A Need</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Service Intake</p>
+    <h1 class="serif">Write Down A Need</h1>
+    <p class="facts-line"><span>{{ p.name }}</span><span>In their words, as they said it</span><span>{% if on %}AI will propose how to file it{% else %}AI proposals are off here{% endif %}</span></p>
+  </div>
+</header>
+
+{% if taken %}<p class="note guidance u-mb-20px">This message was already written down {{ taken|length }} time{{ '' if taken|length == 1 else 's' }}{% for t in taken %} · <a class="link" href="/team/intake/{{ t.id }}">open</a>{% endfor %}. Write it down again only if it holds a second need.</p>{% endif %}
+
+<section class="pcard flat">
+  <form class="pbody" method="post" action="/team/intake">
+    {% include "team/_csrf.html" %}
+    {% if start.source_message_id %}<input type="hidden" name="message" value="{{ start.source_message_id }}">
+    <p class="mini">From a {{ start.channel|replace('_', ' ') }} on the record, received {{ start.received_at|day('short') }} at {{ start.received_at|clock(tz) }}.</p>
+    {% else %}
+    <label class="field"><span class="label">How it reached us</span><select class="select" name="channel">{% for code, words in channels %}<option value="{{ code }}"{% if code == start.channel %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">When it reached us</span><input class="input" type="datetime-local" name="received_at"><span class="hint">Leave empty for now. For last night's voicemail, give last night's time: the clock runs from then.</span></label>
+    {% endif %}
+    {% if not start.agreement_id %}
+    <label class="field"><span class="label">Household</span><select class="select" name="household"><option value="">Not yet known</option>{% for h in households %}<option value="{{ h.id }}">{% if h.site %}Site {{ h.site }} · {% endif %}{{ h.names or h.reference }}</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="household" value="{{ start.agreement_id }}">{% endif %}
+    <label class="field"><span class="label">Their words</span><textarea class="textarea" name="their_words" rows="6" required>{{ start.their_words }}</textarea><span class="hint">Keep what they said. Trim only what is not theirs, such as our side of a call.</span></label>
+    <div class="field actions"><button class="btn small" type="submit">Write It Down</button><a class="linkbtn small" href="/team/intake">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

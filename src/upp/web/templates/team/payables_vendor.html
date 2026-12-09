@@ -11,7 +11,7 @@
   </div>
   <div class="actions">{% if v.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="/team/inbox/new?to={{ v.email|urlencode }}">Email</a>{% endif %}</div>
 </header>
-{% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'same' %}Someone other than the person who entered the account verifies it.{% elif problem == 'verify' %}Say who confirmed the account on the call. The vendor register needs a phone number from a source you already trust.{% elif problem == 'bank' %}The routing number is nine digits with a valid check digit; the account number is 4 to 17 digits; give the name on the account and how the details arrived.{% else %}Terms run from 0 to 90 days.{% endif %}</p>{% endif %}
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'same' %}Someone other than the person who entered the account verifies it.{% elif problem == 'invite' %}Give a name and an email that does not already sign in here.{% elif problem == 'end' %}Say why the person no longer acts for the vendor.{% elif problem == 'verify' %}Say who confirmed the account on the call. The vendor register needs a phone number from a source you already trust.{% elif problem == 'bank' %}The routing number is nine digits with a valid check digit; the account number is 4 to 17 digits; give the name on the account and how the details arrived.{% else %}Terms run from 0 to 90 days.{% endif %}</p>{% endif %}
 <div class="cols c-main-rail">
   <div class="colstack">
     <section class="pcard" id="bank">
@@ -23,6 +23,7 @@
           <div><dt>Name on account</dt><dd>{{ bank.holder_name }}</dd></div>
           <div><dt>Arrived</dt><dd>{{ sources[bank.source] }} · {{ bank.added_at|day('short') }} · {{ names.get(bank.added_by_party, '') }}</dd></div>
           <div><dt>Verified</dt><dd>{% if bank.verified_at %}Called {{ bank.verified_phone }} {{ bank.verified_at|day('short') }} · {{ names.get(bank.verified_by_party, '') }} · {{ bank.verify_note }}; usable from {{ bank.usable_from|day('short') }}{% else %}Not yet{% endif %}</dd></div>
+          {% if authorization %}<div><dt>ACH authorization</dt><dd>Agreed in the vendor portal {{ authorization.agreed_at|day('short') }} · wording of {{ authorization.wording_version }}<details class="u-mt-6px"><summary class="link small">The words agreed to</summary><p class="mini u-mt-6px">{{ authorization.wording }}</p></details></dd></div>{% endif %}
         </dl>
         {% if not bank.verified_at %}
         <form class="grid-form one u-mt-12px" method="post" action="/team/payables/vendors/{{ v.id }}/bank/verify">
@@ -60,8 +61,29 @@
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">Pay within (days)</span><input class="input" name="net_days" type="number" min="0" max="90" value="{{ v.net_days }}"><span class="hint">Net 30 or faster is the standard (D07 §06)</span></label>
         <label class="field"><span class="label">On the payables network</span><select class="select" name="network_enrolled"><option value="no">No: paid by check through the network</option><option value="yes" {% if v.network_enrolled %}selected{% endif %}>Yes: paid by ACH through the network</option></select></label>
+        <label class="field"><span class="label">Early-pay discount (%)</span><input class="input" name="discount_pct" inputmode="decimal" value="{{ v.discount_pct|float if v.discount_pct else '' }}" placeholder="None"><span class="hint">2 for 2/10 net 30</span></label>
+        <label class="field"><span class="label">If paid within (days)</span><input class="input" name="discount_days" type="number" min="0" max="89" value="{{ v.discount_days if v.discount_days is not none else '' }}" placeholder="None"></label>
+        <label class="field"><span class="label">Takes a card</span><select class="select" name="accepts_card"><option value="no">No</option><option value="yes" {% if v.accepts_card %}selected{% endif %}>Yes</option></select></label>
+        <label class="field"><span class="label">Card surcharge (%)</span><input class="input" name="card_surcharge_pct" inputmode="decimal" value="{{ v.card_surcharge_pct|float }}"><span class="hint">We pay no surcharge: a vendor that charges one is paid by ACH</span></label>
         <div class="field"><button class="btn small" type="submit">Save Terms</button></div>
       </form>
+    </section>
+    <section class="pcard" id="portal">
+      <header><h2>Vendor Portal</h2><span class="mini">The vendor sets up direct deposit itself</span></header>
+      <div class="pbody">
+        {% if contacts %}<ul class="feed">{% for c in contacts %}<li><b>{{ c.given_name }} {{ c.family_name }}</b> <span class="mini">{{ c.login }}</span><br><span class="mini">{% if c.ended_at %}Ended {{ c.ended_at|day('short') }} · {{ c.ended_why }}{% elif c.accepted_at or c.last_sign_in_at %}{% if c.accepted_at %}Signed up {{ c.accepted_at|day('short') }}{% endif %}{% if c.last_sign_in_at %}{{ ' · ' if c.accepted_at }}Last signed in {{ c.last_sign_in_at|day('short') }}{% endif %}{% elif c.invite_expires %}Invited · link open until {{ c.invite_expires|day('short') }}{% else %}Sign-in set up{% endif %}{% if c.manages_payments and not c.ended_at %} · manages payments{% endif %}</span>
+          {% if not c.ended_at %}<details><summary class="link small">End</summary><form class="grid-form one u-mt-6px" method="post" action="/team/payables/vendors/{{ v.id }}/contacts/{{ c.id }}/end">{% include "team/_csrf.html" %}<label class="field"><span class="label">Why</span><input class="input" name="why" required></label><div class="field"><button class="btn small quiet" type="submit">End And Disable Sign-In</button></div></form></details>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="mini">No one from {{ v.name }} signs in yet.</p>{% endif %}
+        <details class="u-mt-12px" {% if problem == 'invite' %}open{% endif %}><summary class="link small">Invite someone</summary>
+          <form class="grid-form one u-mt-6px" method="post" action="/team/payables/vendors/{{ v.id }}/contacts">
+            {% include "team/_csrf.html" %}
+            <label class="field"><span class="label">First name</span><input class="input" name="given_name" required></label>
+            <label class="field"><span class="label">Last name</span><input class="input" name="family_name" required></label>
+            <label class="field"><span class="label">Email</span><input class="input" type="email" name="email" required></label>
+            <label class="field"><span class="label">Manages payments</span><select class="select" name="manages_payments"><option value="yes">Yes: may set up direct deposit</option><option value="no">No: sees invoices and payments only</option></select></label>
+            <div class="field"><button class="btn small" type="submit">Send Invitation</button><span class="hint">An account they put on file still waits for our call to {{ v.phone or 'the number on the register' }} and 72 hours.</span></div>
+          </form>
+        </details>
+      </div>
     </section>
     {% if history|length > 1 %}
     <section class="pcard">
