@@ -301,7 +301,7 @@ def _profiles(conn, property_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
 def _gather(conn, property_ids: list[uuid.UUID], *, today: date, unit_types: list[str],
             owed: dict | None = None) -> dict[uuid.UUID, dict]:  # fmt: skip
     """The raw figures `actuals` measures from, for every property named, one grouped query
-    per figure rather than one per property (decision 0063). `owed` is property to what its
+    per figure rather than one per property (decision 0070). `owed` is property to what its
     households owe where the caller has already read it (the portfolio page has)."""
     from upp.reputation import service as reputation
 
@@ -722,7 +722,7 @@ def portfolio(conn, property_ids: list[uuid.UUID], *, today: date, unit_types: l
     """Every property in view against its benchmarks, each measured against the others of
     its class as its peer cohort, and the portfolio's improvement list in rank order."""
     # Everything is gathered for all properties at once, one grouped query per figure
-    # (decision 0063), then measured property by property in memory.
+    # (decision 0070), then measured property by property in memory.
     ids = list(property_ids)
     profiles = _profiles(conn, ids)
     raws = _gather(conn, ids, today=today, unit_types=unit_types, owed=owed)
@@ -749,7 +749,7 @@ def portfolio(conn, property_ids: list[uuid.UUID], *, today: date, unit_types: l
             k: [value for other, value in pairs if other != pid]
             for k, pairs in by_class[classes[pid]].items()
         }
-        # Each property is measured once (decision 0063), not again inside variance.
+        # Each property is measured once (decision 0070), not again inside variance.
         prof = profiles[pid]
         key = (prof["asset_class"], prof["region"])
         if key not in readings:

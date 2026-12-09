@@ -1,4 +1,4 @@
-"""The scale benchmark (decision 0063): the platform's heavy paths over a 100,000-unit
+"""The scale benchmark (decision 0070): the platform's heavy paths over a 100,000-unit
 portfolio built by `bench.portfolio`.
 
     uv run python -m bench.portfolio --units 100000
@@ -44,7 +44,7 @@ from upp.receivables.service import run_rent
 MONTH = date(2026, 12, 1)
 NIGHT = date(2026, 12, 1)
 
-# Targets: a ruling held for the owner's veto (decision 0063).
+# Targets: a ruling held for the owner's veto (decision 0070).
 TARGETS = {
     "rent_run_minutes": 60.0,  # every monthly line in the portfolio, start to finish
     "night_audit_minutes": 30.0,  # every room in house, every hotel

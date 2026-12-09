@@ -1,5 +1,5 @@
 """A synthetic portfolio at the platform's design scale: 100,000 units across all four asset
-classes, for the scale benchmark (decision 0063).
+classes, for the scale benchmark (decision 0070).
 
 Every property is a real entity with its own books (opened through the forked library), its
 spaces on the one space tree, its residents, guests and tenants as parties with roles, and
@@ -48,7 +48,7 @@ class AssetClass:
     time_zone: str
 
 
-# The mix is a ruling held for the owner's veto (decision 0063): the portfolio's real
+# The mix is a ruling held for the owner's veto (decision 0070): the portfolio's real
 # counts replace it once the property list is fixed.
 MIX = (
     AssetClass("mh", "manufactured_housing", "M", 0.40, 250, 0.93, "MI", "America/Detroit"),

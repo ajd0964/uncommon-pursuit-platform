@@ -60,7 +60,7 @@ UNIT_WORDS = {
 
 
 # Each figure is one grouped pass for every property in view, joined back by property,
-# never a subquery run property by property (decision 0063).
+# never a subquery run property by property (decision 0070).
 ASSETS_SQL = """
 WITH sp AS (
   SELECT s.property_id, count(*) AS units,
@@ -97,7 +97,7 @@ SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name,
 """
 
 # Balances come from the account-by-day totals the database keeps on every posting
-# (ledger.account_day, decision 0063), not from summing every journal line in view.
+# (ledger.account_day, decision 0070), not from summing every journal line in view.
 BOOKS_SQL = """
 SELECT b.entity_id AS id,
        coalesce(sum(m.amount) FILTER (WHERE acc.account_type = 'RECEIVABLE'), 0)
@@ -119,7 +119,7 @@ SELECT b.entity_id AS id,
 """
 
 # What households owe, from each lease's receivable balance the database keeps as postings
-# land (ledger.agreement_receivable, decision 0063).
+# land (ledger.agreement_receivable, decision 0070).
 OWING_SQL = """
 SELECT property_id AS id, count(*) AS households, sum(balance) AS owed
   FROM ledger.agreement_receivable
@@ -340,7 +340,7 @@ def _market_lines(d: Door, data: dict) -> dict:
     conn, today = d.session.connection(), date.today()
     every = [a for g in data["groups"] for a in g["assets"]]
     ids = [a["id"] for a in every]
-    # One grouped query each for all assets, not two per asset (decision 0063).
+    # One grouped query each for all assets, not two per asset (decision 0070).
     subjects = market.subjects(conn, ids, UNIT_TYPES) if ids else {}
     comps = market.comps_many(conn, ids, today) if ids else {}
     assets = [

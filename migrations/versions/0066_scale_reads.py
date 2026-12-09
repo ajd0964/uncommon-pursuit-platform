@@ -1,4 +1,4 @@
-"""Scale to 100,000 units, the read side (decision 0063): row-level security that costs a
+"""Scale to 100,000 units, the read side (decision 0070): row-level security that costs a
 comparison per row, not a function call.
 
 The tables under an agreement, a space or a service request were scoped by calling a
@@ -23,15 +23,15 @@ What each lease owes: ledger.agreement_receivable holds each agreement's receiva
 kept by the database whichever of a posting's ledger rows and its context arrives second, so
 open balances by property are read from one row per lease instead of every receivable line.
 
-Revision ID: 0059
-Revises: 0058
+Revision ID: 0066
+Revises: 0065
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0059"
-down_revision = "0058"
+revision = "0066"
+down_revision = "0065"
 branch_labels = None
 depends_on = None
 
@@ -83,7 +83,7 @@ def upgrade() -> None:
         IF NEW.property_id IS DISTINCT FROM OLD.property_id THEN
             RAISE EXCEPTION '% % belongs to its property for good', TG_TABLE_NAME, OLD.id
                 USING ERRCODE = 'restrict_violation',
-                      HINT = 'Records under it carry its property (decision 0063).';
+                      HINT = 'Records under it carry its property (decision 0070).';
         END IF;
         RETURN NEW;
     END $$;
@@ -115,7 +115,7 @@ def upgrade() -> None:
         ALTER TABLE {table} ENABLE TRIGGER USER;
         COMMENT ON COLUMN {table}.property_id IS
             'The property of its {parent.split(".")[1].replace("_", " ")}, set by the database '
-            '(decision 0063); row-level security compares it with the team''s properties.';
+            '(decision 0070); row-level security compares it with the team''s properties.';
         """
         )
         if table in INDEXED:
@@ -155,7 +155,7 @@ def _account_day() -> None:
     CREATE INDEX account_day_account ON ledger.account_day (account_id);
     COMMENT ON TABLE ledger.account_day IS
         'Signed (debit positive) total of ledger rows by ledger entity, account and day, '
-        'kept by the database on every ledger insert (decision 0063). Never written by hand.';
+        'kept by the database on every ledger insert (decision 0070). Never written by hand.';
 
     CREATE FUNCTION ledger.roll_account_day() RETURNS trigger
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ledger AS $$
@@ -197,7 +197,7 @@ def _agreement_receivable() -> None:
     CREATE INDEX agreement_receivable_property ON ledger.agreement_receivable (property_id);
     COMMENT ON TABLE ledger.agreement_receivable IS
         'Each agreement''s receivable balance (debit positive), kept by the database as its '
-        'postings land (decision 0063). Never written by hand.';
+        'postings land (decision 0070). Never written by hand.';
 
     CREATE FUNCTION ledger.add_agreement_receivable(p_agreement uuid, p_property uuid,
                                                     p_amount numeric) RETURNS void

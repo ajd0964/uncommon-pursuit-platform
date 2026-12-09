@@ -1,4 +1,4 @@
-"""Scale (decision 0063): one hash chain per entity, verified per entity, with each entity
+"""Scale (decision 0070): one hash chain per entity, verified per entity, with each entity
 posting under its own lock; the ledger's lookups indexed; and the scale benchmark runnable
 on a small portfolio."""
 
@@ -244,7 +244,7 @@ def test_the_scale_benchmark_runs_on_a_small_portfolio(ledger_url):
     with create_engine(url).connect() as c:
         assert verify_chain(c) == []
     # The totals the database keeps as postings land equal the journal they summarise
-    # (decision 0063): by account and day, and each lease's receivable balance.
+    # (decision 0070): by account and day, and each lease's receivable balance.
     with create_engine(url).connect() as c:
         by_day = c.execute(
             text(

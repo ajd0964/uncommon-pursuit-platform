@@ -1,4 +1,4 @@
-"""Scale to 100,000 units (decision 0063): the ledger's tables indexed for their lookups,
+"""Scale to 100,000 units (decision 0070): the ledger's tables indexed for their lookups,
 and the hash chain sharded by entity.
 
 1. Indexes. The accounting library's tables carry no index on any foreign key, so every
@@ -21,15 +21,15 @@ and the hash chain sharded by entity.
    chains (all of them, and the trunk, when called with none); ledger.chain_head(entity) is
    the head a close certifies.
 
-Revision ID: 0058
-Revises: 0057
+Revision ID: 0065
+Revises: 0064
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0058"
-down_revision = "0057"
+revision = "0065"
+down_revision = "0064"
 branch_labels = None
 depends_on = None
 
@@ -88,7 +88,7 @@ def upgrade() -> None:
 
     COMMENT ON COLUMN ledger.chain.entity_id IS
         'The ledger entity whose chain this link belongs to; NULL for the trunk, the single '
-        'chain sealed before decision 0063.';
+        'chain sealed before decision 0070.';
 
     -- seq stays unique and ordered by sealing; it comes from a sequence, so a rolled-back
     -- posting may leave a gap in it. Gaps are checked in entity_seq, which is gap-free.
@@ -196,7 +196,7 @@ def upgrade() -> None:
          WHERE c.ledger_id IS NULL AND l.entity_id = ANY (p_entities)
     $$;
 
-    -- The trunk, in its one global order, as verified before decision 0063.
+    -- The trunk, in its one global order, as verified before decision 0070.
     CREATE FUNCTION ledger.verify_trunk()
     RETURNS TABLE (seq bigint, ledger_id integer, problem text)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -296,7 +296,7 @@ def upgrade() -> None:
             UPDATE ledger.reporting_period SET status = 'CLOSED'
              WHERE entity_id = lent AND calendar_year = extract(year FROM r.month)::integer;
         END IF;
-        -- The head of this entity's own chain (decision 0063), or of the trunk where the
+        -- The head of this entity's own chain (decision 0070), or of the trunk where the
         -- entity has posted nothing since the chain was sharded.
         SELECT ledger_entity_id INTO lent FROM ledger.entity_book WHERE entity_id = r.entity_id;
         SELECT h.seq, h.digest INTO seq, dig FROM ledger.chain_head(lent) h;

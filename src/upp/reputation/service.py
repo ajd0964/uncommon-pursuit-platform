@@ -261,7 +261,7 @@ def platform_ratings(conn, property_id: uuid.UUID, today: date) -> list[dict]:
 def online_many(conn, property_ids: list[uuid.UUID], today: date) -> dict:
     """Each property's online rating: the review-weighted average of each site's latest
     fresh reading, with the review count and number of sites it rests on, for every property
-    named in one query (decision 0063)."""
+    named in one query (decision 0070)."""
     cutoff = today - timedelta(days=FRESH_DAYS)
     sites: dict[uuid.UUID, list] = {pid: [] for pid in property_ids}
     for r in _q(

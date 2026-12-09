@@ -237,7 +237,7 @@ def comps(conn, property_id: uuid.UUID, today: date) -> list[dict]:
 
 def comps_many(conn, property_ids: list[uuid.UUID], today: date) -> dict[uuid.UUID, list[dict]]:
     """Each property's comps, as `comps` gives them, in one query for all of them (a
-    portfolio view, decision 0063)."""
+    portfolio view, decision 0070)."""
     cutoff = today - timedelta(days=FRESH_DAYS)
     out: dict[uuid.UUID, list[dict]] = {}
     for r in _q(
@@ -286,7 +286,7 @@ def subject(conn, property_id: uuid.UUID, unit_types: list[str]) -> dict:
 
 def subjects(conn, property_ids: list[uuid.UUID], unit_types: list[str],
              rents: dict | None = None) -> dict:  # fmt: skip
-    """`subject` for every property named, in two queries for all of them (decision 0063).
+    """`subject` for every property named, in two queries for all of them (decision 0070).
     `rents` is property to average base rent where the caller has already read it."""
     ids = list(property_ids)
     rents = (

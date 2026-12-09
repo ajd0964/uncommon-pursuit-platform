@@ -626,7 +626,7 @@ def integrity(conn: Connection, s: Scope) -> Paper:
             d=s.after,
         )
     )
-    # This entity's own chain (decision 0063): a property's close vouches for its books, and
+    # This entity's own chain (decision 0070): a property's close vouches for its books, and
     # costs the same at one property or a thousand.
     lent = _val(
         conn, "SELECT ledger_entity_id FROM ledger.entity_book WHERE entity_id = :e", e=s.entity_id
