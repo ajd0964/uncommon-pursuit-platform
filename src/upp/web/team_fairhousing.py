@@ -115,8 +115,12 @@ def _intake(request: Request, d, problem=None, code=200, form=None):
 
 @router.get("/requests/new")
 def intake(request: Request):
+    """Opened blank, or from a call or an email with how it came in, who, and the words
+    already filled (decision 0055): the team confirms and records."""
     with team_door(request) as d:
-        return _intake(request, d)
+        q = request.query_params
+        given = {k: q[k][:2000] for k in ("household", "name", "channel", "asked") if q.get(k)}
+        return _intake(request, d, form=given)
 
 
 @router.post("/requests/new")
