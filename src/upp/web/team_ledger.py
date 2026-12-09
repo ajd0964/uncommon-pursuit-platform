@@ -93,7 +93,7 @@ def _shortcodes(d: Door) -> dict:
 
 
 # Income and expense accounts start each fiscal year at zero: earlier years' income and
-# expense roll into retained earnings (decision 0055, virtual close). The fiscal year is the
+# expense roll into retained earnings (decision 0056, virtual close). The fiscal year is the
 # one containing :start, from the entity's year_start month.
 _JOURNAL_FY = """
 WITH j AS (

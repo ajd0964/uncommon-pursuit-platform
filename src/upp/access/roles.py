@@ -303,7 +303,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         "portfolio",
         "Owns the books across every entity: close, reconciliation, statements, controls.",
         ("acct.*", "VAED"),
-        # The year-end close is certified by the Principal (decision 0055 ruling 1).
+        # The year-end close is certified by the Principal (decision 0056 ruling 1).
         ("acct.year_end", "VA"),
         ("pay.*", "VAED"),
         ("portfolio.overview", "V"),

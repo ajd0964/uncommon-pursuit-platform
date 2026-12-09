@@ -622,7 +622,7 @@ FEATURES: tuple[Feature, ...] = (
         "retires the budget version",
         "/team/budgets",
     ),
-    # Month-end and year-end close (decision 0055): View the close, Add = run the agents and
+    # Month-end and year-end close (decision 0056): View the close, Add = run the agents and
     # open a close, Edit = sign off tasks, soft close and post close adjustments, Delete =
     # reopen a locked month.
     _f(
