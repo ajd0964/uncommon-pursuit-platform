@@ -22,7 +22,7 @@ from upp.identity import secrets
 # service API (E03).
 SESSION_TTL = timedelta(hours=8)
 
-# Decision 0060 (security hardening, part 1), rulings held for the Principal's veto.
+# Decision 0061 (security hardening, part 1), rulings held for the Principal's veto.
 # A session unused this long signs nobody in (NIST SP 800-53 AC-12, SP 800-171 3.1.11).
 TEAM_IDLE_LIMIT = timedelta(minutes=15)
 RESIDENT_IDLE_LIMIT = timedelta(minutes=30)
@@ -290,7 +290,7 @@ def sign_in(
     Runs as the sign-in role (upp_auth), the only role that may read password hashes and
     authenticators. On success it opens a session and returns its token once; the token is
     stored only as a SHA-256 digest, and row-level security reads the person from it. Every
-    outcome is written to identity.auth_event (decision 0060)."""
+    outcome is written to identity.auth_event (decision 0061)."""
     at = now or datetime.now(ZoneInfo("UTC"))
     acct = session.execute(
         text(

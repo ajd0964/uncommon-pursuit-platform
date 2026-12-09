@@ -1,4 +1,4 @@
-"""Security hardening, part 1 (decision 0060): FIPS-approved password hashes, the password
+"""Security hardening, part 1 (decision 0061): FIPS-approved password hashes, the password
 policy, lockout, the sign-in audit trail, session idle limits, the session cap, and the
 fail-closed FIPS and database-TLS checks."""
 
