@@ -2710,7 +2710,7 @@ def _calls(s: Session, prop, now) -> None:
 
 
 def _email(s: Session, prop, jordan) -> None:
-    """An invented shared mailbox (decision 0054): a portfolio signature, a resident's email
+    """An invented shared mailbox (decision 0055): a portfolio signature, a resident's email
     with a photo and the office's reply, a note to a vendor, and an inquiry from someone we do
     not know yet. Addresses are at .example."""
     from upp.comms import email as E

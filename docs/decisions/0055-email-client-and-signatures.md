@@ -1,4 +1,4 @@
-# 0054. An email client inside the platform, with central email signatures
+# 0055. An email client inside the platform, with central email signatures
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.

@@ -1,4 +1,4 @@
-"""Email (decision 0054): the shared inbox, threads, attachments, notes, filing on the record,
+"""Email (decision 0055): the shared inbox, threads, attachments, notes, filing on the record,
 central signatures, opt-outs, and the provider's inbound parse. Synthetic communities only;
 nothing leaves the test."""
 

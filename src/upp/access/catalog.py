@@ -478,7 +478,7 @@ FEATURES: tuple[Feature, ...] = (
         "VAE",
         route="/team/calls",
     ),
-    # Built by the email client PR (decision 0054).
+    # Built by the email client PR (decision 0055).
     _f(
         "comms.inbox",
         "Communications",

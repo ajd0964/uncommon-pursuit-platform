@@ -114,7 +114,7 @@ async def message(request: Request, agreement_id: uuid.UUID):
             return go(back + "#messages", "message_fair_housing")
         if form.get("channel") == "email" and email_client.mailbox(d.session, a["property_id"]):
             # Email from the household goes through the email client, so replies thread
-            # back to it and it carries the central signature (decision 0054).
+            # back to it and it carries the central signature (decision 0055).
             try:
                 with d.session.begin_nested():
                     sent = email_client.send(

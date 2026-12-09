@@ -561,7 +561,7 @@
 @media (max-width: 760px) { .inst ol.stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .inst form.grid-form.one { grid-template-columns: 1fr; } }
 
-/* Email (decision 0054): bodies as sent, in the interface face, wrapped. */
+/* Email (decision 0055): bodies as sent, in the interface face, wrapped. */
 .inst pre.mail-body, .inst pre.sig { font: inherit; white-space: pre-wrap; word-break: break-word; margin: 0; }
 .inst pre.sig { color: var(--muted, #6b6b6b); font-size: 13px; margin-top: 8px; }
 .inst .pcard.mail.out { border-left: 3px solid var(--plum, #3b1f4f); }

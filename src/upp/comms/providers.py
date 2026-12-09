@@ -62,7 +62,7 @@ class Sender:
         return None
 
     def send_email(self, out: EmailOut) -> Outcome:
-        """An email from the client (decision 0054), with copies, attachments and reply
+        """An email from the client (decision 0055), with copies, attachments and reply
         headers. The recorder only writes it on the record."""
         return LOGGED
 

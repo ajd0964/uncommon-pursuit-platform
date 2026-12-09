@@ -1,4 +1,4 @@
-"""Email (decision 0054): the shared inbox, a thread, a new email, central signatures, and the
+"""Email (decision 0055): the shared inbox, a thread, a new email, central signatures, and the
 provider's inbound parse webhook."""
 
 from __future__ import annotations
