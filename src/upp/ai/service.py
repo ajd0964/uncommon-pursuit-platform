@@ -46,7 +46,8 @@ SURFACES = (
     "amenity",
     "community",
     "criteria",
-    "service",
+    "report",  # close commentary read by owners and investors (decision 0060)
+    "service",  # service intake proposals (decision 0061)
 )
 
 

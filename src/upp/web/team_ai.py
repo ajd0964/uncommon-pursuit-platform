@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from upp.ai import service as ai
 from upp.ai.register import BY_CODE, LEVEL_WORDS, REGISTER
+from upp.close.assist import close_path
 from upp.web.core import FLASHES, form_of, go, page
 from upp.web.team import _base, team_door
 from upp.web.team_comms import _as
@@ -44,12 +45,16 @@ def drafts(request: Request):
     with team_door(request) as d:
         prop = _prop_or_404(d)
         props = d.team_properties
+        waiting = ai.queue(d.session, props)
+        # A close draft is decided inside the close, beside its task (decision 0060).
+        for w in waiting:
+            w["decide_at"] = close_path(d.session.connection(), w["subject_kind"], w["subject_id"])
         return page(
             request,
             "team/ai.html",
             d,
             **_base(d, "ai"),
-            waiting=ai.queue(d.session, props),
+            waiting=waiting,
             log=ai.ledger(d.session, props, 40),
             figs=ai.figures(d.session, props),
             broken=ai.broken_link(d.session),

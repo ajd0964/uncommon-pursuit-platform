@@ -1,4 +1,4 @@
-"""Service intake in the console (decision 0060; D16 §03 Rule 2; register A28).
+"""Service intake in the console (decision 0061; D16 §03 Rule 2; register A28).
 
 A need from any channel lands here in the person's own words: typed in by the team, or
 taken from a text, an email or a call already on the record. A named team member files it

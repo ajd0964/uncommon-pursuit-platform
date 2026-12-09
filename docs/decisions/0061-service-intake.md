@@ -1,4 +1,4 @@
-# 0060. Service intake from any channel, with AI proposing how to file it
+# 0061. Service intake from any channel, with AI proposing how to file it
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -9,7 +9,7 @@ This is AI-3 of the AI Strategy (register A28, Service intake from any channel).
 
 ## Decision
 
-1. **Intake** (`service.intake`, migration 0055).
+1. **Intake** (`service.intake`, migration 0056).
    - A need is kept in the person's own words, with how and when it reached us, the household where known, and the message on the record it came from.
    - It waits until a named team member files it as a request or closes it with the reason (`service.intake_outcome`: not a service need, or already filed).
    - Both tables are append-only. The decision row records who decided and when; a decision without a named person is refused by the database.
@@ -29,4 +29,5 @@ This is AI-3 of the AI Strategy (register A28, Service intake from any channel).
 - A safety topic preselects an emergency request. The person confirms or changes it; nothing is filed on the topic alone.
 - Intake waits for a person. Nothing becomes a request on AI's word, even with a confident proposal (D16 §03 Question 1, D24 §11).
 - Close reasons are two: not a service need, or already filed. Anything else is filed, so no need is lost to a reason.
+- The AI Drafts queue shows a close draft read-only with Open In The Close (`upp.close.assist.close_path`), since a close draft is decided beside its task (decision 0060).
 - The technician brief and notices (A29) and Recovery Sequence support (A30) follow as AI-3b.

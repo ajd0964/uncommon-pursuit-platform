@@ -1,4 +1,4 @@
-"""Service intake from any channel (decision 0060; D16 §03 Rule 2 Accept Every Channel).
+"""Service intake from any channel (decision 0061; D16 §03 Rule 2 Accept Every Channel).
 
 A need arrives in someone's own words: a text, an email, a call, a voicemail, a letter, a
 word at the office. It is kept as it arrived, with the time it reached us, until a named
