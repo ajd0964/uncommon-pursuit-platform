@@ -1,4 +1,4 @@
-"""Service intake from any channel (decision 0061, register A28): a need is kept in the
+"""Service intake from any channel (decision 0063, register A28): a need is kept in the
 person's words with the time it reached us; a named person files it as a request whose clock
 runs from arrival, or closes it with the reason; AI proposes only when switched on, never
 sees names, and never sees safety, health, accommodation, fair housing, legal or welfare

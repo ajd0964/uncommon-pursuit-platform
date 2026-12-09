@@ -1,4 +1,4 @@
-"""Service intake from any channel (decision 0061, AI Strategy PR AI-3, register A28).
+"""Service intake from any channel (decision 0063, AI Strategy PR AI-3, register A28).
 
 - `service.intake`: a need as it reached us, in the person's own words, by text, email, a
   call, a voicemail, a letter or a word in person, before anyone has filed it. The words
@@ -13,15 +13,15 @@ an ordinary draft in the AI ledger (subject 'intake'). Safety, health, accommoda
 housing, legal and welfare words go to a person with no proposal at all. Intake works the
 same with AI switched off.
 
-Revision ID: 0056
-Revises: 0055
+Revision ID: 0058
+Revises: 0057
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0056"
-down_revision = "0055"
+revision = "0058"
+down_revision = "0057"
 branch_labels = None
 depends_on = None
 
