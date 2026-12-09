@@ -45,7 +45,7 @@
       <tr><td><a class="n" href="/team/vendors/{{ v.id }}">{{ v.name }}</a></td>
         <td>{{ v.trade_words }}</td>
         <td class="hp">{% for c in (v.serves or '').split() %}<span class="code">{{ c }}</span> {% endfor %}</td>
-        <td class="hp">{% if v.phone %}<a href="tel:{{ v.phone|dial }}">{{ v.phone }}</a>{% else %}<span class="mini">Not on file</span>{% endif %}</td>
+        <td class="hp">{% if v.phone %}<a href="/team/calls/dial?to={{ v.phone|dial }}">{{ v.phone }}</a>{% else %}<span class="mini">Not on file</span>{% endif %}</td>
         <td class="hp wrap">{% if v.email %}<a href="mailto:{{ v.email }}">{{ v.email }}</a>{% else %}<span class="mini">Not on file</span>{% endif %}</td>
         <td data-v="{{ v.insurance_until or '' }}">{% if v.insurance == 'none' %}<span class="pill attn">None on file</span>{% else %}<span class="pill {{ ipill[v.insurance] }}">{{ {'current': 'To', 'soon': 'Ends', 'lapsed': 'Lapsed'}[v.insurance] }} {{ v.insurance_until|day('short') }}</span>{% endif %}</td>
         <td>{{ 'On file' if v.w9_on_file else 'Missing' }}</td>

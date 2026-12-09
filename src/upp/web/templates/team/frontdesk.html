@@ -2,7 +2,7 @@
 {% block title %}Front Desk · {{ prop.name if prop else '' }}{% endblock %}
 {% macro reach_group(r) -%}
 <span class="reach inline" role="group" aria-label="Reach the household">
-{%- if r and r.phone %}<a class="btn quiet xsmall" href="tel:{{ r.phone|dial }}">Call</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No phone number on file">Call</span>{% endif -%}
+{%- if r and r.phone %}<a class="btn quiet xsmall" href="/team/calls/dial?to={{ r.phone|dial }}">Call</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No phone number on file">Call</span>{% endif -%}
 {%- if r and r.mobile %}<a class="btn quiet xsmall" href="sms:{{ r.mobile|dial }}">Text</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif -%}
 {%- if r and r.email %}<a class="btn quiet xsmall" href="mailto:{{ r.email }}">Email</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No email on file">Email</span>{% endif -%}
 </span>

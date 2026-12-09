@@ -863,6 +863,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _promises(s, prop, now.date())
         _equipment(s, prop, now.date())
         _vendors(s, prop, now)
+        _calls(s, prop, now)
         _maintenance(s, prop, now.date())
         _site_plan(s, prop)
         _comps(s, prop, now.date())
@@ -2562,6 +2563,149 @@ def _demo_audio(seconds: float = 6.0) -> bytes:
             )
         )
     return buf.getvalue()
+
+
+def _calls(s: Session, prop, now) -> None:
+    """Invented recorded calls (decision 0052): a resident, a vendor, a caller not yet filed,
+    and one where the caller asked us to stop recording. Numbers are in the 555 range."""
+
+    def call(direction, party, agreement, number, minutes_ago, seconds, words, stop=None):
+        at = now - timedelta(minutes=minutes_ago)
+        mid = s.execute(
+            text(
+                "INSERT INTO comms.message (property_id, party_id, agreement_id, channel, "
+                "direction, purpose, to_value, from_value, body, status, provider, provider_id, "
+                "created_at, created_by) VALUES (:p, :party, :a, 'voice', :d, 'account', :to, "
+                ":fr, 'Recorded call', :st, 'demonstration', :pid, :at, :by) RETURNING id"
+            ),
+            {
+                "p": prop,
+                "party": party,
+                "a": agreement,
+                "d": direction,
+                "to": number if direction == "out" else "+13135550100",
+                "fr": "+13135550100" if direction == "out" else number,
+                "st": "delivered" if direction == "out" else "received",
+                "pid": f"CA-demo-{minutes_ago}",
+                "at": at,
+                "by": "Jordan Reyes" if direction == "out" else "call:" + number[-4:],
+            },
+        ).scalar_one()
+        s.execute(
+            text(
+                "INSERT INTO comms.call (message_id, property_id, jurisdiction, all_party, "
+                "notice, recorded, line_id, created_at) VALUES (:m, :p, 'US-MI', "
+                "comms.all_party('US-MI'), comms.recording_notice(:p), true, :line, :at)"
+            ),
+            {"m": mid, "p": prop, "line": line, "at": at},
+        )
+        if stop:
+            s.execute(
+                text(
+                    "INSERT INTO comms.call_stop (message_id, why, stopped_at, stopped_by) "
+                    "VALUES (:m, :w, :at, 'Jordan Reyes')"
+                ),
+                {"m": mid, "w": stop, "at": at + timedelta(seconds=40)},
+            )
+        rid = s.execute(
+            text(
+                "INSERT INTO comms.call_recording (message_id, media_type, content, seconds, "
+                "source, provider_id, recorded_at) VALUES (:m, 'audio/wav', :c, :sec, "
+                "'provider', :r, :at) RETURNING id"
+            ),
+            {
+                "m": mid,
+                "c": _demo_audio(4.0),
+                "sec": seconds,
+                "r": f"RE-demo-{minutes_ago}",
+                "at": at + timedelta(seconds=seconds),
+            },
+        ).scalar_one()
+        s.execute(
+            text(
+                "INSERT INTO comms.call_transcript (recording_id, words, kind, engine, language, "
+                "created_at) VALUES (:r, :w, 'machine', 'demonstration', 'en', :at)"
+            ),
+            {"r": rid, "w": words, "at": at + timedelta(seconds=seconds + 30)},
+        )
+        return mid
+
+    line = s.execute(
+        text(
+            "INSERT INTO comms.line (property_id, number, label, forward_to) VALUES "
+            "(:p, '+13135550100', 'Community office', '+13135550111') RETURNING id"
+        ),
+        {"p": prop},
+    ).scalar_one()
+    households = s.execute(
+        text(
+            "SELECT a.id, ap.party_id, cp.value FROM agreement.agreement a "
+            "JOIN agreement.agreement_party ap ON ap.agreement_id = a.id AND ap.role = 'lessee' "
+            "JOIN identity.contact_point cp ON cp.party_id = ap.party_id "
+            "AND cp.channel = 'voice' WHERE a.property_id = :p AND a.status = 'active' "
+            "ORDER BY a.reference LIMIT 3"
+        ),
+        {"p": prop},
+    ).all()
+    vendor = s.execute(
+        text(
+            "SELECT party_id, phone FROM service.vendor WHERE home_property_id = :p "
+            "AND trade = 'plumbing' LIMIT 1"
+        ),
+        {"p": prop},
+    ).first()
+    if households:
+        h = households[0]
+        call(
+            "out",
+            h.party_id,
+            h.id,
+            h.value,
+            95,
+            142.0,
+            "This call with Kingsbrook Estates is recorded and transcribed so that we both have "
+            "an accurate record of what we discuss. Hi, it's Jordan from the "
+            "office. I'm calling about the water shut-off on your street Thursday morning. It "
+            "should be off from nine to eleven while the plumber replaces the curb valve. "
+            "That's fine, thank you for letting me know. Will you text me when it's back on? "
+            "Of course, you'll have a text the moment it's restored.",
+        )
+    if len(households) > 1:
+        h = households[1]
+        call(
+            "in",
+            h.party_id,
+            h.id,
+            h.value,
+            300,
+            61.0,
+            "I wanted to ask about paying the rest of my balance on Friday instead of today. "
+            "My card number is [card number withheld]. Actually, could we stop recording "
+            "while I read the rest?",
+            stop="The resident asked that the card details not be recorded.",
+        )
+    if vendor is not None:
+        call(
+            "out",
+            vendor.party_id,
+            None,
+            vendor.phone,
+            180,
+            88.0,
+            "Calling to confirm Thursday's curb valve replacement on Maple Court. Your crew "
+            "arrives at eight forty-five, water off at nine, and the work order is on the "
+            "portal. We'll be there at eight forty-five with the valve and a backhoe.",
+        )
+    call(
+        "in",
+        None,
+        None,
+        "+13135550177",
+        40,
+        47.0,
+        "Hi, I saw a three bedroom home listed on your site and wanted to know if it's still "
+        "available, and whether you allow two dogs. You can reach me at this number.",
+    )
 
 
 def _request_details(s: Session, reported, asks) -> None:

@@ -31,6 +31,7 @@ from upp.web import (
     team_amenities,
     team_assets,
     team_benchmarks,
+    team_calls,
     team_collections,
     team_comms,
     team_dashboard,
@@ -173,6 +174,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_legal.router)
     app.include_router(team_collections.router)
     app.include_router(team_comms.router)
+    app.include_router(team_calls.router)
     app.include_router(team_payments.router)
     app.include_router(team_market.router)
     app.include_router(team_benchmarks.router)

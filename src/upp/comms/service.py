@@ -49,6 +49,13 @@ CALL_NOTE = "Call notes written by the team member"
 
 def status_label(m: dict) -> str:
     """The status as the team reads it; a call noted by hand is "Noted", not "not sent"."""
+    if m["channel"] == "voice" and m.get("through_platform"):
+        return {
+            "logged": "Simulated",
+            "sent": "Placed",
+            "delivered": "Completed",
+            "received": "Received",
+        }.get(m["status"], STATUS_WORDS[m["status"]])
     if m["channel"] == "voice" and m["status_reason"] == CALL_NOTE:
         return "Noted"
     if m["channel"] == "voice" and m["direction"] == "in" and not m.get("provider"):
@@ -242,9 +249,13 @@ def messages_for(s: Session, agreement_id: uuid.UUID, limit: int = 400) -> list[
         dict(r)
         for r in s.execute(
             text(
-                "SELECT m.*, concat_ws(' ', p.given_name, p.family_name) AS person "
+                "SELECT m.*, concat_ws(' ', p.given_name, p.family_name) AS person, "
+                "l.recording_id, l.words AS heard, l.through_platform "
                 "FROM comms.message m LEFT JOIN identity.party p ON p.id = m.party_id "
-                "WHERE m.agreement_id = :a ORDER BY m.created_at DESC, m.id DESC LIMIT :n"
+                "LEFT JOIN comms.call_log l ON l.id = m.id "
+                "WHERE (m.agreement_id = :a OR m.id IN (SELECT f.message_id FROM "
+                "comms.call_filing f WHERE f.agreement_id = :a)) "
+                "ORDER BY m.created_at DESC, m.id DESC LIMIT :n"
             ),
             {"a": agreement_id, "n": limit},
         ).mappings()

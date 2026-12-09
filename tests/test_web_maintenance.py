@@ -187,7 +187,9 @@ def test_the_equipment_page_carries_lifecycle_meter_and_the_vendor_to_call(world
     )
     assert "equipment_updated" in r.headers["location"]
     page = c.get(f"/team/assets/equipment/{gen}").text
-    assert "Preferred Vendor" in page and 'href="tel:' in page and 'href="sms:' in page
+    assert (
+        "Preferred Vendor" in page and 'href="/team/calls/dial?to=' in page and 'href="sms:' in page
+    )
     assert "mailto:" in page and "$15,000" in page and "15 years" in page
 
 
