@@ -1,5 +1,5 @@
 """Security hardening, part 1: FIPS-approved password hashes, account lockout, the sign-in
-audit trail, session idle limits and a cap on concurrent sessions (decision 0059).
+audit trail, session idle limits and a cap on concurrent sessions (decision 0060).
 
 1. Password hashes. identity.user_account.password_hash accepts PBKDF2-HMAC-SHA256
    ($pbkdf2-sha256$...) beside the scrypt hashes written before this migration; scrypt hashes
@@ -14,15 +14,15 @@ audit trail, session idle limits and a cap on concurrent sessions (decision 0059
 5. Concurrent sessions (AC-10). The sign-in role may end a session (revoked_at only), so a
    new sign-in can end the oldest beyond the cap.
 
-Revision ID: 0054
-Revises: 0053
+Revision ID: 0055
+Revises: 0054
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0054"
-down_revision = "0053"
+revision = "0055"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 
@@ -45,7 +45,7 @@ def upgrade() -> None:
         ADD COLUMN last_failed_at  timestamptz,
         ADD COLUMN locked_until    timestamptz;
     COMMENT ON COLUMN identity.user_account.locked_until IS
-        'Sign-in is refused until this moment after repeated failures (decision 0059). '
+        'Sign-in is refused until this moment after repeated failures (decision 0060). '
         'Released early only through identity.release_lockout().';
 
     GRANT SELECT (locked_until) ON identity.user_account TO upp_app;
@@ -72,7 +72,7 @@ def upgrade() -> None:
     CREATE INDEX auth_event_account ON identity.auth_event (user_account_id, at);
     CREATE INDEX auth_event_at ON identity.auth_event (at);
     COMMENT ON TABLE identity.auth_event IS
-        'Every sign-in, refusal, lockout and sign-out (decision 0059). Append-only; holds no '
+        'Every sign-in, refusal, lockout and sign-out (decision 0060). Append-only; holds no '
         'password, code or token. Written only through identity.log_auth_event().';
 
     CREATE TRIGGER auth_event_append_only
@@ -116,7 +116,7 @@ def upgrade() -> None:
         ALTER COLUMN last_seen_at SET NOT NULL,
         ALTER COLUMN last_seen_at SET DEFAULT clock_timestamp();
     COMMENT ON COLUMN identity.app_session.idle_limit IS
-        'A session unused for longer than this no longer signs anyone in (decision 0059). '
+        'A session unused for longer than this no longer signs anyone in (decision 0060). '
         'NULL means no idle limit (sessions opened before the limit existed, API tokens).';
 
     CREATE OR REPLACE FUNCTION governance.actor_party() RETURNS uuid

@@ -59,7 +59,7 @@ def fips_enabled() -> bool:
 
 
 def fips_required() -> bool:
-    """Production requires FIPS mode unless `UPP_FIPS` is explicitly `off` (decision 0059).
+    """Production requires FIPS mode unless `UPP_FIPS` is explicitly `off` (decision 0060).
     Development and test require it only when `UPP_FIPS` is `on`."""
     setting = os.environ.get("UPP_FIPS", "").strip().lower()
     if setting in {"on", "required", "1", "true"}:

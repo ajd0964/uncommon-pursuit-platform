@@ -109,7 +109,7 @@ def client_of(request: Request) -> Client:
 
 def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> FastAPI:
     web_secret()  # fail closed at start-up, not on the first form
-    check_fips()  # production runs on a FIPS 140-3 module or does not start (decision 0059)
+    check_fips()  # production runs on a FIPS 140-3 module or does not start (decision 0060)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.engine = engine or make_engine()
     app.state.ledger = ledger or ledger_engine()

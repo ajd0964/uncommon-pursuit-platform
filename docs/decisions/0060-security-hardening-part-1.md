@@ -1,4 +1,4 @@
-# 0059. Security hardening, part 1: FIPS-approved password hashing, lockout, sign-in audit, session limits
+# 0060. Security hardening, part 1: FIPS-approved password hashing, lockout, sign-in audit, session limits
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -21,7 +21,7 @@ Trace: D16 Security Standards ("Passwords are never stored in plain text"; "Syst
 1. **Password hashing** (`upp.identity.secrets`). New hashes are `$pbkdf2-sha256$600000$<salt>$<digest>`, 16-byte salt, 32-byte digest. scrypt hashes still verify and are re-hashed at the next successful sign-in; the database accepts both prefixes and nothing else.
 2. **Password policy** (`password_problems`). At least 15 characters, at most 256; no composition rules; the whole password, lower-cased with spaces removed, is refused if it is on the bundled blocklist, repeats a pattern of one to four characters, is a counting or keyboard run, or is the sign-in name or the service's name. `create_account` enforces it.
 3. **Lockout.** Three failed passwords or codes within 15 minutes lock the account for 30 minutes. A locked account is refused with the same answer as a wrong password, at the same cost. A team member releases a lock for a person in their scope through `identity.release_lockout()`, which is logged.
-4. **Sign-in audit trail** (`identity.auth_event`, migration 0054). Every sign-in, refusal by reason, lockout, release, re-hash, session cap and sign-out, with the address and browser. A login that names no account is kept only as its SHA-256 digest. Append-only; written only through `identity.log_auth_event()`; neither door role can read it.
+4. **Sign-in audit trail** (`identity.auth_event`, migration 0055). Every sign-in, refusal by reason, lockout, release, re-hash, session cap and sign-out, with the address and browser. A login that names no account is kept only as its SHA-256 digest. Append-only; written only through `identity.log_auth_event()`; neither door role can read it.
 5. **Idle limit.** A team member's session ends after 15 minutes unused, a resident's after 30. The eight-hour absolute limit (decision 0004) stands. `governance.actor_party()` refuses an idle session; the doors record use through `identity.touch_session()`, at most once a minute.
 6. **Session cap.** One account holds at most three sessions; a new sign-in ends the oldest beyond that.
 7. **FIPS at start-up** (`upp.config.check_fips`). Production refuses to start unless the OpenSSL under `cryptography` is in FIPS mode, or `UPP_FIPS=off` is set for a deployment that is explicitly not federal. Development and test check only when `UPP_FIPS=on`.
