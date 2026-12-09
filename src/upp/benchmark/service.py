@@ -281,24 +281,126 @@ def recent(conn, limit: int = 40) -> list[dict]:
 
 
 def _profile(conn, property_id: uuid.UUID) -> dict:
-    return dict(
-        _q(
+    return _profiles(conn, [property_id])[property_id]
+
+
+def _profiles(conn, property_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
+    return {
+        r["id"]: dict(r)
+        for r in _q(
             conn,
             "SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name, "
             "pp.primary_asset_class::text AS asset_class, pp.region "
             "FROM entity.entity e JOIN inventory.property_profile pp ON pp.entity_id = e.id "
-            "WHERE e.id = :p",
-            p=property_id,
+            "WHERE e.id = ANY(:p)",
+            p=list(property_ids),
+        ).mappings()
+    }
+
+
+def _gather(conn, property_ids: list[uuid.UUID], *, today: date, unit_types: list[str],
+            owed: dict | None = None) -> dict[uuid.UUID, dict]:  # fmt: skip
+    """The raw figures `actuals` measures from, for every property named, one grouped query
+    per figure rather than one per property (decision 0060). `owed` is property to what its
+    households owe where the caller has already read it (the portfolio page has)."""
+    from upp.reputation import service as reputation
+
+    ids = list(property_ids)
+    year_ago = today - timedelta(days=365)
+    raw = {
+        pid: {
+            "subj": None,
+            "lines": [],
+            "ended": 0,
+            "since": None,
+            "owed": ZERO,
+            "monthly": ZERO,
+            "hours": [],
+        }  # fmt: skip
+        for pid in ids
+    }
+    # Monthly charges and average base rent come from one pass over the schedules; the
+    # rent is the market comparison's own (market.subject: base rent, no fees).
+    rents = {}
+    for r in _q(
+        conn,
+        "SELECT a.property_id, sum(cs.amount) AS monthly, avg(cs.amount) FILTER (WHERE "
+        "cs.code IN ('lot_rent', 'rent') AND cs.code NOT LIKE 'amenity\\_%') AS rent "
+        "FROM agreement.charge_schedule cs "
+        "JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = ANY(:p) "
+        "AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
+        "AND cs.effective @> current_date GROUP BY a.property_id",
+        p=ids,
+    ):
+        raw[r.property_id]["monthly"] = r.monthly
+        if r.rent is not None:
+            rents[r.property_id] = r.rent
+    for pid, subj in market.subjects(conn, ids, unit_types, rents=rents).items():
+        raw[pid]["subj"] = subj
+    for r in _q(
+        conn,
+        # From the daily totals the database keeps by account (ledger.account_day).
+        "SELECT b.entity_id, acc.name, acc.account_type::text AS type, sum(m.amount) AS signed "
+        "FROM ledger.account_day m "
+        "JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id "
+        "JOIN ledger.account acc ON acc.id = m.account_id "
+        "WHERE b.entity_id = ANY(:p) AND m.day > :a AND m.day <= :b "
+        "AND acc.account_type::text = ANY(:types) GROUP BY 1, 2, 3",
+        p=ids,
+        a=year_ago,
+        b=today,
+        types=list(INCOME_TYPES + EXPENSE_TYPES),
+    ):
+        raw[r.entity_id]["lines"].append(r)
+    for r in _q(
+        conn,
+        "SELECT property_id, count(*) FILTER (WHERE type IN ('lot_lease', 'residential_lease') "
+        "AND status = 'ended' AND ended_on > :a AND ended_on <= :b) AS ended, "
+        "min(activated_at) AS since FROM agreement.agreement WHERE property_id = ANY(:p) "
+        "GROUP BY property_id",
+        p=ids,
+        a=year_ago,
+        b=today,
+    ):
+        raw[r.property_id]["ended"], raw[r.property_id]["since"] = r.ended, r.since
+    if owed is None:
+        owed = {
+            r.property_id: r.owed
+            for r in _q(
+                conn,
+                "SELECT property_id, sum(balance) AS owed FROM (SELECT property_id, "
+                "sum(signed_amount) AS balance FROM ledger.journal_line "
+                "WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:p) "
+                "AND agreement_id IS NOT NULL GROUP BY property_id, agreement_id "
+                "HAVING sum(signed_amount) > 0) x GROUP BY property_id",
+                p=ids,
+            )
+        }
+    for pid in ids:
+        raw[pid]["owed"] = owed.get(pid) or ZERO
+    for r in _q(
+        conn,
+        "SELECT property_id, reported_at, responded_at FROM service.service_issue "
+        "WHERE property_id = ANY(:p) AND responded_at IS NOT NULL AND reported_at > :a",
+        p=ids,
+        a=datetime.combine(year_ago, datetime.min.time()),
+    ):
+        raw[r.property_id]["hours"].append(
+            Decimal((r.responded_at - r.reported_at).total_seconds()) / 3600
         )
-        .mappings()
-        .one()
-    )
+    for pid, online in reputation.online_many(conn, ids, today).items():
+        raw[pid]["online"] = online
+    return raw
 
 
-def actuals(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str]) -> dict:
+def actuals(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str],
+            raw: dict | None = None) -> dict:  # fmt: skip
     """Each metric's figure for the property, measured as its definition says, or None with
-    the reason it cannot yet be measured. Also returns the base figures that price a gap."""
-    subj = market.subject(conn, property_id, unit_types)
+    the reason it cannot yet be measured. Also returns the base figures that price a gap.
+    `raw` is the property's entry from `_gather` where the caller has gathered it."""
+    if raw is None:
+        raw = _gather(conn, [property_id], today=today, unit_types=unit_types)[property_id]
+    subj = raw["subj"]
     units, occupied = subj["units"] or 0, subj["occupied"] or 0
     out: dict[str, dict] = {}
 
@@ -311,17 +413,7 @@ def actuals(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str])
         "No current leases with base rent")  # fmt: skip
 
     year_ago = today - timedelta(days=365)
-    lines = _q(
-        conn,
-        "SELECT acc.name, j.account_type::text AS type, sum(j.signed_amount) AS signed "
-        "FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id "
-        "WHERE j.entity_id = :p AND j.transaction_date > :a AND j.transaction_date <= :b "
-        "AND j.account_type::text = ANY(:types) GROUP BY 1, 2",
-        p=property_id,
-        a=year_ago,
-        b=today,
-        types=list(INCOME_TYPES + EXPENSE_TYPES),
-    ).all()
+    lines = raw["lines"]
     revenue = sum((-r.signed for r in lines if r.type in INCOME_TYPES), ZERO)
     by_line: dict[str, Decimal] = {}
     for r in lines:
@@ -344,56 +436,20 @@ def actuals(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str])
         for key in M.OPEX_LINE_WORDS:
             put(f"opex_{key}", None, t12, no_opex)
 
-    ended = _q(
-        conn,
-        "SELECT count(*) FROM agreement.agreement WHERE property_id = :p "
-        "AND type IN ('lot_lease', 'residential_lease') AND status = 'ended' AND ended_on > :a "
-        "AND ended_on <= :b",
-        p=property_id,
-        a=year_ago,
-        b=today,
-    ).scalar_one()
-    since = _q(
-        conn,
-        "SELECT min(activated_at) FROM agreement.agreement WHERE property_id = :p",
-        p=property_id,
-    ).scalar_one()
+    ended, since = raw["ended"], raw["since"]
     if units and since is not None and since.date() <= year_ago:
         put("turnover", Decimal(ended) / Decimal(units) * 100, f"{ended} leases ended in 12 months")
     else:
         put("turnover", None, "Leases ended in 12 months", "Needs twelve months of lease history")
 
-    owed = _q(
-        conn,
-        "SELECT coalesce(sum(balance), 0) FROM (SELECT sum(signed_amount) AS balance "
-        "FROM ledger.journal_line WHERE account_type = 'RECEIVABLE' AND property_id = :p "
-        "AND agreement_id IS NOT NULL GROUP BY agreement_id HAVING sum(signed_amount) > 0) x",
-        p=property_id,
-    ).scalar_one()
-    monthly = _q(
-        conn,
-        "SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs "
-        "JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = :p "
-        "AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
-        "AND cs.effective @> current_date",
-        p=property_id,
-    ).scalar_one()
+    owed, monthly = raw["owed"] or ZERO, raw["monthly"] or ZERO
     if monthly:
         put("delinquency", owed / monthly * 100, f"${owed:,.0f} owed against ${monthly:,.0f} "
             "monthly charges")  # fmt: skip
     else:
         put("delinquency", None, "Owed against monthly charges", "No scheduled charges")
 
-    hours = [
-        Decimal((r.responded_at - r.reported_at).total_seconds()) / 3600
-        for r in _q(
-            conn,
-            "SELECT reported_at, responded_at FROM service.service_issue WHERE property_id = :p "
-            "AND responded_at IS NOT NULL AND reported_at > :a",
-            p=property_id,
-            a=datetime.combine(year_ago, datetime.min.time()),
-        )
-    ]
+    hours = raw["hours"]
     if len(hours) >= 10:
         put("response_hours", Decimal(statistics.median(hours)),
             f"Median of {len(hours)} requests answered in 12 months")  # fmt: skip
@@ -401,12 +457,10 @@ def actuals(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str])
         put("response_hours", None, "Requests answered in 12 months",
             f"{len(hours)} answered; shown from 10")  # fmt: skip
 
-    from upp.reputation import service as reputation
-
-    rep = reputation.summary(conn, property_id, today)
-    if rep["online"] is not None:
-        put("review_rating", Decimal(rep["online"]),
-            f"{rep['online_count']:,} reviews on {rep['online_sites']} sites, 90 days")  # fmt: skip
+    online, online_count, online_sites = raw["online"]
+    if online is not None:
+        put("review_rating", Decimal(online),
+            f"{online_count:,} reviews on {online_sites} sites, 90 days")  # fmt: skip
     else:
         put("review_rating", None, "Online rating", "No online ratings observed in 90 days")
 
@@ -460,16 +514,6 @@ def best_match(rows: list[dict], *, metric: str, asset_class: str, region: str, 
         if score > best_score:  # rows arrive latest first, so ties keep the latest
             best, best_score = r, score
     return best
-
-
-def _band_of(conn, property_id: uuid.UUID, unit_types: list[str]) -> int:
-    return _q(
-        conn,
-        "SELECT count(*) FROM inventory.space s WHERE s.property_id = :p "
-        "AND s.space_type::text = ANY(:u) AND s.retired_at IS NULL",
-        p=property_id,
-        u=unit_types,
-    ).scalar_one()
 
 
 # Variance and suggestions --------------------------------------------------------------------
@@ -526,34 +570,45 @@ def canon_on_file(conn) -> dict[tuple[str, str], dict]:
 
 
 def _decisions(conn, property_id: uuid.UUID) -> dict[str, dict]:
-    out = {}
+    return _decisions_many(conn, [property_id]).get(property_id, {})
+
+
+def _decisions_many(conn, property_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, dict]]:
+    out: dict[uuid.UUID, dict[str, dict]] = {}
     for r in _q(
         conn,
-        "SELECT DISTINCT ON (action_key) action_key, decision, note, decided_at, decided_by "
-        "FROM benchmark.decision WHERE property_id = :p ORDER BY action_key, decided_at DESC",
-        p=property_id,
+        "SELECT DISTINCT ON (property_id, action_key) property_id, action_key, decision, note, "
+        "decided_at, decided_by FROM benchmark.decision WHERE property_id = ANY(:p) "
+        "ORDER BY property_id, action_key, decided_at DESC",
+        p=list(property_ids),
     ).mappings():
-        out[r["action_key"]] = dict(r)
+        row = dict(r)
+        out.setdefault(row.pop("property_id"), {})[row["action_key"]] = row
     return out
 
 
 def variance(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str],
              peers: dict[str, list[Decimal]] | None = None,
-             base: dict | None = None) -> dict:  # fmt: skip
+             base: dict | None = None, ctx: dict | None = None) -> dict:  # fmt: skip
     """The property against its benchmarks, metric by metric: our figure, the industry
     benchmark (typical and top quartile), the peer cohort median, the local market from the
     property's comps (decision 0035, occupancy and rent only), each gap, and what the
     largest unfavorable gap is worth. `peers` is metric -> the peer properties' figures;
-    `base` is the property's actuals where the caller has already measured them."""
-    prof = _profile(conn, property_id)
+    `base` is the property's actuals where the caller has already measured them; `ctx` holds
+    what a portfolio caller gathered once for every property (profile, readings, canon,
+    decisions, comps)."""
+    if ctx is None:
+        prof = _profile(conn, property_id)
+        rows = _readings_for(conn, prof["asset_class"], prof["region"])
+        ctx = {"profile": prof, "readings": rows, "canon": canon_on_file(conn),
+               "decided": _decisions(conn, property_id),
+               "comps": market.comps(conn, property_id, today)}  # fmt: skip
+    prof, rows, canon, decided = ctx["profile"], ctx["readings"], ctx["canon"], ctx["decided"]
     if base is None:
         base = actuals(conn, property_id, today=today, unit_types=unit_types)
-    units = _band_of(conn, property_id, unit_types)
+    units = base["units"]  # the same count of unit-type spaces not retired
     band = M.size_band(units)
-    rows = _readings_for(conn, prof["asset_class"], prof["region"])
-    canon = canon_on_file(conn)
-    decided = _decisions(conn, property_id)
-    comps = market.market_of(market.comps(conn, property_id, today))
+    comps = market.market_of(ctx["comps"])
     local = {"occupancy": (comps["occupancy"], comps["occupancy_n"]),
              "avg_rent": (comps["rent"], comps["rent_n"])}  # fmt: skip
     lines, suggestions = [], []
@@ -665,31 +720,47 @@ def decide(conn, property_id: uuid.UUID, *, metric: str, action_key: str, decisi
 # The portfolio ---------------------------------------------------------------------------------
 
 
-def portfolio(conn, property_ids: list[uuid.UUID], *, today: date,
-              unit_types: list[str]) -> dict:  # fmt: skip
+def portfolio(conn, property_ids: list[uuid.UUID], *, today: date, unit_types: list[str],
+              owed: dict | None = None) -> dict:  # fmt: skip
     """Every property in view against its benchmarks, each measured against the others of
     its class as its peer cohort, and the portfolio's improvement list in rank order."""
+    # Everything is gathered for all properties at once, one grouped query per figure
+    # (decision 0060), then measured property by property in memory.
+    ids = list(property_ids)
+    profiles = _profiles(conn, ids)
+    raws = _gather(conn, ids, today=today, unit_types=unit_types, owed=owed)
+    canon = canon_on_file(conn)
+    decided = _decisions_many(conn, ids)
+    comps = market.comps_many(conn, ids, today)
+    readings: dict[tuple[str, str], list[dict]] = {}
     figures, bases, classes = {}, {}, {}
-    for pid in property_ids:
-        classes[pid] = _profile(conn, pid)["asset_class"]
-        bases[pid] = actuals(conn, pid, today=today, unit_types=unit_types)
+    for pid in ids:
+        classes[pid] = profiles[pid]["asset_class"]
+        bases[pid] = actuals(conn, pid, today=today, unit_types=unit_types, raw=raws[pid])
         figures[pid] = bases[pid]["metrics"]
     # Each class's figures, metric by metric, gathered once; a property's peers are its
     # class less itself.
     by_class: dict[str, dict[str, list[tuple[uuid.UUID, Decimal]]]] = {}
-    for pid in property_ids:
+    for pid in ids:
         cls = by_class.setdefault(classes[pid], {})
         for k, v in figures[pid].items():
             if v["value"] is not None:
                 cls.setdefault(k, []).append((pid, v["value"]))
     out, all_suggestions = [], []
-    for pid in property_ids:
+    for pid in ids:
         peers = {
             k: [value for other, value in pairs if other != pid]
             for k, pairs in by_class[classes[pid]].items()
         }
         # Each property is measured once (decision 0060), not again inside variance.
-        v = variance(conn, pid, today=today, unit_types=unit_types, peers=peers, base=bases[pid])
+        prof = profiles[pid]
+        key = (prof["asset_class"], prof["region"])
+        if key not in readings:
+            readings[key] = _readings_for(conn, *key)
+        ctx = {"profile": prof, "readings": readings[key], "canon": canon,
+               "decided": decided.get(pid, {}), "comps": comps.get(pid, [])}  # fmt: skip
+        v = variance(conn, pid, today=today, unit_types=unit_types, peers=peers,
+                     base=bases[pid], ctx=ctx)  # fmt: skip
         out.append(v)
         for s in v["suggestions"]:
             all_suggestions.append({**s, "property": v["profile"]})

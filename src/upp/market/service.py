@@ -232,27 +232,34 @@ def import_readings(conn, property_id: uuid.UUID, raw: str, *, today: date) -> d
 
 def comps(conn, property_id: uuid.UUID, today: date) -> list[dict]:
     """Every comp in the set with its latest rent and occupancy, freshest first."""
+    return comps_many(conn, [property_id], today).get(property_id, [])
+
+
+def comps_many(conn, property_ids: list[uuid.UUID], today: date) -> dict[uuid.UUID, list[dict]]:
+    """Each property's comps, as `comps` gives them, in one query for all of them (a
+    portfolio view, decision 0060)."""
     cutoff = today - timedelta(days=FRESH_DAYS)
-    out = []
+    out: dict[uuid.UUID, list[dict]] = {}
     for r in _q(
         conn,
-        "SELECT c.id, c.name, c.operator, c.locality, c.region, c.distance_mi, c.units, "
-        "c.year_built, c.age_qualified, c.notes, l.rent, l.rent_on, l.rent_source, "
+        "SELECT c.property_id, c.id, c.name, c.operator, c.locality, c.region, c.distance_mi, "
+        "c.units, c.year_built, c.age_qualified, c.notes, l.rent, l.rent_on, l.rent_source, "
         "l.occupancy_pct, l.occupancy_on, l.occupancy_source, l.observed_on, "
         "(SELECT count(*) FROM market.observation o WHERE o.comp_id = c.id) AS readings "
         "FROM market.comp c JOIN market.latest l ON l.comp_id = c.id "
-        "WHERE c.property_id = :p AND c.removed_at IS NULL "
-        "ORDER BY l.observed_on DESC NULLS LAST, c.name",
-        p=property_id,
+        "WHERE c.property_id = ANY(:p) AND c.removed_at IS NULL "
+        "ORDER BY c.property_id, l.observed_on DESC NULLS LAST, c.name",
+        p=list(property_ids),
     ).mappings():
         row = dict(r)
+        pid = row.pop("property_id")
         row["rent_fresh"] = row["rent_on"] is not None and row["rent_on"] >= cutoff
         row["occupancy_fresh"] = row["occupancy_on"] is not None and row["occupancy_on"] >= cutoff
         row["stale"] = row["observed_on"] is not None and not (
             row["rent_fresh"] or row["occupancy_fresh"]
         )
         row["age_days"] = (today - row["observed_on"]).days if row["observed_on"] else None
-        out.append(row)
+        out.setdefault(pid, []).append(row)
     return out
 
 
@@ -274,29 +281,55 @@ def readings(conn, property_id: uuid.UUID, limit: int = 25) -> list[dict]:
 def subject(conn, property_id: uuid.UUID, unit_types: list[str]) -> dict:
     """The property's own figures on the comps' terms: average base rent on current leases
     (home site or apartment rent, not fees) and occupancy today."""
-    r = (
-        _q(
+    return subjects(conn, [property_id], unit_types)[property_id]
+
+
+def subjects(conn, property_ids: list[uuid.UUID], unit_types: list[str],
+             rents: dict | None = None) -> dict:  # fmt: skip
+    """`subject` for every property named, in two queries for all of them (decision 0060).
+    `rents` is property to average base rent where the caller has already read it."""
+    ids = list(property_ids)
+    rents = (
+        rents
+        if rents is not None
+        else dict(
+            _q(
+                conn,
+                "SELECT a.property_id, avg(cs.amount) FROM agreement.charge_schedule cs "
+                "JOIN agreement.agreement a ON a.id = cs.agreement_id "
+                "WHERE a.property_id = ANY(:p) "
+                "AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
+                "AND cs.code NOT LIKE 'amenity\\_%' "
+                "AND cs.code IN ('lot_rent', 'rent') AND cs.effective @> current_date "
+                "GROUP BY a.property_id",
+                p=ids,
+            ).all()
+        )
+    )
+    counts = {
+        r.property_id: (r.units, r.occupied)
+        for r in _q(
             conn,
-            "SELECT (SELECT avg(cs.amount) FROM agreement.charge_schedule cs "
-            "  JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = :p "
-            "  AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly' "
-            "AND cs.code NOT LIKE 'amenity\\_%' "
-            "  AND cs.code IN ('lot_rent', 'rent') AND cs.effective @> current_date) AS rent, "
-            "(SELECT count(*) FROM inventory.space s WHERE s.property_id = :p "
-            "  AND s.space_type::text = ANY(:u) AND s.retired_at IS NULL) AS units, "
-            "(SELECT count(*) FROM inventory.space s WHERE s.property_id = :p "
-            "  AND s.space_type::text = ANY(:u) AND s.retired_at IS NULL AND EXISTS ("
+            "SELECT s.property_id, count(*) AS units, count(*) FILTER (WHERE EXISTS ("
             "  SELECT 1 FROM inventory.occupancy_claim oc WHERE oc.space_id = s.id "
-            "  AND oc.released_at IS NULL AND oc.during @> now())) AS occupied",
-            p=property_id,
+            "  AND oc.released_at IS NULL AND oc.during @> now())) AS occupied "
+            "FROM inventory.space s WHERE s.property_id = ANY(:p) "
+            "AND s.space_type::text = ANY(:u) AND s.retired_at IS NULL GROUP BY s.property_id",
+            p=ids,
             u=unit_types,
         )
-        .mappings()
-        .one()
-    )
-    occupancy = Decimal(r["occupied"]) / Decimal(r["units"]) * 100 if r["units"] else None
-    rent = r["rent"].quantize(Decimal("0.01")) if r["rent"] is not None else None
-    return {"rent": rent, "occupancy": occupancy, "units": r["units"], "occupied": r["occupied"]}
+    }
+    out = {}
+    for pid in ids:
+        units, occupied = counts.get(pid, (0, 0))
+        rent = rents.get(pid)
+        out[pid] = {
+            "rent": rent.quantize(Decimal("0.01")) if rent is not None else None,
+            "occupancy": Decimal(occupied) / Decimal(units) * 100 if units else None,
+            "units": units,
+            "occupied": occupied,
+        }
+    return out
 
 
 def _median(values: list[Decimal]) -> Decimal | None:
