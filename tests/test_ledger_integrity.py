@@ -56,7 +56,7 @@ def test_every_posted_row_is_sealed_into_the_chain(posted):
         links = c.execute(text("SELECT count(*) FROM ledger.chain")).scalar_one()
         assert ledger_rows == links == 4  # two balanced postings, two rows each
         assert verify_chain(c) == []
-        # Each entity's chain starts from a genesis that commits to the trunk (decision 0060).
+        # Each entity's chain starts from a genesis that commits to the trunk (decision 0063).
         first, genesis = c.execute(
             text(
                 "SELECT prev_digest, ledger.shard_genesis(entity_id) FROM ledger.chain "

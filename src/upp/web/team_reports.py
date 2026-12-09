@@ -106,7 +106,7 @@ def operating_statement_12(d: Door, scope: dict, month: date) -> dict:
         months.append(_next(months[-1]))
     data = d.rows(
         # From the daily totals the database keeps by account (ledger.account_day,
-        # decision 0060), not every journal line of the year.
+        # decision 0063), not every journal line of the year.
         "SELECT acc.name, acc.account_type::text AS type, "
         "date_trunc('month', m.day)::date AS m, sum(m.amount) AS signed "
         "FROM ledger.account_day m "

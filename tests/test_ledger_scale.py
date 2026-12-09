@@ -1,4 +1,4 @@
-"""Scale (decision 0060): one hash chain per entity, verified per entity, with each entity
+"""Scale (decision 0063): one hash chain per entity, verified per entity, with each entity
 posting under its own lock; the ledger's lookups indexed; and the scale benchmark runnable
 on a small portfolio."""
 
@@ -243,3 +243,51 @@ def test_the_scale_benchmark_runs_on_a_small_portfolio(ledger_url):
     assert "integrity" in close["by_agent"]
     with create_engine(url).connect() as c:
         assert verify_chain(c) == []
+    # The totals the database keeps as postings land equal the journal they summarise
+    # (decision 0063): by account and day, and each lease's receivable balance.
+    with create_engine(url).connect() as c:
+        by_day = c.execute(
+            text(
+                "SELECT entity_id, post_account_id, transaction_date::date AS day, "
+                "sum(CASE entry_type WHEN 'DEBIT' THEN amount ELSE -amount END) AS amount "
+                "FROM ledger.ledger GROUP BY 1, 2, 3 "
+                "EXCEPT SELECT ledger_entity_id, account_id, day, amount FROM ledger.account_day"
+            )
+        ).all()
+        assert by_day == []
+        rolled = c.execute(text("SELECT count(*) FROM ledger.account_day")).scalar_one()
+        assert rolled > 0
+        owed = c.execute(
+            text(
+                "SELECT agreement_id, sum(signed_amount) FROM ledger.journal_line "
+                "WHERE account_type = 'RECEIVABLE' AND agreement_id IS NOT NULL "
+                "GROUP BY agreement_id "
+                "EXCEPT SELECT agreement_id, balance FROM ledger.agreement_receivable"
+            )
+        ).all()
+        assert owed == []
+        assert c.execute(text("SELECT count(*) FROM ledger.agreement_receivable")).scalar_one()
+
+
+def test_the_rollups_match_the_journal_after_ordinary_postings(two_entities):
+    engine, a, b = two_entities
+    with engine.connect() as c:
+        diff = c.execute(
+            text(
+                "SELECT entity_id, post_account_id, transaction_date::date, "
+                "sum(CASE entry_type WHEN 'DEBIT' THEN amount ELSE -amount END) "
+                "FROM ledger.ledger GROUP BY 1, 2, 3 "
+                "EXCEPT SELECT ledger_entity_id, account_id, day, amount FROM ledger.account_day"
+            )
+        ).all()
+        assert diff == []
+        assert (
+            c.execute(
+                text(
+                    "SELECT count(DISTINCT ledger_entity_id) FROM ledger.account_day "
+                    "WHERE ledger_entity_id IN (:a, :b)"
+                ),  # fmt: skip
+                {"a": a, "b": b},
+            ).scalar_one()
+            == 2
+        )

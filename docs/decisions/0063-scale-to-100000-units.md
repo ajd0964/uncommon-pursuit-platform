@@ -1,4 +1,4 @@
-# 0060. Scale to 100,000 units: an indexed ledger and one chain per entity
+# 0063. Scale to 100,000 units: an indexed ledger and one chain per entity
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -41,7 +41,7 @@ Row-level security as the portfolio-wide team member counted 91,869 parties in 9
 
 ## Decision
 
-1. **Indexes** (migration 0055): every lookup column of the ledger's tables that grows with postings, people or bank lines leads an index: the library's ledger, transaction, line item, account, assignment and balance tables, and the platform's charge, credit, payment, application, deposit, posting context and bank tables. `tests/test_ledger_scale.py` fails if a new foreign key in the ledger schema lands without one, unless it is named as growing only with entities or accounts.
+1. **Indexes** (migration 0058): every lookup column of the ledger's tables that grows with postings, people or bank lines leads an index: the library's ledger, transaction, line item, account, assignment and balance tables, and the platform's charge, credit, payment, application, deposit, posting context and bank tables. `tests/test_ledger_scale.py` fails if a new foreign key in the ledger schema lands without one, unless it is named as growing only with entities or accounts.
 2. **One chain per entity.** Each ledger entity's sealed rows form their own chain (`entity_id`, gap-free `entity_seq`) under that entity's own advisory lock; other entities post in parallel. `seq` stays unique and ordered by sealing, from a sequence. Links sealed before this change are not rewritten: they are the trunk, verified in their one global order as before, and `ledger.chain_trunk` holds the trunk's head. Every entity's chain starts from `ledger.shard_genesis(entity)`, a SHA-256 of the entity and the trunk's head, so nothing sealed before can change or be dropped without breaking every chain after it. A link filed under another entity's chain is reported.
 3. **Verification by entity.** `ledger.verify_chain(entities)` verifies the named entities' chains at a cost that follows their own history; `ledger.verify_chain()` still verifies the trunk and every chain. `ledger.chain_head(entity)` is the head a close certifies (`close.certify` now records the entity's own head). The close's integrity agent, the general ledger account page and the journal entry page verify only the entities in view.
 4. **Benchmarks** measure each property once on a portfolio view and gather each asset class's figures once for peers.

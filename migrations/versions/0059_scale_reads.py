@@ -1,4 +1,4 @@
-"""Scale to 100,000 units, the read side (decision 0060): row-level security that costs a
+"""Scale to 100,000 units, the read side (decision 0063): row-level security that costs a
 comparison per row, not a function call.
 
 The tables under an agreement, a space or a service request were scoped by calling a
@@ -19,15 +19,19 @@ as each row is inserted (ledger rows are never updated in amount or deleted). Po
 pages and benchmarks read year-to-date and trailing twelve-month figures, cash, deposits
 and the receivable trend from it instead of summing every journal line in view.
 
-Revision ID: 0056
-Revises: 0055
+What each lease owes: ledger.agreement_receivable holds each agreement's receivable balance,
+kept by the database whichever of a posting's ledger rows and its context arrives second, so
+open balances by property are read from one row per lease instead of every receivable line.
+
+Revision ID: 0059
+Revises: 0058
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0056"
-down_revision = "0055"
+revision = "0059"
+down_revision = "0058"
 branch_labels = None
 depends_on = None
 
@@ -62,11 +66,15 @@ INDEXED = {
     "inventory.occupancy_claim",
 }
 
+# The team's properties as PostgreSQL prints the subquery in a stored policy.
+TEAM = "( SELECT governance.team_entities() AS team_entities)"
+
 PARENTS = ["agreement.agreement", "inventory.space", "service.service_issue"]
 
 
 def upgrade() -> None:
     _account_day()
+    _agreement_receivable()
     op.execute(
         r"""
     CREATE FUNCTION governance.refuse_property_change() RETURNS trigger
@@ -75,7 +83,7 @@ def upgrade() -> None:
         IF NEW.property_id IS DISTINCT FROM OLD.property_id THEN
             RAISE EXCEPTION '% % belongs to its property for good', TG_TABLE_NAME, OLD.id
                 USING ERRCODE = 'restrict_violation',
-                      HINT = 'Records under it carry its property (decision 0060).';
+                      HINT = 'Records under it carry its property (decision 0063).';
         END IF;
         RETURN NEW;
     END $$;
@@ -107,7 +115,7 @@ def upgrade() -> None:
         ALTER TABLE {table} ENABLE TRIGGER USER;
         COMMENT ON COLUMN {table}.property_id IS
             'The property of its {parent.split(".")[1].replace("_", " ")}, set by the database '
-            '(decision 0060); row-level security compares it with the team''s properties.';
+            '(decision 0063); row-level security compares it with the team''s properties.';
         """
         )
         if table in INDEXED:
@@ -119,8 +127,8 @@ def upgrade() -> None:
         DO $$
         DECLARE
             pol record;
-            call text := '{function}({column}, ( SELECT governance.team_entities() AS team_entities))';
-            cmp  text := '(property_id = ANY (( SELECT governance.team_entities() AS team_entities)::uuid[]))';
+            call text := '{function}({column}, {TEAM})';
+            cmp  text := '(property_id = ANY ({TEAM}::uuid[]))';
         BEGIN
             FOR pol IN SELECT policyname, qual FROM pg_policies
                         WHERE schemaname = '{schema}' AND tablename = '{name}'
@@ -147,7 +155,7 @@ def _account_day() -> None:
     CREATE INDEX account_day_account ON ledger.account_day (account_id);
     COMMENT ON TABLE ledger.account_day IS
         'Signed (debit positive) total of ledger rows by ledger entity, account and day, '
-        'kept by the database on every ledger insert (decision 0060). Never written by hand.';
+        'kept by the database on every ledger insert (decision 0063). Never written by hand.';
 
     CREATE FUNCTION ledger.roll_account_day() RETURNS trigger
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ledger AS $$
@@ -174,6 +182,84 @@ def _account_day() -> None:
         (ledger_entity_id = ANY (
             ( SELECT ledger.team_ledger_entities() AS team_ledger_entities)::integer[]));
     GRANT SELECT ON ledger.account_day TO upp_app, upp_ledger_writer;
+    """
+    )
+
+
+def _agreement_receivable() -> None:
+    op.execute(
+        """
+    CREATE TABLE ledger.agreement_receivable (
+        agreement_id uuid    PRIMARY KEY,
+        property_id  uuid    NOT NULL,
+        balance      numeric(19, 4) NOT NULL
+    );
+    CREATE INDEX agreement_receivable_property ON ledger.agreement_receivable (property_id);
+    COMMENT ON TABLE ledger.agreement_receivable IS
+        'Each agreement''s receivable balance (debit positive), kept by the database as its '
+        'postings land (decision 0063). Never written by hand.';
+
+    CREATE FUNCTION ledger.add_agreement_receivable(p_agreement uuid, p_property uuid,
+                                                    p_amount numeric) RETURNS void
+        LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, ledger AS $$
+        INSERT INTO ledger.agreement_receivable AS r (agreement_id, property_id, balance)
+        VALUES (p_agreement, p_property, p_amount)
+        ON CONFLICT (agreement_id) DO UPDATE SET balance = r.balance + EXCLUDED.balance;
+    $$;
+    REVOKE ALL ON FUNCTION ledger.add_agreement_receivable(uuid, uuid, numeric) FROM PUBLIC;
+
+    -- A ledger row counts once: when it lands after its transaction's context, here ...
+    CREATE FUNCTION ledger.receivable_from_row() RETURNS trigger
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ledger AS $$
+    DECLARE c record;
+    BEGIN
+        IF (SELECT a.account_type FROM ledger.account a WHERE a.id = NEW.post_account_id)
+           <> 'RECEIVABLE' THEN
+            RETURN NULL;
+        END IF;
+        SELECT pc.agreement_id, pc.property_id INTO c FROM ledger.posting_context pc
+         WHERE pc.transaction_id = NEW.transaction_id;
+        IF c.agreement_id IS NOT NULL AND c.property_id IS NOT NULL THEN
+            PERFORM ledger.add_agreement_receivable(c.agreement_id, c.property_id,
+                CASE NEW.entry_type WHEN 'DEBIT' THEN NEW.amount ELSE -NEW.amount END);
+        END IF;
+        RETURN NULL;
+    END $$;
+    REVOKE ALL ON FUNCTION ledger.receivable_from_row() FROM PUBLIC;
+    CREATE TRIGGER ledger_receivable_from_row AFTER INSERT ON ledger.ledger
+        FOR EACH ROW EXECUTE FUNCTION ledger.receivable_from_row();
+
+    -- ... and when the context lands after the rows, here. A context cannot change once
+    -- its transaction has rows (ledger.guard_posting_context), so inserts are enough.
+    CREATE FUNCTION ledger.receivable_from_context() RETURNS trigger
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, ledger AS $$
+    DECLARE total numeric;
+    BEGIN
+        IF NEW.agreement_id IS NULL OR NEW.property_id IS NULL THEN
+            RETURN NULL;
+        END IF;
+        SELECT sum(CASE l.entry_type WHEN 'DEBIT' THEN l.amount ELSE -l.amount END) INTO total
+          FROM ledger.ledger l JOIN ledger.account a ON a.id = l.post_account_id
+         WHERE l.transaction_id = NEW.transaction_id AND a.account_type = 'RECEIVABLE';
+        IF total IS NOT NULL THEN
+            PERFORM ledger.add_agreement_receivable(NEW.agreement_id, NEW.property_id, total);
+        END IF;
+        RETURN NULL;
+    END $$;
+    REVOKE ALL ON FUNCTION ledger.receivable_from_context() FROM PUBLIC;
+    CREATE TRIGGER posting_context_receivable AFTER INSERT ON ledger.posting_context
+        FOR EACH ROW EXECUTE FUNCTION ledger.receivable_from_context();
+
+    INSERT INTO ledger.agreement_receivable (agreement_id, property_id, balance)
+    SELECT agreement_id, min(property_id::text)::uuid, sum(signed_amount)
+      FROM ledger.journal_line
+     WHERE account_type = 'RECEIVABLE' AND agreement_id IS NOT NULL AND property_id IS NOT NULL
+     GROUP BY agreement_id;
+
+    ALTER TABLE ledger.agreement_receivable ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY agreement_receivable_team ON ledger.agreement_receivable FOR SELECT USING
+        (property_id = ANY (( SELECT governance.team_entities() AS team_entities)::uuid[]));
+    GRANT SELECT ON ledger.agreement_receivable TO upp_app, upp_ledger_writer;
     """
     )
 
