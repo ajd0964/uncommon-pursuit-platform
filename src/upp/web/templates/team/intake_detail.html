@@ -1,0 +1,53 @@
+{% extends "team/base.html" %}
+{% block title %}Intake · {{ p.name }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/requests">Service</a><span>/</span><a href="/team/intake">Intake</a><span>/</span><span aria-current="page">{{ n.received_at|day('short') }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Service Intake</p>
+    <h1 class="serif">{{ n.who or 'A Need' }}{% if n.site %} · Site {{ n.site }}{% endif %}</h1>
+    <p class="facts-line"><span>{{ n.channel|replace('_', ' ')|title }}</span><span>Reached us {{ n.received_at|day('short') }} at {{ n.received_at|clock(tz) }}</span><span>Written down by {{ n.recorded_by }}</span>{% if n.source_thread_id %}<span><a class="link" href="/team/inbox/{{ n.source_thread_id }}">Open Conversation</a></span>{% elif n.source_channel == 'voice' %}<span><a class="link" href="/team/calls/{{ n.source_message_id }}">Listen And Read</a></span>{% endif %}</p>
+  </div>
+  {% if n.agreement_id %}<a class="btn small quiet" href="/team/residents/{{ n.agreement_id }}">Household</a>{% endif %}
+</header>
+
+{% if proposal and proposal.status == 'escalated' %}<p class="note guidance u-mb-20px" role="alert"><b>{{ proposal.escalation }}.</b> {{ topic_words.get(proposal.escalation, 'A person reads and files this; AI proposes nothing.') }}{% if proposal.escalation == 'Accommodation' and me.can('compliance.intake') %} <a class="link" href="/team/fair-housing/requests/new?channel={{ 'email' if n.channel == 'email' else 'phone' }}{% if n.agreement_id %}&amp;household={{ n.agreement_id }}{% endif %}">Accommodation Request</a>{% endif %}</p>{% endif %}
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>Their Words</h2><span class="mini">Kept exactly as received</span></header>
+    <p class="pbody msg-body">{{ n.their_words }}</p>
+    {% if n.decided_at %}
+    <p class="pbody mini">Decided {{ n.decided_at|day('short') }} at {{ n.decided_at|clock(tz) }} by {{ n.decided_by }}: {% if n.issue_id %}<a class="link" href="/team/requests/{{ n.issue_id }}">filed as a request</a>{% else %}{{ dict(close_reasons)[n.closed_reason] }}{% endif %}.</p>
+    {% elif me.can('service.intake', 'E') %}
+    <form class="pbody" method="post" action="/team/intake/{{ n.id }}/file">
+      {% include "team/_csrf.html" %}
+      <label class="field"><span class="label">What kind of request</span><select class="select" name="category" required><option value="">Choose</option>{% for code, words in file_as %}<option value="{{ code }}"{% if code == category %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">Summary</span><input class="input" name="summary" maxlength="200" value="{{ summary }}" required><span class="hint">One line the technician reads first. Their words go with it.</span></label>
+      {% if households %}<label class="field"><span class="label">Household</span><select class="select" name="household"><option value="">Not a household (common area)</option>{% for h in households %}<option value="{{ h.id }}">{% if h.site %}Site {{ h.site }} · {% endif %}{{ h.names or h.reference }}</option>{% endfor %}</select></label>{% endif %}
+      <div class="field actions"><button class="btn small" type="submit">File As A Request</button></div>
+    </form>
+    <form class="pbody" method="post" action="/team/intake/{{ n.id }}/close">
+      {% include "team/_csrf.html" %}
+      <label class="field"><span class="label">Or close it</span><select class="select" name="reason">{% for code, words in close_reasons %}<option value="{{ code }}">{{ words }}</option>{% endfor %}</select></label>
+      <div class="field actions"><button class="linkbtn small" type="submit">Close Without A Request</button></div>
+    </form>
+    {% endif %}
+  </section>
+  <section class="pcard">
+    <header><h2>AI Proposal</h2><span class="mini">Register A28</span></header>
+    <div class="pbody">
+    {% if not proposal %}<p class="mini">{% if on %}No proposal yet.{% else %}AI proposals are off at this community. File it from the words.{% endif %}</p>
+    {% elif proposal.status == 'escalated' %}<p class="mini">Sent to a person: {{ proposal.escalation }}. The words were not sent to a model.</p>
+    {% elif proposal.status == 'refused' %}<p class="mini">The proposal was held by the fair housing wording guard and is not shown.</p>
+    {% else %}
+      <p><b>{{ dict(file_as).get(proposal.category, 'No category') }}</b></p>
+      {% if proposal.summary %}<p>{{ proposal.summary }}</p>{% endif %}
+      {% if proposal.ask %}<p class="mini">Ask them: {{ proposal.ask }}</p>{% endif %}
+      {% for f in proposal.findings %}<p class="mini"><span class="pill urgent">{{ f }}</span></p>{% endfor %}
+      <p class="mini">{% if proposal.decided %}Decision recorded: {{ proposal.decided }}.{% else %}Prefilled in the form. Change anything; you decide.{% endif %}</p>
+    {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
