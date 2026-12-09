@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.engine import Engine
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from upp.api.app import create_api
 from upp.config import is_production
 from upp.db import make_engine
 from upp.identity.service import SignIn, sign_in, sign_out
@@ -30,6 +31,7 @@ from upp.web import (
     team_access,
     team_ai,
     team_amenities,
+    team_api,
     team_assets,
     team_benchmarks,
     team_calls,
@@ -107,6 +109,8 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.state.ledger = ledger or ledger_engine()
     app.add_middleware(SecurityHeaders)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    # The platform's own API (decision 0059), on the same engines and the same security.
+    app.mount("/api/v1", create_api(app.state.engine, app.state.ledger), name="api")
 
     @app.exception_handler(SignInRequired)
     async def _sign_in_first(request: Request, exc: SignInRequired):
@@ -163,6 +167,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         return {"ok": True}
 
     app.include_router(team_access.router)
+    app.include_router(team_api.router)
     app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)
     app.include_router(team_assets.router)

@@ -218,6 +218,7 @@ class SignInResult:
     outcome: SignIn
     account_id: uuid.UUID | None = None
     session_token: str | None = None
+    session_id: uuid.UUID | None = None
 
 
 def sign_in(
@@ -228,13 +229,17 @@ def sign_in(
     *,
     now: datetime | None = None,
     session_ttl: timedelta = SESSION_TTL,
+    kind: str = "browser",
 ) -> SignInResult:
     """Password, then the person's roles, then the second factor. Every failure looks the
     same to the caller (DENIED), so a response never reveals which check failed.
 
     Runs as the sign-in role (upp_auth), the only role that may read password hashes and
     authenticators. On success it opens a session and returns its token once; the token is
-    stored only as a SHA-256 digest, and row-level security reads the person from it."""
+    stored only as a SHA-256 digest, and row-level security reads the person from it.
+
+    `kind` is the channel the session works on: "browser" for the cookie doors, "api" for
+    the API (decision 0059). A session resolves only on its own channel."""
     at = now or datetime.now(ZoneInfo("UTC"))
     acct = session.execute(
         text(
@@ -281,15 +286,17 @@ def sign_in(
         text("UPDATE identity.user_account SET last_sign_in_at = :t WHERE id = :a"),
         {"t": at, "a": acct.id},
     )
-    token = token_urlsafe(32)
-    session.execute(
+    # API tokens carry a recognisable prefix so a leaked one can be found by a scanner.
+    token = ("upp_" if kind == "api" else "") + token_urlsafe(32)
+    session_id = session.execute(
         text(
             "INSERT INTO identity.app_session (user_account_id, token_hash, created_at, "
-            "expires_at) VALUES (:a, sha256(convert_to(:t, 'UTF8')), :c, :x)"
+            "expires_at, kind) VALUES (:a, sha256(convert_to(:t, 'UTF8')), :c, :x, :k) "
+            "RETURNING id"
         ),
-        {"a": acct.id, "t": token, "c": at, "x": at + session_ttl},
-    )
-    return SignInResult(SignIn.OK, acct.id, token)
+        {"a": acct.id, "t": token, "c": at, "x": at + session_ttl, "k": kind},
+    ).scalar()
+    return SignInResult(SignIn.OK, acct.id, token, session_id)
 
 
 def sign_out(session: Session, token: str) -> None:

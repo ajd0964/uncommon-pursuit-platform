@@ -197,6 +197,7 @@ TREE = TREE + (
         (
             Entry("roles", "Roles And Permissions", "/team/admin/roles", "roles"),
             Entry("ai_controls", "AI Controls", "/team/ai/controls", "ai_controls"),
+            Entry("api", "API Access", "/team/admin/api", "api"),
         ),
     ),
 )
@@ -246,6 +247,7 @@ FEATURES = {
     "roles": "admin.roles",
     "ai": "ai.review",
     "ai_controls": "admin.ai",
+    "api": "admin.api",
 }
 
 SECTION_KEYS = frozenset(s.key for s in TREE)

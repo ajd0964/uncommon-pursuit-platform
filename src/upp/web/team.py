@@ -46,7 +46,7 @@ from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service import field as fs
 from upp.service.access import photos as issue_photos
-from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.service.service import next_standard_of_the_day, report_issue, respond
 from upp.service.voice import VoiceRefused, add_voice, seconds_of, type_transcript
 from upp.service.voice import notes as voice_notes
 from upp.survey.poll import mine as polls_for
@@ -980,18 +980,16 @@ async def request_act(request: Request, issue_id: uuid.UUID, act: str):
         if not note:
             return go(f"/team/requests/{issue_id}")
         from upp.service import pm
+        from upp.service.actions import resolve_request
 
-        pmo = pm.occurrence_for_issue(d.session, issue_id) if act == "resolve" else None
-        if pmo and pmo["completed_at"] is None and pmo["skipped_at"] is None:
+        if act == "resolve":
             # Preventive work is resolved by finishing its checklist (decision 0043).
             try:
-                pm.complete(d.session, pmo["id"], by_party=d.party_id, words=note)
+                resolve_request(d.session, issue_id, note=note, by_party=d.party_id)
             except pm.ChecklistOpen:
                 return go(f"/team/requests/{issue_id}?problem=checklist")
             return go(f"/team/requests/{issue_id}", "resolved")
-        (respond if act == "respond" else resolve)(
-            d.session, issue_id, note=note, by_party=d.party_id
-        )
+        respond(d.session, issue_id, note=note, by_party=d.party_id)
     return go(f"/team/requests/{issue_id}", "responded" if act == "respond" else "resolved")
 
 

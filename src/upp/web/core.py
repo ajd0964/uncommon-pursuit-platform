@@ -205,11 +205,17 @@ class SignInRequired(Exception):
 
 
 @contextmanager
-def transaction(engine: Engine, role: str, token: str | None = None) -> Iterator[Session]:
-    """One transaction as `role`, carrying the sign-in token. Commits on success."""
+def transaction(
+    engine: Engine, role: str, token: str | None = None, channel: str = "browser"
+) -> Iterator[Session]:
+    """One transaction as `role`, carrying the sign-in token and the channel it arrived on
+    (decision 0059: a session resolves only on its own channel). Commits on success."""
     with engine.connect() as conn, conn.begin():
         conn.execute(text(f"SET LOCAL ROLE {role}"))
-        conn.execute(text("SELECT set_config('upp.session', :t, true)"), {"t": token or ""})
+        conn.execute(
+            text("SELECT set_config('upp.session', :t, true), set_config('upp.channel', :c, true)"),
+            {"t": token or "", "c": channel},
+        )
         session = Session(bind=conn, join_transaction_mode="create_savepoint")
         try:
             yield session
@@ -418,6 +424,7 @@ FLASHES: dict[str, tuple[str, str]] = {
     "billed": ("ok", "Rent is billed for the month."),
     "profile_saved": ("ok", "The community's details are saved."),
     "signed_out": ("ok", "You are signed out."),
+    "token_revoked": ("ok", "Token revoked. Calls with it are refused from now on."),
     "thanks_paid": ("ok", "Thank you. Your payment is recorded."),
     "card_declined": (
         "guidance",
