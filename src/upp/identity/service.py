@@ -239,7 +239,7 @@ def sign_in(
     stored only as a SHA-256 digest, and row-level security reads the person from it.
 
     `kind` is the channel the session works on: "browser" for the cookie doors, "api" for
-    the API (decision 0059). A session resolves only on its own channel."""
+    the API (decision 0060). A session resolves only on its own channel."""
     at = now or datetime.now(ZoneInfo("UTC"))
     acct = session.execute(
         text(

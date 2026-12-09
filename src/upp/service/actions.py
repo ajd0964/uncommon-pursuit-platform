@@ -1,4 +1,4 @@
-"""Acts on a service request that more than one door performs (decision 0059).
+"""Acts on a service request that more than one door performs (decision 0060).
 
 The team console, the field app and the API resolve a request the same way: preventive work
 is finished by completing its checklist (decision 0043), anything else by recording the

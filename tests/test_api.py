@@ -1,4 +1,4 @@
-"""The platform's own API (decision 0059) end to end on the synthetic Kingsbrook: tokens
+"""The platform's own API (decision 0060) end to end on the synthetic Kingsbrook: tokens
 issued at the console, sign-in for apps, rights narrowed by role and by token, row-level
 security, limits, idempotent writes, the call record, and the coverage plan."""
 

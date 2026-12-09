@@ -1,4 +1,4 @@
-"""Lists over the API (decision 0059): newest first, keyset continuation on the record's
+"""Lists over the API (decision 0060): newest first, keyset continuation on the record's
 time-ordered id, so a page never repeats or skips a record while others are written."""
 
 from __future__ import annotations

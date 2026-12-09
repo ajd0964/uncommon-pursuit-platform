@@ -209,7 +209,7 @@ def transaction(
     engine: Engine, role: str, token: str | None = None, channel: str = "browser"
 ) -> Iterator[Session]:
     """One transaction as `role`, carrying the sign-in token and the channel it arrived on
-    (decision 0059: a session resolves only on its own channel). Commits on success."""
+    (decision 0060: a session resolves only on its own channel). Commits on success."""
     with engine.connect() as conn, conn.begin():
         conn.execute(text(f"SET LOCAL ROLE {role}"))
         conn.execute(

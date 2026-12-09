@@ -1,4 +1,4 @@
-"""The API's door (decision 0059): who is calling, what they may do, how often, and the
+"""The API's door (decision 0060): who is calling, what they may do, how often, and the
 record of the call.
 
 Every call runs in up to three short transactions:

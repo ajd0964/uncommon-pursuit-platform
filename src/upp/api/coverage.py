@@ -1,4 +1,4 @@
-"""Every feature reachable through the API (decision 0059): the plan, held as data so a test
+"""Every feature reachable through the API (decision 0060): the plan, held as data so a test
 can hold the platform to it.
 
 A feature in the catalog that is live or partial is either served by at least one API
