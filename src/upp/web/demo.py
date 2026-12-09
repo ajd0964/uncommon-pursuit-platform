@@ -879,6 +879,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
     _parts(plain, ledger, prop)
     _amenities(plain, ledger, prop, homes, logins)
     _payables(plain, ledger, prop, jordan, morgan, now)
+    _vendor_contacts(plain, prop, jordan, now)
     return {"property": prop, "logins": logins}
 
 
@@ -2207,6 +2208,34 @@ def _maintenance(s: Session, prop, today: date) -> None:
 
 
 CONTROLLER = "morgan@kingsbrook.example"
+# People who act for vendors in the vendor portal (decision 0059). Invented.
+VENDOR_LOGINS = (
+    ("Demo Heating & Cooling", "Sam", "Ortiz", "sam@heatcool.example"),
+    ("Demo Electric LLC", "Riley", "Chen", "riley@demoelectric.example"),
+)
+
+
+def _vendor_contacts(plain: Engine, prop, jordan, now: datetime) -> None:
+    with Session(plain) as s:
+        for vendor, given, family, login in VENDOR_LOGINS:
+            vid = s.execute(
+                text(
+                    "SELECT v.id FROM service.vendor v JOIN identity.party p ON p.id = "
+                    "v.party_id WHERE p.organization_name = :n"
+                ),
+                {"n": vendor},
+            ).scalar_one()
+            person = create_person(s, given, family, registered_at=prop)
+            grant_role(s, person, "vendor_contact", prop, start=now - timedelta(days=30))
+            _account(s, person, login, "vendor_contact", prop)
+            s.execute(
+                text(
+                    "INSERT INTO service.vendor_contact (vendor_id, party_id, added_by_party, "
+                    "added_at) VALUES (:v, :p, :b, :t)"
+                ),
+                {"v": vid, "p": person, "b": jordan, "t": now - timedelta(days=30)},
+            )
+        s.commit()
 
 
 def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime) -> None:
@@ -2894,6 +2923,8 @@ def main(argv: list[str] | None = None) -> int:
     print("  Team console:    jordan@kingsbrook.example")
     print(f"  Controller:      {CONTROLLER} (approves and issues vendor payments)")
     print(f"  Asset manager:   {ASSET_MANAGER} (all three communities)")
+    for vendor, _, _, login in VENDOR_LOGINS:
+        print(f"  Vendor portal, {vendor}: {login}")
     for login, h in result["logins"][:5]:
         print(f"  Resident, {h.code}: {login}")
     return 0

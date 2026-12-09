@@ -12,7 +12,9 @@ from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from sqlalchemy.exc import DBAPIError
 
+from upp.payables import portal
 from upp.payables import service as ap
 from upp.payables.bank import BankRefused
 from upp.payables.rails import RETURN_CODES
@@ -43,6 +45,12 @@ FLASHES.update(
             "Bank account on file. Someone else verifies it by calling the vendor at the number "
             "on the register.",
         ),
+        "ap_invited": (
+            "ok",
+            "Invitation sent. The link lets them set a password and an authenticator, once, "
+            "within seven days.",
+        ),
+        "ap_contact_ended": ("ok", "Contact ended. Their sign-in no longer works."),
         "ap_bank_verified": (
             "ok",
             "Verified. The account can be paid once the waiting period ends.",
@@ -156,6 +164,14 @@ def payables_page(request: Request, show: str = "open"):
             run_words=ap.RUN_WORDS,
             rail_words=ap.RAIL_WORDS,
             vendors=_vendors(d),
+            to_verify=d.rows(
+                "SELECT b.vendor_id, b.source, b.added_at, f.last4, p.organization_name AS name "
+                "FROM payables.vendor_bank b CROSS JOIN LATERAL vault.bank_facts(b.token) f "
+                "JOIN service.vendor v ON v.id = b.vendor_id "
+                "JOIN identity.party p ON p.id = v.party_id "
+                "WHERE b.retired_at IS NULL AND b.verified_at IS NULL ORDER BY b.added_at"
+            ),
+            sources=ap.SOURCES,
             problem=request.query_params.get("problem"),
         )
 
@@ -648,8 +664,56 @@ def vendor_banking(request: Request, vendor_id: uuid.UUID):
             bills=bills,
             words=ap.STATUS_WORDS,
             sources=ap.SOURCES,
+            contacts=portal.contacts(d.session, vendor_id),
+            authorization=d.row(
+                "SELECT a.* FROM payables.ach_authorization a WHERE a.bank_id = :b",
+                b=bank["id"],
+            )
+            if bank
+            else None,
             problem=request.query_params.get("problem"),
         )
+
+
+@router.post("/vendors/{vendor_id}/contacts")
+async def invite_contact(request: Request, vendor_id: uuid.UUID):
+    back = f"/team/payables/vendors/{vendor_id}"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _vendor_or_404(d, vendor_id)
+        try:
+            with d.session.begin_nested():
+                portal.invite_contact(
+                    d.session,
+                    vendor_id=vendor_id,
+                    given_name=form.get("given_name", ""),
+                    family_name=form.get("family_name", ""),
+                    email=form.get("email", ""),
+                    manages_payments=form.get("manages_payments") == "yes",
+                    by_party=d.party_id,
+                    now=ap.now_utc(),
+                    sender=sender(request),
+                    base_url=str(request.base_url).rstrip("/"),
+                )
+        except (portal.Refused, DBAPIError):
+            return go(back + "?problem=invite#portal")
+    return go(back + "#portal", "ap_invited")
+
+
+@router.post("/vendors/{vendor_id}/contacts/{contact_id}/end")
+async def end_contact(request: Request, vendor_id: uuid.UUID, contact_id: uuid.UUID):
+    back = f"/team/payables/vendors/{vendor_id}"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _vendor_or_404(d, vendor_id)
+        try:
+            with d.session.begin_nested():
+                portal.end_contact(
+                    d.session, contact_id, why=form.get("why", ""), by_party=d.party_id
+                )
+        except (portal.Refused, DBAPIError):
+            return go(back + "?problem=end#portal")
+    return go(back + "#portal", "ap_contact_ended")
 
 
 @router.post("/vendors/{vendor_id}/terms")

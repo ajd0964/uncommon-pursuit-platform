@@ -28,6 +28,14 @@
   </ol>
 </section>
 
+{% if to_verify %}
+<section class="pcard flat u-mb-20px">
+  <header><h2>Bank Accounts Waiting For A Call</h2><span class="mini">Call the number on the vendor register, never one given with the change</span></header>
+  <table class="t"><thead><tr><th>Vendor</th><th>Account</th><th>Arrived</th><th></th></tr></thead><tbody>
+  {% for b in to_verify %}<tr><td>{{ b.name }}</td><td>Ending {{ b.last4 }}</td><td>{{ sources[b.source] }} · {{ b.added_at|day('short') }}</td><td class="r"><a class="link small" href="/team/payables/vendors/{{ b.vendor_id }}#bank">Verify</a></td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
 <nav class="rtabs" aria-label="Show">
   <a href="/team/payables?show=open" {% if show == 'open' %}aria-current="page"{% endif %}>Open ({{ counts.open }})</a>
   <a href="/team/payables?show=held" {% if show == 'held' %}aria-current="page"{% endif %}>Held ({{ counts.held }})</a>
