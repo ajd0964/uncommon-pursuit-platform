@@ -2271,6 +2271,17 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
         company_id="9000000001",
         company_name="KINGSBROOK EST",
     )
+    # Treasury timing (decision 0060), invented figures: the operating cash earns 4% and one
+    # vendor offers 2/10 net 30, worth about 37% a year, so that discount is taken.
+    ap.set_treasury(ledger, prop, cash_yield_pct=Decimal("4.000"), card_reward_pct=Decimal("1.500"))
+    ap.set_terms(
+        ledger,
+        vendors["Demo Lawn & Snow"],
+        net_days=30,
+        network_enrolled=False,
+        discount_pct=Decimal("2.000"),
+        discount_days=10,
+    )
     earlier = now - timedelta(days=10)
     for name, account in (
         ("Demo Plumbing Co.", "4100022233"),
@@ -2320,12 +2331,13 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
         return b
 
     # A payment already made and cleared, and one waiting for approval.
-    entered("Demo Plumbing Co.", "DP-2211", "385.00", 26, "Main line repair, site 14")
+    # Each is paid on its last fee-free bank day (decision 0060): due three days ago.
+    entered("Demo Plumbing Co.", "DP-2211", "385.00", 33, "Main line repair, site 14")
     entered(
         "Demo Heating & Cooling",
         "HC-0918",
         "1240.00",
-        26,
+        33,
         "Clubhouse furnace service",
         account="Contract services",
         principal=True,
@@ -2340,12 +2352,12 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
     ap.approve_payment(ledger, paid_run, by_party=morgan, now=now - timedelta(days=4))
     ap.issue_payment(ledger, paid_run, by_party=morgan, now=now - timedelta(days=3))
     ap.mark_paid(ledger, paid_run, on=today - timedelta(days=2))
-    entered("Demo Plumbing Co.", "DP-2240", "212.50", 12, "Water heater valve, site 31")
+    entered("Demo Plumbing Co.", "DP-2240", "212.50", 18, "Water heater valve, site 31")
     entered(
         "Demo Heating & Cooling",
         "HC-0944",
         "460.00",
-        12,
+        18,
         "Pool heater inspection",
         account="Contract services",
     )

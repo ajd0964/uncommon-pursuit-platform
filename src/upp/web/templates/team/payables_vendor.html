@@ -61,6 +61,10 @@
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">Pay within (days)</span><input class="input" name="net_days" type="number" min="0" max="90" value="{{ v.net_days }}"><span class="hint">Net 30 or faster is the standard (D07 §06)</span></label>
         <label class="field"><span class="label">On the payables network</span><select class="select" name="network_enrolled"><option value="no">No: paid by check through the network</option><option value="yes" {% if v.network_enrolled %}selected{% endif %}>Yes: paid by ACH through the network</option></select></label>
+        <label class="field"><span class="label">Early-pay discount (%)</span><input class="input" name="discount_pct" inputmode="decimal" value="{{ v.discount_pct|float if v.discount_pct else '' }}" placeholder="None"><span class="hint">2 for 2/10 net 30</span></label>
+        <label class="field"><span class="label">If paid within (days)</span><input class="input" name="discount_days" type="number" min="0" max="89" value="{{ v.discount_days if v.discount_days is not none else '' }}" placeholder="None"></label>
+        <label class="field"><span class="label">Takes a card</span><select class="select" name="accepts_card"><option value="no">No</option><option value="yes" {% if v.accepts_card %}selected{% endif %}>Yes</option></select></label>
+        <label class="field"><span class="label">Card surcharge (%)</span><input class="input" name="card_surcharge_pct" inputmode="decimal" value="{{ v.card_surcharge_pct|float }}"><span class="hint">We pay no surcharge: a vendor that charges one is paid by ACH</span></label>
         <div class="field"><button class="btn small" type="submit">Save Terms</button></div>
       </form>
     </section>

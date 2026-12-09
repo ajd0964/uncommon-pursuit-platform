@@ -52,6 +52,10 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     # Purchase orders (decision 0049): goods received before the vendor's invoice. A matched
     # invoice is credited to Vendor payables, the one payables control account.
     "Received not invoiced": Account.AccountType.CURRENT_LIABILITY,
+    # Treasury timing (decision 0060): early-pay discounts taken, kept below NOI; and any late
+    # fee, interest or finance charge a vendor bills, coded where it shows (target: none).
+    "Purchase discounts": Account.AccountType.NON_OPERATING_REVENUE,
+    "Late fees and finance charges": Account.AccountType.OTHER_EXPENSE,
 }
 
 

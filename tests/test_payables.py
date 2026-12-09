@@ -339,7 +339,7 @@ def test_direct_ach_from_request_to_paid(world):
     run = ap.request_payment(
         world["ledger"],
         property_id=world["prop"],
-        pay_on=DAY + timedelta(25),
+        pay_on=DAY + timedelta(30),
         by_party=world["ada"],
         now=later,
     )
@@ -490,7 +490,7 @@ def test_a_returned_payment_reopens_its_invoices_and_retires_a_closed_account(wo
     run = ap.request_payment(
         world["ledger"],
         property_id=world["prop"],
-        pay_on=DAY + timedelta(25),
+        pay_on=DAY + timedelta(30),
         by_party=world["ada"],
         now=later,
     )
@@ -537,4 +537,83 @@ def test_cancelling_a_request_puts_invoices_back_at_entry(world):
     )
     assert status(world, b) == "requested"
     ap.cancel_run(world["ledger"], run, why="Wrong pay date", by_party=world["ada"])
+    assert status(world, b) == "entered"
+
+
+# Treasury timing (decision 0060) -------------------------------------------------------------
+
+
+def test_a_worthwhile_discount_is_taken_on_its_day_and_posted_and_a_return_reverses_it(world):
+    electric = world["vendors"]["Demo Electric LLC"]
+    ap.set_terms(
+        world["ledger"],
+        electric,
+        net_days=30,
+        network_enrolled=False,
+        discount_pct=Decimal("2"),
+        discount_days=10,
+    )
+    with pytest.raises(ap.Refused, match="inside the terms"):
+        ap.set_terms(
+            world["ledger"],
+            electric,
+            net_days=10,
+            network_enrolled=False,
+            discount_pct=Decimal("2"),
+            discount_days=10,
+        )
+    ready_bank(world, "Demo Electric LLC", account="55556666")
+    b = through_entry(world, "Demo Electric LLC", "1000.00", principal=True)
+    later = NOW + timedelta(hours=73)
+    with world["ledger"].connect() as c:
+        pl = ap.plan_for(c, ap.bill(c, b), later.date())
+        # 2/10 net 30 is worth about 37% a year; the test property's cash earns nothing.
+        assert pl.pay_on == date(2026, 12, 18) and pl.discount == Decimal("20.00")
+        assert "Take the 2" in pl.reason and pl.method == "ach"
+        # A day before the discount date the invoice is not yet due to be paid.
+        early = ap.candidates(c, world["prop"], date(2026, 12, 17), "ach", later)
+        assert all(x["id"] != b for g in early for x in g["bills"])
+        cal = ap.calendar(c, world["prop"], later.date())
+        assert any(d["on"] == date(2026, 12, 18) and d["discount"] >= 20 for d in cal)
+    run = ap.request_payment(
+        world["ledger"],
+        property_id=world["prop"],
+        pay_on=date(2026, 12, 18),
+        by_party=world["ada"],
+        now=later,
+    )
+    pay = q(
+        world,
+        "SELECT id FROM payables.payment WHERE run_id = :r AND vendor_id = :v",
+        r=run,
+        v=electric,
+    )
+    # Only this invoice earns its discount; anything else of the vendor's due by then rides
+    # along at full amount.
+    assert q(
+        world, "SELECT discount FROM payables.payment_bill WHERE bill_id = :b", b=b
+    ) == Decimal("20.00")
+    gross = q(world, "SELECT sum(amount) FROM payables.payment_bill WHERE payment_id = :p", p=pay)
+    net = q(world, "SELECT amount FROM payables.payment WHERE id = :p", p=pay)
+    assert net == gross - Decimal("20.00")
+    ap.approve_payment(world["ledger"], run, by_party=world["ben"], now=later)
+    payables = account_balance(world, "Vendor payables")
+    discounts = account_balance(world, "Purchase discounts")
+    issued = ap.issue_payment(world["ledger"], run, by_party=world["cyd"], now=later)
+    assert f"{int(net * 100):010d}" in issued.file_body
+    assert account_balance(world, "Vendor payables") - payables == gross
+    assert account_balance(world, "Purchase discounts") - discounts == Decimal("-20.00")
+    remit = q(
+        world,
+        "SELECT m.body FROM payables.notice n JOIN comms.message m ON m.id = n.message_id "
+        "WHERE n.kind = 'remittance' AND n.payment_id = :p",
+        p=pay,
+    )
+    assert "less the early-pay discount of $20.00" in remit
+    with world["ledger"].connect() as c:
+        assert ap.measures(c, [world["prop"]], DAY)["discounts_taken"] >= Decimal("20.00")
+    # The bank sends it back: the invoice is owed whole again and the discount is undone.
+    ap.return_payment(world["ledger"], pay, code="R01", on=date(2026, 12, 21))
+    assert account_balance(world, "Vendor payables") == payables
+    assert account_balance(world, "Purchase discounts") == discounts
     assert status(world, b) == "entered"

@@ -54,7 +54,7 @@ from upp.db import set_context
 from upp.ledger import unit_of_work
 from upp.ledger.books import draft, ensure_account, record_context, use_books
 from upp.payables import bank as vault_bank
-from upp.payables import nacha
+from upp.payables import nacha, treasury
 from upp.payables.rails import (
     RETIRES_ACCOUNT,
     RETURN_CODES,
@@ -67,6 +67,8 @@ from upp.payables.rails import (
 
 PAYABLE = "Vendor payables"
 IN_TRANSIT = "Vendor payments in transit"
+DISCOUNTS = "Purchase discounts"
+LATE_CHARGES = "Late fees and finance charges"
 # Where a bill line may be coded, in the order the form offers them.
 CODING = (
     "Repairs and maintenance",
@@ -79,9 +81,9 @@ CODING = (
     "Office and administrative",
     "Parts and supplies inventory",
     "Capital improvements",
+    LATE_CHARGES,
 )
 DEFAULT_NET_DAYS = 30
-RUN_LEAD_DAYS = 7
 COOLING = timedelta(hours=72)
 GM_AUTHORITY = "authority.general_manager"
 STANDARD = "payables.invoice_processing"
@@ -150,7 +152,9 @@ def vendor(conn, vendor_id) -> dict:
     v = _one(
         conn,
         "SELECT v.*, p.organization_name AS name, coalesce(t.net_days, :n) AS net_days, "
-        "coalesce(t.network_enrolled, false) AS network_enrolled FROM service.vendor v "
+        "coalesce(t.network_enrolled, false) AS network_enrolled, t.discount_pct, "
+        "t.discount_days, coalesce(t.accepts_card, false) AS accepts_card, "
+        "coalesce(t.card_surcharge_pct, 0) AS card_surcharge_pct FROM service.vendor v "
         "JOIN identity.party p ON p.id = v.party_id "
         "LEFT JOIN payables.vendor_terms t ON t.vendor_id = v.id WHERE v.id = :v",
         v=vendor_id,
@@ -169,6 +173,40 @@ def gm_authority(conn, on: date) -> Decimal:
 
 def origination(conn, property_id) -> dict | None:
     return _one(conn, "SELECT * FROM payables.origination WHERE property_id = :p", p=property_id)
+
+
+def terms_of(v: dict) -> treasury.Terms:
+    return treasury.Terms(
+        net_days=v["net_days"],
+        discount_pct=v["discount_pct"],
+        discount_days=v["discount_days"],
+        accepts_card=v["accepts_card"],
+        card_surcharge_pct=v["card_surcharge_pct"],
+    )
+
+
+def settings_of(o: dict | None) -> treasury.Settings:
+    if o is None:
+        return treasury.Settings()
+    return treasury.Settings(
+        cash_yield_pct=o["cash_yield_pct"],
+        card_reward_pct=o["card_reward_pct"],
+        card_program=o["card_program"],
+    )
+
+
+def plan_for(conn, b: dict, today: date, v: dict | None = None, o: dict | None = None):
+    """The treasury plan for one invoice: the date it is paid and by what, and why."""
+    v = v or vendor(conn, b["vendor_id"])
+    o = o if o is not None else origination(conn, b["property_id"])
+    return treasury.plan(
+        bill_date=b["bill_date"],
+        due_on=b["due_on"],
+        amount=b["amount"],
+        terms=terms_of(v),
+        settings=settings_of(o),
+        today=today,
+    )
 
 
 def current_bank(conn, vendor_id) -> dict | None:
@@ -413,20 +451,75 @@ def set_origination(
 
 
 def set_terms(
-    engine: Engine, vendor_id, *, net_days: int, network_enrolled: bool, actor=None
+    engine: Engine,
+    vendor_id,
+    *,
+    net_days: int,
+    network_enrolled: bool,
+    discount_pct: Decimal | None = None,
+    discount_days: int | None = None,
+    accepts_card: bool = False,
+    card_surcharge_pct: Decimal = Decimal("0"),
+    actor=None,
 ) -> None:
     if not 0 <= net_days <= 90:
         raise Refused("Terms run from 0 to 90 days.")
+    if (discount_pct is None) != (discount_days is None):
+        raise Refused("An early-pay discount has both a percent and a number of days.")
+    if discount_pct is not None and not 0 < discount_pct < 10:
+        raise Refused("An early-pay discount is above 0% and below 10%.")
+    if discount_days is not None and not 0 <= discount_days < net_days:
+        raise Refused("The discount days fall inside the terms.")
+    if not 0 <= card_surcharge_pct < 10:
+        raise Refused("A card surcharge is from 0% to below 10%.")
     with engine.begin() as conn:
         set_context(conn, actor=actor)
         conn.execute(
             text(
-                "INSERT INTO payables.vendor_terms (vendor_id, net_days, network_enrolled) "
-                "VALUES (:v, :n, :e) ON CONFLICT (vendor_id) DO UPDATE SET net_days = :n, "
-                "network_enrolled = :e, updated_at = clock_timestamp()"
+                "INSERT INTO payables.vendor_terms (vendor_id, net_days, network_enrolled, "
+                "discount_pct, discount_days, accepts_card, card_surcharge_pct) "
+                "VALUES (:v, :n, :e, :dp, :dd, :ac, :cs) ON CONFLICT (vendor_id) DO UPDATE "
+                "SET net_days = :n, network_enrolled = :e, discount_pct = :dp, "
+                "discount_days = :dd, accepts_card = :ac, card_surcharge_pct = :cs, "
+                "updated_at = clock_timestamp()"
             ),
-            {"v": vendor_id, "n": net_days, "e": network_enrolled},
+            {
+                "v": vendor_id,
+                "n": net_days,
+                "e": network_enrolled,
+                "dp": discount_pct,
+                "dd": discount_days,
+                "ac": accepts_card,
+                "cs": card_surcharge_pct,
+            },
         )
+
+
+def set_treasury(
+    engine: Engine,
+    property_id,
+    *,
+    cash_yield_pct: Decimal,
+    card_reward_pct: Decimal,
+    actor=None,
+) -> None:
+    """What the property's cash earns and what a card would return. The card program itself
+    is not set here: it follows the Principal's authorization of a card program."""
+    if not 0 <= cash_yield_pct < 25:
+        raise Refused("The cash yield is from 0% to below 25%.")
+    if not 0 <= card_reward_pct < 10:
+        raise Refused("The card reward is from 0% to below 10%.")
+    with engine.begin() as conn:
+        set_context(conn, actor=actor)
+        n = conn.execute(
+            text(
+                "UPDATE payables.origination SET cash_yield_pct = :y, card_reward_pct = :c, "
+                "updated_at = clock_timestamp() WHERE property_id = :p"
+            ),
+            {"y": cash_yield_pct, "c": card_reward_pct, "p": property_id},
+        ).rowcount
+        if not n:
+            raise Refused("Set how this property pays its vendors first.")
 
 
 # Vendor bank accounts -----------------------------------------------------------------------
@@ -866,22 +959,37 @@ def void_bill(engine: Engine, bill_id, *, why: str, by_party, today: date) -> No
 
 
 def candidates(conn, property_id, pay_on: date, rail: str, now: datetime) -> list[dict]:
-    """Entered invoices due within the window, grouped by vendor, each vendor with what stops
-    it from being paid, if anything."""
+    """Entered invoices whose treasury date falls on or before `pay_on` (decision 0060),
+    grouped by vendor, each vendor with what stops it from being paid, if anything. Each
+    invoice carries its plan and the discount a payment settling on `pay_on` earns."""
     rows = _all(
         conn,
         "SELECT b.*, b.status::text AS status, p.organization_name AS vendor_name "
         "FROM payables.bill b JOIN service.vendor v ON v.id = b.vendor_id "
         "JOIN identity.party p ON p.id = v.party_id WHERE b.property_id = :p "
-        "AND b.status = 'entered' AND b.due_on <= :d ORDER BY p.organization_name, b.due_on",
+        "AND b.status = 'entered' ORDER BY p.organization_name, b.due_on",
         p=property_id,
-        d=pay_on + timedelta(days=RUN_LEAD_DAYS),
     )
+    o = origination(conn, property_id)
+    settings = settings_of(o)
+    vendors: dict = {}
     out: dict = {}
     for b in rows:
+        v = vendors.get(b["vendor_id"]) or vendors.setdefault(
+            b["vendor_id"], vendor(conn, b["vendor_id"])
+        )
+        b["plan"] = plan_for(conn, b, now.date(), v, o)
+        if b["plan"].pay_on > pay_on:
+            continue
+        b["discount"] = treasury.discount_if_paid(
+            bill_date=b["bill_date"],
+            amount=b["amount"],
+            terms=terms_of(v),
+            settings=settings,
+            pay_on=pay_on,
+        )
         g = out.get(b["vendor_id"])
         if g is None:
-            v = vendor(conn, b["vendor_id"])
             bank = current_bank(conn, b["vendor_id"])
             state = bank_state(bank, now)
             stop = None
@@ -904,9 +1012,11 @@ def candidates(conn, property_id, pay_on: date, rail: str, now: datetime) -> lis
                 "stop": stop,
                 "bills": [],
                 "total": Decimal("0"),
+                "discount": Decimal("0"),
             }
         g["bills"].append(b)
-        g["total"] += b["amount"]
+        g["total"] += b["amount"] - b["discount"]
+        g["discount"] += b["discount"]
     return list(out.values())
 
 
@@ -945,13 +1055,20 @@ def request_payment(
             for b in g["bills"]:
                 conn.execute(
                     text(
-                        "INSERT INTO payables.payment_bill (payment_id, bill_id, amount) "
-                        "VALUES (:p, :b, :a)"
+                        "INSERT INTO payables.payment_bill (payment_id, bill_id, amount, "
+                        "discount) VALUES (:p, :b, :a, :d)"
                     ),
-                    {"p": pay_id, "b": b["id"], "a": b["amount"]},
+                    {"p": pay_id, "b": b["id"], "a": b["amount"], "d": b["discount"]},
                 )
         _bills_to(conn, run_id, "requested", "entered")
     return run_id
+
+
+def _payment_discount(conn, payment_id) -> Decimal:
+    return conn.execute(
+        text("SELECT coalesce(sum(discount), 0) FROM payables.payment_bill WHERE payment_id = :p"),
+        {"p": payment_id},
+    ).scalar_one()
 
 
 def _run_bills(conn, run_id) -> list[uuid.UUID]:
@@ -1188,11 +1305,15 @@ def issue_payment(
         ensure_account(s, books, IN_TRANSIT)
         for p in payments:
             v = vendor(conn, p["vendor_id"])
+            lines = [(books[IN_TRANSIT], p["amount"])]
+            disc = _payment_discount(conn, p["id"])
+            if disc:
+                lines.append((ensure_account(s, books, DISCOUNTS), disc))
             t = draft(
                 s,
                 JournalEntry,
                 books[PAYABLE],
-                [(books[IN_TRANSIT], p["amount"])],
+                lines,
                 narration=f"Payment to {p['vendor_name']}: {p['invoices']}",
                 when=now.replace(tzinfo=None),
                 credited=False,
@@ -1207,7 +1328,8 @@ def issue_payment(
             )
             lines = _all(
                 conn,
-                "SELECT b.number, b.bill_date, pb.amount FROM payables.payment_bill pb "
+                "SELECT b.number, b.bill_date, pb.amount, pb.discount "
+                "FROM payables.payment_bill pb "
                 "JOIN payables.bill b ON b.id = pb.bill_id WHERE pb.payment_id = :p "
                 "ORDER BY b.number",
                 p=p["id"],
@@ -1215,6 +1337,11 @@ def issue_payment(
             listed = "\n".join(
                 f"  Invoice {x['number']} of {x['bill_date']:%B} {x['bill_date'].day}: "
                 f"{_money(x['amount'])}"
+                + (
+                    f", less the early-pay discount of {_money(x['discount'])}"
+                    if x["discount"]
+                    else ""
+                )
                 for x in lines
             )
             how = METHOD_WORDS[p["method"]]
@@ -1334,11 +1461,16 @@ def return_payment(
             if p["status"] == "paid"
             else books[IN_TRANSIT]
         )
+        back = [(other, p["amount"])]
+        disc = _payment_discount(conn, payment_id)
+        if disc:
+            # The discount was earned by paying on time; the invoice is owed whole again.
+            back.append((ensure_account(s, books, DISCOUNTS), disc))
         t = draft(
             s,
             JournalEntry,
             books[PAYABLE],
-            [(other, p["amount"])],
+            back,
             narration=f"Payment to {v['name']} returned ({code})",
             when=_noon(on),
             credited=True,
@@ -1456,10 +1588,20 @@ def measures(conn, property_ids, today: date) -> dict:
               AND status IN ('received', 'approved', 'entered')
               AND due_on BETWEEN :t AND :t + 7) AS due_soon,
           (SELECT count(*) FROM payables.bill WHERE property_id = ANY(:ps)
-              AND status = 'held') AS held
+              AND status = 'held') AS held,
+          (SELECT coalesce(sum(pb.discount), 0) FROM payables.payment_bill pb
+             JOIN payables.payment pay ON pay.id = pb.payment_id
+              AND pay.status IN ('issued', 'paid')
+             JOIN payables.run r ON r.id = pay.run_id
+            WHERE r.property_id = ANY(:ps)) AS discounts_taken,
+          (SELECT coalesce(sum(l.amount), 0) FROM payables.bill_line l
+             JOIN payables.bill b ON b.id = l.bill_id
+            WHERE b.property_id = ANY(:ps) AND b.status <> 'voided'
+              AND l.account_name = :late) AS late_charges
         """,
         ps=list(property_ids),
         t=today,
+        late=LATE_CHARGES,
     )
 
     def share(n, d):
@@ -1469,6 +1611,69 @@ def measures(conn, property_ids, today: date) -> dict:
     row["on_terms_pct"] = share(row["on_terms"], row["paid"])
     row["within_30_pct"] = share(row["within_30"], row["paid"])
     return row
+
+
+def calendar(conn, property_id, today: date, days: int = 45) -> list[dict]:
+    """Cash needed by date (decision 0060): every open invoice at its treasury date, so the
+    operating account holds what each day needs and the rest can earn until then."""
+    rows = _all(
+        conn,
+        "SELECT b.*, b.status::text AS status, p.organization_name AS vendor_name "
+        "FROM payables.bill b JOIN service.vendor v ON v.id = b.vendor_id "
+        "JOIN identity.party p ON p.id = v.party_id WHERE b.property_id = :p "
+        "AND b.status IN ('received', 'approved', 'entered') ORDER BY b.due_on",
+        p=property_id,
+    )
+    o = origination(conn, property_id)
+    settings = settings_of(o)
+    vendors: dict = {}
+    by_day: dict = {}
+    horizon = today + timedelta(days=days)
+    for b in rows:
+        v = vendors.get(b["vendor_id"]) or vendors.setdefault(
+            b["vendor_id"], vendor(conn, b["vendor_id"])
+        )
+        pl = plan_for(conn, b, today, v, o)
+        if pl.pay_on > horizon:
+            continue
+        disc = treasury.discount_if_paid(
+            bill_date=b["bill_date"],
+            amount=b["amount"],
+            terms=terms_of(v),
+            settings=settings,
+            pay_on=pl.pay_on,
+        )
+        d = by_day.setdefault(
+            pl.pay_on,
+            {
+                "on": pl.pay_on,
+                "bills": [],
+                "gross": Decimal("0"),
+                "discount": Decimal("0"),
+                "net": Decimal("0"),
+                "late": 0,
+                "ready": 0,
+            },
+        )
+        b["plan"] = pl
+        d["bills"].append(b)
+        d["gross"] += b["amount"]
+        d["discount"] += disc
+        d["net"] += b["amount"] - disc
+        d["late"] += pl.late
+        d["ready"] += b["status"] == "entered"
+    return [by_day[k] for k in sorted(by_day)]
+
+
+def next_pay_date(conn, property_id, today: date) -> date:
+    """The first treasury date with an entered invoice, or the next bank day."""
+    for d in calendar(conn, property_id, today):
+        if d["ready"]:
+            return max(d["on"], today)
+    nxt = today + timedelta(days=1)
+    while not treasury.bank_day(nxt):
+        nxt += timedelta(days=1)
+    return nxt
 
 
 def now_utc() -> datetime:

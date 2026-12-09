@@ -7,7 +7,7 @@ terms and verified bank account."""
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
@@ -80,6 +80,17 @@ def _money(raw: str | None) -> Decimal | None:
     except InvalidOperation:
         return None
     return v.quantize(Decimal("0.01")) if v > 0 else None
+
+
+def _pct(raw: str | None) -> Decimal | None:
+    """A percent typed as 2 or 2.0 or 2%; blank is none."""
+    raw = (raw or "").replace("%", "").strip()
+    if not raw:
+        return None
+    try:
+        return Decimal(raw).quantize(Decimal("0.001"))
+    except InvalidOperation as e:
+        raise ValueError("not a percent") from e
 
 
 def _day(raw: str | None) -> date | None:
@@ -290,6 +301,9 @@ def invoice_page(request: Request, bill_id: uuid.UUID):
             track=track,
             words=ap.STATUS_WORDS,
             stands=ap.where_it_stands(conn, bill_id, today),
+            plan=ap.plan_for(conn, b, today)
+            if b["status"] in ("received", "approved", "entered")
+            else None,
             notices=notices,
             coding=ap.CODING,
             limit=limit,
@@ -400,9 +414,10 @@ def requests_page(request: Request, pay_on: str = ""):
         today = _today_for(d)
         props = properties(d)
         conn = d.session.connection()
-        when = _day(pay_on) or today + timedelta(days=1)
         o = ap.origination(conn, props[0]["id"]) if props else None
+        when = _day(pay_on) or (ap.next_pay_date(conn, props[0]["id"], today) if o else today)
         groups = ap.candidates(conn, props[0]["id"], when, o["rail"], ap.now_utc()) if o else []
+        cal = ap.calendar(conn, props[0]["id"], today) if o else []
         return page(
             request,
             "team/payables_requests.html",
@@ -413,10 +428,11 @@ def requests_page(request: Request, pay_on: str = ""):
             o=o,
             groups=groups,
             ready=sum(g["total"] for g in groups if not g["stop"]),
+            saved=sum(g["discount"] for g in groups if not g["stop"]),
+            calendar=cal,
             runs=ap.runs(conn, d.team_properties),
             run_words=ap.RUN_WORDS,
             rail_words=ap.RAIL_WORDS,
-            lead=ap.RUN_LEAD_DAYS,
             problem=request.query_params.get("problem"),
         )
 
@@ -619,6 +635,13 @@ async def save_settings(request: Request):
             network_customer_ref=clean("network_customer_ref"),
             actor=f"party:{party}",
         )
+        ap.set_treasury(
+            _ledger(request),
+            prop,
+            cash_yield_pct=_pct(form.get("cash_yield_pct")) or Decimal("0"),
+            card_reward_pct=_pct(form.get("card_reward_pct")) or Decimal("0"),
+            actor=f"party:{party}",
+        )
     except (ap.Refused, Exception):
         return go("/team/payables/settings?problem=settings")
     return go("/team/payables/settings", "ap_settings")
@@ -729,9 +752,13 @@ async def save_terms(request: Request, vendor_id: uuid.UUID):
             vendor_id,
             net_days=int(form.get("net_days", "30")),
             network_enrolled=form.get("network_enrolled") == "yes",
+            discount_pct=_pct(form.get("discount_pct")),
+            discount_days=int(form["discount_days"]) if form.get("discount_days") else None,
+            accepts_card=form.get("accepts_card") == "yes",
+            card_surcharge_pct=_pct(form.get("card_surcharge_pct")) or Decimal("0"),
             actor=f"party:{party}",
         )
-    except (ap.Refused, ValueError):
+    except (ap.Refused, ValueError, DBAPIError):
         return go(back + "?problem=terms")
     return go(back, "ap_terms")
 

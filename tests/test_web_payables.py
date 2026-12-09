@@ -92,8 +92,9 @@ def test_an_invoice_through_the_seven_stages_by_two_people(world):
             "csrf": csrf(page),
             "vendor_id": str(vendor),
             "number": "HC-WEB-1",
-            "bill_date": str(today - timedelta(days=28)),
-            "received_on": str(today - timedelta(days=27)),
+            # Due today: its treasury pay date (decision 0060) is today or the bank day before.
+            "bill_date": str(today - timedelta(days=30)),
+            "received_on": str(today - timedelta(days=29)),
             "amount": "315.00",
             "memo": "Office thermostat",
         },
@@ -195,3 +196,64 @@ def test_settings_page_says_it_is_simulated(world):
     ctl = signed_in(world, CONTROLLER)
     page = ctl.get("/team/payables/settings").text
     assert "Simulated" in page and "D16 §03" in page
+
+
+def test_treasury_settings_terms_and_the_payment_calendar(world):
+    ctl = signed_in(world, CONTROLLER)
+    page = ctl.get("/team/payables/settings").text
+    assert "Cash earns" in page and "none connected" in page
+    form = {
+        "csrf": csrf(page),
+        "rail": "ach",
+        "funding_account_id": re.search(
+            r'name="funding_account_id"><option value="([^"]+)"', page
+        ).group(1),
+        "odfi_routing": "011000015",
+        "odfi_name": "Demonstration Bank",
+        "company_id": "9000000001",
+        "company_name": "KINGSBROOK EST",
+        "cash_yield_pct": "4.25",
+        "card_reward_pct": "1.5",
+    }
+    r = ctl.post("/team/payables/settings", data=form)
+    assert "Payment settings saved" in r.text and 'value="4.25"' in r.text
+    vendor = q(
+        world,
+        "SELECT v.id FROM service.vendor v JOIN identity.party p ON p.id = v.party_id "
+        "WHERE p.organization_name = 'Demo Plumbing Co.'",
+    )
+    url = f"/team/payables/vendors/{vendor}"
+    page = ctl.get(url).text
+    r = ctl.post(
+        url + "/terms",
+        data={
+            "csrf": csrf(page),
+            "net_days": "30",
+            "network_enrolled": "no",
+            "discount_pct": "2",
+            "discount_days": "45",
+        },
+    )
+    assert "problem=terms" in str(r.url)
+    r = ctl.post(
+        url + "/terms",
+        data={
+            "csrf": csrf(page),
+            "net_days": "30",
+            "network_enrolled": "no",
+            "discount_pct": "1.5",
+            "discount_days": "10",
+            "accepts_card": "yes",
+            "card_surcharge_pct": "2.9",
+        },
+    )
+    assert "Terms saved" in r.text
+    assert (
+        q(world, "SELECT discount_days FROM payables.vendor_terms WHERE vendor_id = :v", v=vendor)
+        == 10
+    )
+    page = ctl.get("/team/payables/requests").text
+    assert "Payment Calendar" in page and "Cash needed" in page
+    assert "No card program is connected" in page
+    home = ctl.get("/team/payables").text
+    assert "Late Fees And Finance Charges" in home and "Early-Pay Discounts Taken" in home
