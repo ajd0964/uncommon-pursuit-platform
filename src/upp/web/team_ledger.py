@@ -92,23 +92,73 @@ def _shortcodes(d: Door) -> dict:
     }
 
 
-ACCOUNTS_SQL = """
+# Income and expense accounts start each fiscal year at zero: earlier years' income and
+# expense roll into retained earnings (decision 0054, virtual close). The fiscal year is the
+# one containing :start, from the entity's year_start month.
+_JOURNAL_FY = """
+WITH j AS (
+    SELECT j.*,
+           j.account_type::text IN ('OPERATING_REVENUE', 'NON_OPERATING_REVENUE',
+               'OPERATING_EXPENSE', 'DIRECT_EXPENSE', 'OVERHEAD_EXPENSE', 'OTHER_EXPENSE')
+               AS is_pl,
+           make_date(extract(year FROM CAST(:start AS date))::integer
+                     - CASE WHEN extract(month FROM CAST(:start AS date))
+                                 >= coalesce(le.year_start, 1) THEN 0 ELSE 1 END,
+                     coalesce(le.year_start, 1), 1) AS fy
+      FROM ledger.journal_line j JOIN ledger.entity le ON le.id = j.ledger_entity_id
+)
+"""
+
+ACCOUNTS_SQL = (
+    _JOURNAL_FY
+    + """
 SELECT acc.id, acc.account_code AS code, acc.name, j.account_type::text AS type,
-       coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date < :start), 0) AS opening,
+       coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date < :start
+                AND (NOT j.is_pl OR j.transaction_date >= j.fy)), 0) AS opening,
        coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date >= :start
                 AND j.transaction_date < :end AND j.signed_amount > 0), 0) AS debits,
        -coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date >= :start
                 AND j.transaction_date < :end AND j.signed_amount < 0), 0) AS credits,
-       coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date < :end), 0) AS closing,
+       coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date < :end
+                AND (NOT j.is_pl OR j.transaction_date >= j.fy)), 0) AS closing,
        count(*) FILTER (WHERE j.transaction_date >= :start AND j.transaction_date < :end)
            AS lines
-  FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id
+  FROM j JOIN ledger.account acc ON acc.id = j.account_id
  WHERE j.entity_id = ANY(:p)
  GROUP BY acc.id, acc.account_code, acc.name, j.account_type
-HAVING coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date < :end), 0) <> 0
+HAVING coalesce(sum(j.signed_amount) FILTER (WHERE j.transaction_date < :end
+                AND (NOT j.is_pl OR j.transaction_date >= j.fy)), 0) <> 0
     OR count(*) FILTER (WHERE j.transaction_date >= :start AND j.transaction_date < :end) > 0
  ORDER BY acc.account_code, acc.name
 """
+)
+
+# Prior fiscal years' income less expense, shown as one equity line.
+RETAINED_SQL = (
+    _JOURNAL_FY
+    + """
+SELECT coalesce(sum(j.signed_amount), 0) FROM j
+ WHERE j.entity_id = ANY(:p) AND j.is_pl AND j.transaction_date < j.fy
+"""
+)
+
+
+def retained_row(d: Door, start: date) -> dict | None:
+    """Retained earnings from prior fiscal years, as a trial balance line, or None."""
+    amount = d.value(RETAINED_SQL, p=d.team_properties, start=start)
+    if not amount:
+        return None
+    return {
+        "id": None,
+        "code": None,
+        "name": "Retained earnings (prior years)",
+        "type": "EQUITY",
+        "opening": amount,
+        "debits": ZERO,
+        "credits": ZERO,
+        "closing": amount,
+        "lines": 0,
+    }
 
 
 @router.get("")
@@ -119,6 +169,9 @@ def accounts(request: Request, month: str | None = None):
         months = _months(d)
         m = _month(month, months[0] if months else None)
         rows = [dict(r) for r in d.rows(ACCOUNTS_SQL, p=d.team_properties, start=m, end=_next(m))]
+        retained = retained_row(d, m)
+        if retained:
+            rows.append(retained)
         groups: dict[str, list] = {}
         for r in rows:
             r["type_words"] = TYPE_WORDS.get(r["type"], r["type"])
