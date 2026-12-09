@@ -205,6 +205,8 @@ SELECT
   (SELECT count(*) FROM close.task t JOIN close.run r ON r.id = t.run_id
     WHERE r.entity_id = ANY(:p) AND r.state = 'in_progress'
       AND t.state = 'prepared') AS close_waiting,
+  (SELECT count(*) FROM ai.action x WHERE x.property_id = ANY(:p) AND x.status = 'drafted'
+      AND NOT EXISTS (SELECT 1 FROM ai.review r WHERE r.action_id = x.id)) AS ai_drafts,
   (SELECT count(*) FROM fairhousing.request r WHERE r.property_id = ANY(:p)
       AND r.status = 'open') AS accommodations
 """

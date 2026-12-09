@@ -1,4 +1,4 @@
-"""The written close procedure (decision 0054). One version at a time; a run records the
+"""The written close procedure (decision 0055). One version at a time; a run records the
 version it was opened under, so a change to the procedure never rewrites a past close.
 
 Each step names its phase, who prepares it (an agent's code, or None for a person's act),

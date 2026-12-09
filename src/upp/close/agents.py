@@ -1,10 +1,10 @@
-"""The close agents (decision 0054). Each prepares one task of the procedure and returns a
+"""The close agents (decision 0055). Each prepares one task of the procedure and returns a
 workpaper: what it computed, the difference, every exception, and whether it ties.
 
 An agent reads; it never posts, signs off, certifies or locks. Every figure comes from the
 one ledger and its subledgers, so these run without a model and on any data. Where words
 are wanted (a variance explained, a reconciling item described) the agent's workpaper is
-the context a model drafts from, through the AI foundation (decision 0054, second stage),
+the context a model drafts from, through the AI foundation (decision 0054) in the next stage,
 and a person approves, edits or discards the draft."""
 
 from __future__ import annotations

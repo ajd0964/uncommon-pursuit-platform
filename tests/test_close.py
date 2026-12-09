@@ -1,4 +1,4 @@
-"""Month-end and year-end close (decision 0054): agents prepare, a person signs off and
+"""Month-end and year-end close (decision 0055): agents prepare, a person signs off and
 certifies, and the database holds the lines (no agent sign-off, reviewer not the preparer,
 soft close takes only close adjustments, a locked month takes nothing, a year closes only
 when every month is locked, reopening needs a person and a reason). Synthetic community."""

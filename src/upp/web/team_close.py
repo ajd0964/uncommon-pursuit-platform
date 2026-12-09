@@ -1,4 +1,4 @@
-"""Month-End Close in the console (decision 0054): every entity's closes, and each close's
+"""Month-End Close in the console (decision 0055): every entity's closes, and each close's
 tasks in procedure order, the agents' workpapers, a person's sign-off, the soft close, close
 adjustments, variance explanations, certification and lock, and reopening with a reason."""
 

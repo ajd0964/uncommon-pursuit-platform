@@ -93,6 +93,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("acct.owner_statements", "VE"),
         ("pay.card", "V"),
         ("insight.*", "V"),
+        ("ai.review", "V"),
+        ("admin.ai", "V"),
         ("compliance.fair_housing", "V"),
     ),
     _r(
@@ -118,6 +120,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("pay.card", "V"),
         ("insight.*", "V"),
         ("admin.people", "V"),
+        ("ai.review", "VAE"),
+        ("admin.ai", "VE"),  # can switch AI off or stop it; switching on is the Principal's
         ("compliance.fair_housing", "V"),
         ("compliance.accommodations", "V"),
         ("compliance.intake", "VA"),
@@ -158,6 +162,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("insight.*", "V"),
         ("insight.surveys", "VAED"),
         ("insight.polls", "VAED"),
+        ("ai.review", "VAE"),
+        ("admin.ai", "VE"),  # can switch AI off or stop it; switching on is the Principal's
         # The General Manager keeps the accommodation log and carries each request to the
         # Principal and counsel; the decision is the Principal's (D02, decision 0053).
         ("compliance.fair_housing", "VAE"),
@@ -289,7 +295,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         "portfolio",
         "Owns the books across every entity: close, reconciliation, statements, controls.",
         ("acct.*", "VAED"),
-        # The year-end close is certified by the Principal (decision 0054 ruling 1).
+        # The year-end close is certified by the Principal (decision 0055 ruling 1).
         ("acct.year_end", "VA"),
         ("pay.*", "VAED"),
         ("portfolio.overview", "V"),

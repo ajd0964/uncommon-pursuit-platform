@@ -568,6 +568,6 @@
 .inst .rules p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
 .inst .rules p b { font-weight: 600; }
 
-/* Month-End Close (decision 0054): a variance explained in its own row. */
+/* Month-End Close (decision 0055): a variance explained in its own row. */
 .inst .inline-form { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
 .inst .inline-form .input { flex: 1; min-width: 0; }

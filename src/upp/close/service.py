@@ -1,4 +1,4 @@
-"""The close, end to end (decision 0054): open a run, let the agents prepare, a person signs
+"""The close, end to end (decision 0055): open a run, let the agents prepare, a person signs
 off each task, posts any close adjustment, explains each flagged variance, certifies, and
 the period locks. Reopening is a person's act with a reason.
 

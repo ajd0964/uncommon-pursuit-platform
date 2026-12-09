@@ -178,6 +178,7 @@ TREE: tuple[Section, ...] = (
             Entry("benchmarks", "Benchmarks", "/team/benchmarks", "benchmarks"),
             Entry("surveys", "Surveys", "/team/surveys", "surveys", "follow_ups", hide_zero=True),
             Entry("polls", "Polls", "/team/polls", "polls", "polls", hide_zero=True),
+            Entry("ai", "AI Drafts", "/team/ai", "ai", "ai_drafts", hide_zero=True),
         ),
     ),
 )
@@ -186,7 +187,10 @@ TREE = TREE + (
     Section(
         "admin",
         "Administration",
-        (Entry("roles", "Roles And Permissions", "/team/admin/roles", "roles"),),
+        (
+            Entry("roles", "Roles And Permissions", "/team/admin/roles", "roles"),
+            Entry("ai_controls", "AI Controls", "/team/ai/controls", "ai_controls"),
+        ),
     ),
 )
 
@@ -231,6 +235,8 @@ FEATURES = {
     "surveys": "insight.surveys",
     "polls": "insight.polls",
     "roles": "admin.roles",
+    "ai": "ai.review",
+    "ai_controls": "admin.ai",
 }
 
 SECTION_KEYS = frozenset(s.key for s in TREE)
