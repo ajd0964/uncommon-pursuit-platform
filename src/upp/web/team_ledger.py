@@ -301,7 +301,11 @@ def account(request: Request, account_id: int, month: str | None = None):
                 "total": households["total"],
                 "difference": acc["closing"] - households["total"],
             }
-        problems = d.value("SELECT count(*) FROM ledger.verify_chain()")
+        problems = d.value(
+            "SELECT count(*) FROM ledger.verify_chain(ARRAY(SELECT ledger_entity_id FROM "
+            "ledger.entity_book WHERE entity_id = ANY(:p)))",
+            p=d.team_properties,
+        )
         return page(
             request,
             "team/ledger_account.html",
@@ -382,8 +386,12 @@ ENTRY_LINES_SQL = """
 SELECT l.id, acc.id AS account_id, acc.account_code AS code, acc.name,
        l.entry_type::text AS side, l.amount, j.entity_id,
        c.seq, c.prev_digest, c.digest,
-       c.prev_digest = coalesce((SELECT p.digest FROM ledger.chain p WHERE p.seq = c.seq - 1),
-                                'GENESIS') AS linked
+       c.prev_digest = CASE WHEN c.entity_id IS NULL
+           THEN coalesce((SELECT p.digest FROM ledger.chain p
+                           WHERE p.entity_id IS NULL AND p.seq = c.seq - 1), 'GENESIS')
+           ELSE coalesce((SELECT p.digest FROM ledger.chain p WHERE p.entity_id = c.entity_id
+                             AND p.entity_seq = c.entity_seq - 1),
+                         ledger.shard_genesis(c.entity_id)) END AS linked
   FROM ledger.ledger l
   JOIN ledger.account acc ON acc.id = l.post_account_id
   JOIN ledger.journal_line j ON j.id = l.id
@@ -400,7 +408,7 @@ def entry(request: Request, transaction_id: int):
     with team_door(request) as d:
         t = d.row(
             "SELECT t.id, t.transaction_date AS at, t.transaction_no, t.narration, "
-            "t.reference, t.transaction_type::text AS ttype FROM ledger.transaction t "
+            "t.reference, t.transaction_type::text AS ttype, t.entity_id FROM ledger.transaction t "
             "WHERE t.id = :t",
             t=transaction_id,
         )
@@ -451,5 +459,9 @@ def entry(request: Request, transaction_id: int):
             source=source_of(t["narration"], payment is not None, charge is not None),
             shortcodes=_shortcodes(d),
             chain_ok=all(x["seq"] is not None and x["linked"] for x in lines)
-            and d.value("SELECT count(*) FROM ledger.verify_chain()") == 0,
+            and d.value(
+                "SELECT count(*) FROM ledger.verify_chain(ARRAY[CAST(:l AS integer)])",
+                l=t["entity_id"],
+            )
+            == 0,
         )

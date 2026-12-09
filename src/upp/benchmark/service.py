@@ -538,13 +538,16 @@ def _decisions(conn, property_id: uuid.UUID) -> dict[str, dict]:
 
 
 def variance(conn, property_id: uuid.UUID, *, today: date, unit_types: list[str],
-             peers: dict[str, list[Decimal]] | None = None) -> dict:  # fmt: skip
+             peers: dict[str, list[Decimal]] | None = None,
+             base: dict | None = None) -> dict:  # fmt: skip
     """The property against its benchmarks, metric by metric: our figure, the industry
     benchmark (typical and top quartile), the peer cohort median, the local market from the
     property's comps (decision 0035, occupancy and rent only), each gap, and what the
-    largest unfavorable gap is worth. `peers` is metric -> the peer properties' figures."""
+    largest unfavorable gap is worth. `peers` is metric -> the peer properties' figures;
+    `base` is the property's actuals where the caller has already measured them."""
     prof = _profile(conn, property_id)
-    base = actuals(conn, property_id, today=today, unit_types=unit_types)
+    if base is None:
+        base = actuals(conn, property_id, today=today, unit_types=unit_types)
     units = _band_of(conn, property_id, unit_types)
     band = M.size_band(units)
     rows = _readings_for(conn, prof["asset_class"], prof["region"])
@@ -666,21 +669,27 @@ def portfolio(conn, property_ids: list[uuid.UUID], *, today: date,
               unit_types: list[str]) -> dict:  # fmt: skip
     """Every property in view against its benchmarks, each measured against the others of
     its class as its peer cohort, and the portfolio's improvement list in rank order."""
-    figures = {}
-    classes = {}
+    figures, bases, classes = {}, {}, {}
     for pid in property_ids:
         classes[pid] = _profile(conn, pid)["asset_class"]
-        figures[pid] = actuals(conn, pid, today=today, unit_types=unit_types)["metrics"]
+        bases[pid] = actuals(conn, pid, today=today, unit_types=unit_types)
+        figures[pid] = bases[pid]["metrics"]
+    # Each class's figures, metric by metric, gathered once; a property's peers are its
+    # class less itself.
+    by_class: dict[str, dict[str, list[tuple[uuid.UUID, Decimal]]]] = {}
+    for pid in property_ids:
+        cls = by_class.setdefault(classes[pid], {})
+        for k, v in figures[pid].items():
+            if v["value"] is not None:
+                cls.setdefault(k, []).append((pid, v["value"]))
     out, all_suggestions = [], []
     for pid in property_ids:
-        peers: dict[str, list[Decimal]] = {}
-        for other in property_ids:
-            if other == pid or classes[other] != classes[pid]:
-                continue
-            for k, v in figures[other].items():
-                if v["value"] is not None:
-                    peers.setdefault(k, []).append(v["value"])
-        v = variance(conn, pid, today=today, unit_types=unit_types, peers=peers)
+        peers = {
+            k: [value for other, value in pairs if other != pid]
+            for k, pairs in by_class[classes[pid]].items()
+        }
+        # Each property is measured once (decision 0060), not again inside variance.
+        v = variance(conn, pid, today=today, unit_types=unit_types, peers=peers, base=bases[pid])
         out.append(v)
         for s in v["suggestions"]:
             all_suggestions.append({**s, "property": v["profile"]})
