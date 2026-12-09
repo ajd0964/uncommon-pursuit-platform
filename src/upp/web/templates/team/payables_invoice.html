@@ -16,6 +16,7 @@
 <section class="pcard flat">
   <header><h2>Where It Stands</h2><span class="mini">What to tell the vendor if they call</span></header>
   <p class="pbody">{{ stands }}</p>
+  {% if plan %}<p class="pbody mini"><b>Pay plan:</b> {{ plan.pay_on|day }} by {{ 'card' if plan.method == 'card' else 'ACH' }}{% if plan.discount %}, less {{ plan.discount|money }}{% endif %}. {{ plan.reason }}</p>{% endif %}
   <ol class="stages track">
     {% for k, at, who in track %}
     <li class="{% if at %}done{% elif b.status == k or (b.status == 'held' and b.held_from == k) %}now{% endif %}"><span class="n">{{ loop.index }}</span><span class="l">{{ words[k] }}</span>{% if at %}<span class="mini">{{ at|day('short') }}{% if who %} · {{ who }}{% endif %}</span>{% endif %}</li>

@@ -63,6 +63,7 @@ from upp.web import (
     team_unit_types,
     team_vendors,
     team_walks,
+    vendor_door,
 )
 from upp.web.core import (
     COOKIE,
@@ -180,6 +181,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_portfolio.router)
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)
+    app.include_router(vendor_door.router)
     app.include_router(team_payables.router)
     app.include_router(team_close.router)
     app.include_router(team_maintenance.router)

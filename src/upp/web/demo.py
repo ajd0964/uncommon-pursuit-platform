@@ -879,6 +879,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
     _parts(plain, ledger, prop)
     _amenities(plain, ledger, prop, homes, logins)
     _payables(plain, ledger, prop, jordan, morgan, now)
+    _vendor_contacts(plain, prop, jordan, now)
     return {"property": prop, "logins": logins}
 
 
@@ -2207,6 +2208,34 @@ def _maintenance(s: Session, prop, today: date) -> None:
 
 
 CONTROLLER = "morgan@kingsbrook.example"
+# People who act for vendors in the vendor portal (decision 0066). Invented.
+VENDOR_LOGINS = (
+    ("Demo Heating & Cooling", "Sam", "Ortiz", "sam@heatcool.example"),
+    ("Demo Electric LLC", "Riley", "Chen", "riley@demoelectric.example"),
+)
+
+
+def _vendor_contacts(plain: Engine, prop, jordan, now: datetime) -> None:
+    with Session(plain) as s:
+        for vendor, given, family, login in VENDOR_LOGINS:
+            vid = s.execute(
+                text(
+                    "SELECT v.id FROM service.vendor v JOIN identity.party p ON p.id = "
+                    "v.party_id WHERE p.organization_name = :n"
+                ),
+                {"n": vendor},
+            ).scalar_one()
+            person = create_person(s, given, family, registered_at=prop)
+            grant_role(s, person, "vendor_contact", prop, start=now - timedelta(days=30))
+            _account(s, person, login, "vendor_contact", prop)
+            s.execute(
+                text(
+                    "INSERT INTO service.vendor_contact (vendor_id, party_id, added_by_party, "
+                    "added_at) VALUES (:v, :p, :b, :t)"
+                ),
+                {"v": vid, "p": person, "b": jordan, "t": now - timedelta(days=30)},
+            )
+        s.commit()
 
 
 def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime) -> None:
@@ -2241,6 +2270,17 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
         odfi_name="Demonstration Bank",
         company_id="9000000001",
         company_name="KINGSBROOK EST",
+    )
+    # Treasury timing (decision 0067), invented figures: the operating cash earns 4% and one
+    # vendor offers 2/10 net 30, worth about 37% a year, so that discount is taken.
+    ap.set_treasury(ledger, prop, cash_yield_pct=Decimal("4.000"), card_reward_pct=Decimal("1.500"))
+    ap.set_terms(
+        ledger,
+        vendors["Demo Lawn & Snow"],
+        net_days=30,
+        network_enrolled=False,
+        discount_pct=Decimal("2.000"),
+        discount_days=10,
     )
     earlier = now - timedelta(days=10)
     for name, account in (
@@ -2291,12 +2331,13 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
         return b
 
     # A payment already made and cleared, and one waiting for approval.
-    entered("Demo Plumbing Co.", "DP-2211", "385.00", 26, "Main line repair, site 14")
+    # Each is paid on its last fee-free bank day (decision 0067): due three days ago.
+    entered("Demo Plumbing Co.", "DP-2211", "385.00", 33, "Main line repair, site 14")
     entered(
         "Demo Heating & Cooling",
         "HC-0918",
         "1240.00",
-        26,
+        33,
         "Clubhouse furnace service",
         account="Contract services",
         principal=True,
@@ -2311,12 +2352,12 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
     ap.approve_payment(ledger, paid_run, by_party=morgan, now=now - timedelta(days=4))
     ap.issue_payment(ledger, paid_run, by_party=morgan, now=now - timedelta(days=3))
     ap.mark_paid(ledger, paid_run, on=today - timedelta(days=2))
-    entered("Demo Plumbing Co.", "DP-2240", "212.50", 12, "Water heater valve, site 31")
+    entered("Demo Plumbing Co.", "DP-2240", "212.50", 18, "Water heater valve, site 31")
     entered(
         "Demo Heating & Cooling",
         "HC-0944",
         "460.00",
-        12,
+        18,
         "Pool heater inspection",
         account="Contract services",
     )
@@ -2894,6 +2935,8 @@ def main(argv: list[str] | None = None) -> int:
     print("  Team console:    jordan@kingsbrook.example")
     print(f"  Controller:      {CONTROLLER} (approves and issues vendor payments)")
     print(f"  Asset manager:   {ASSET_MANAGER} (all three communities)")
+    for vendor, _, _, login in VENDOR_LOGINS:
+        print(f"  Vendor portal, {vendor}: {login}")
     for login, h in result["logins"][:5]:
         print(f"  Resident, {h.code}: {login}")
     return 0

@@ -7,12 +7,14 @@ terms and verified bank account."""
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from sqlalchemy.exc import DBAPIError
 
+from upp.payables import portal
 from upp.payables import service as ap
 from upp.payables.bank import BankRefused
 from upp.payables.rails import RETURN_CODES
@@ -43,6 +45,12 @@ FLASHES.update(
             "Bank account on file. Someone else verifies it by calling the vendor at the number "
             "on the register.",
         ),
+        "ap_invited": (
+            "ok",
+            "Invitation sent. The link lets them set a password and an authenticator, once, "
+            "within seven days.",
+        ),
+        "ap_contact_ended": ("ok", "Contact ended. Their sign-in no longer works."),
         "ap_bank_verified": (
             "ok",
             "Verified. The account can be paid once the waiting period ends.",
@@ -72,6 +80,17 @@ def _money(raw: str | None) -> Decimal | None:
     except InvalidOperation:
         return None
     return v.quantize(Decimal("0.01")) if v > 0 else None
+
+
+def _pct(raw: str | None) -> Decimal | None:
+    """A percent typed as 2 or 2.0 or 2%; blank is none."""
+    raw = (raw or "").replace("%", "").strip()
+    if not raw:
+        return None
+    try:
+        return Decimal(raw).quantize(Decimal("0.001"))
+    except InvalidOperation as e:
+        raise ValueError("not a percent") from e
 
 
 def _day(raw: str | None) -> date | None:
@@ -156,6 +175,14 @@ def payables_page(request: Request, show: str = "open"):
             run_words=ap.RUN_WORDS,
             rail_words=ap.RAIL_WORDS,
             vendors=_vendors(d),
+            to_verify=d.rows(
+                "SELECT b.vendor_id, b.source, b.added_at, f.last4, p.organization_name AS name "
+                "FROM payables.vendor_bank b CROSS JOIN LATERAL vault.bank_facts(b.token) f "
+                "JOIN service.vendor v ON v.id = b.vendor_id "
+                "JOIN identity.party p ON p.id = v.party_id "
+                "WHERE b.retired_at IS NULL AND b.verified_at IS NULL ORDER BY b.added_at"
+            ),
+            sources=ap.SOURCES,
             problem=request.query_params.get("problem"),
         )
 
@@ -274,6 +301,9 @@ def invoice_page(request: Request, bill_id: uuid.UUID):
             track=track,
             words=ap.STATUS_WORDS,
             stands=ap.where_it_stands(conn, bill_id, today),
+            plan=ap.plan_for(conn, b, today)
+            if b["status"] in ("received", "approved", "entered")
+            else None,
             notices=notices,
             coding=ap.CODING,
             limit=limit,
@@ -384,9 +414,10 @@ def requests_page(request: Request, pay_on: str = ""):
         today = _today_for(d)
         props = properties(d)
         conn = d.session.connection()
-        when = _day(pay_on) or today + timedelta(days=1)
         o = ap.origination(conn, props[0]["id"]) if props else None
+        when = _day(pay_on) or (ap.next_pay_date(conn, props[0]["id"], today) if o else today)
         groups = ap.candidates(conn, props[0]["id"], when, o["rail"], ap.now_utc()) if o else []
+        cal = ap.calendar(conn, props[0]["id"], today) if o else []
         return page(
             request,
             "team/payables_requests.html",
@@ -397,10 +428,11 @@ def requests_page(request: Request, pay_on: str = ""):
             o=o,
             groups=groups,
             ready=sum(g["total"] for g in groups if not g["stop"]),
+            saved=sum(g["discount"] for g in groups if not g["stop"]),
+            calendar=cal,
             runs=ap.runs(conn, d.team_properties),
             run_words=ap.RUN_WORDS,
             rail_words=ap.RAIL_WORDS,
-            lead=ap.RUN_LEAD_DAYS,
             problem=request.query_params.get("problem"),
         )
 
@@ -603,6 +635,13 @@ async def save_settings(request: Request):
             network_customer_ref=clean("network_customer_ref"),
             actor=f"party:{party}",
         )
+        ap.set_treasury(
+            _ledger(request),
+            prop,
+            cash_yield_pct=_pct(form.get("cash_yield_pct")) or Decimal("0"),
+            card_reward_pct=_pct(form.get("card_reward_pct")) or Decimal("0"),
+            actor=f"party:{party}",
+        )
     except (ap.Refused, Exception):
         return go("/team/payables/settings?problem=settings")
     return go("/team/payables/settings", "ap_settings")
@@ -648,8 +687,56 @@ def vendor_banking(request: Request, vendor_id: uuid.UUID):
             bills=bills,
             words=ap.STATUS_WORDS,
             sources=ap.SOURCES,
+            contacts=portal.contacts(d.session, vendor_id),
+            authorization=d.row(
+                "SELECT a.* FROM payables.ach_authorization a WHERE a.bank_id = :b",
+                b=bank["id"],
+            )
+            if bank
+            else None,
             problem=request.query_params.get("problem"),
         )
+
+
+@router.post("/vendors/{vendor_id}/contacts")
+async def invite_contact(request: Request, vendor_id: uuid.UUID):
+    back = f"/team/payables/vendors/{vendor_id}"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _vendor_or_404(d, vendor_id)
+        try:
+            with d.session.begin_nested():
+                portal.invite_contact(
+                    d.session,
+                    vendor_id=vendor_id,
+                    given_name=form.get("given_name", ""),
+                    family_name=form.get("family_name", ""),
+                    email=form.get("email", ""),
+                    manages_payments=form.get("manages_payments") == "yes",
+                    by_party=d.party_id,
+                    now=ap.now_utc(),
+                    sender=sender(request),
+                    base_url=str(request.base_url).rstrip("/"),
+                )
+        except (portal.Refused, DBAPIError):
+            return go(back + "?problem=invite#portal")
+    return go(back + "#portal", "ap_invited")
+
+
+@router.post("/vendors/{vendor_id}/contacts/{contact_id}/end")
+async def end_contact(request: Request, vendor_id: uuid.UUID, contact_id: uuid.UUID):
+    back = f"/team/payables/vendors/{vendor_id}"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _vendor_or_404(d, vendor_id)
+        try:
+            with d.session.begin_nested():
+                portal.end_contact(
+                    d.session, contact_id, why=form.get("why", ""), by_party=d.party_id
+                )
+        except (portal.Refused, DBAPIError):
+            return go(back + "?problem=end#portal")
+    return go(back + "#portal", "ap_contact_ended")
 
 
 @router.post("/vendors/{vendor_id}/terms")
@@ -665,9 +752,13 @@ async def save_terms(request: Request, vendor_id: uuid.UUID):
             vendor_id,
             net_days=int(form.get("net_days", "30")),
             network_enrolled=form.get("network_enrolled") == "yes",
+            discount_pct=_pct(form.get("discount_pct")),
+            discount_days=int(form["discount_days"]) if form.get("discount_days") else None,
+            accepts_card=form.get("accepts_card") == "yes",
+            card_surcharge_pct=_pct(form.get("card_surcharge_pct")) or Decimal("0"),
             actor=f"party:{party}",
         )
-    except (ap.Refused, ValueError):
+    except (ap.Refused, ValueError, DBAPIError):
         return go(back + "?problem=terms")
     return go(back, "ap_terms")
 
