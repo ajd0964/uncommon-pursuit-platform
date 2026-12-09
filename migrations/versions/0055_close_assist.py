@@ -1,5 +1,5 @@
 """Close proposals: the bank matches the close computes and the variance explanations AI
-drafts, each accepted or discarded by a named person (decision 0059, AI register A25 and
+drafts, each accepted or discarded by a named person (decision 0060, AI register A25 and
 A27).
 
 - `close.proposal`: one row per proposal on a close task, append-only. A `match` names an
@@ -12,15 +12,15 @@ A27).
   owners and investors (D06 §06), so every draft passes the wording guard under its own
   surface rather than borrowing another's.
 
-Revision ID: 0054
-Revises: 0053
+Revision ID: 0055
+Revises: 0054
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0054"
-down_revision = "0053"
+revision = "0055"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 

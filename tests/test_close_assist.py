@@ -1,4 +1,4 @@
-"""Close proposals (decision 0059): the close proposes bank matches by readable rules (A25,
+"""Close proposals (decision 0060): the close proposes bank matches by readable rules (A25,
 AI explains where switched on) and AI drafts variance explanations (A27); a named person
 accepts, edits or discards each, and nothing changes the books or the reconciliation until
 they do. Names on the postings never reach the model. Synthetic community."""

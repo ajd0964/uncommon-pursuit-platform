@@ -1,4 +1,4 @@
-# 0059. Close proposals: computed bank matches and AI-drafted explanations, decided by a person
+# 0060. Close proposals: computed bank matches and AI-drafted explanations, decided by a person
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.

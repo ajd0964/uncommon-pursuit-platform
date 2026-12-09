@@ -46,7 +46,7 @@ SURFACES = (
     "amenity",
     "community",
     "criteria",
-    "report",  # close commentary read by owners and investors (decision 0059)
+    "report",  # close commentary read by owners and investors (decision 0060)
 )
 
 

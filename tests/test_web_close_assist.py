@@ -1,4 +1,4 @@
-"""Close proposals in the console (decision 0059): AI explanation drafts appear only when
+"""Close proposals in the console (decision 0060): AI explanation drafts appear only when
 the Principal has switched A27 on; the controller uses one, edited, and it becomes the
 controller's explanation; bank match proposals are offered on the bank task; the property
 manager sees them and cannot act. Synthetic community."""

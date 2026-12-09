@@ -1,7 +1,7 @@
 """Month-End Close in the console (decision 0057): every entity's closes, and each close's
 tasks in procedure order, the agents' workpapers, a person's sign-off, the soft close, close
 adjustments, variance explanations, certification and lock, and reopening with a reason.
-Proposals (decision 0059): computed bank matches with AI explanations (A25) and AI-drafted
+Proposals (decision 0060): computed bank matches with AI explanations (A25) and AI-drafted
 variance explanations (A27), each accepted, edited or discarded by a person."""
 
 from __future__ import annotations

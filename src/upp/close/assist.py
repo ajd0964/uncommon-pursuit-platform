@@ -1,4 +1,4 @@
-"""What the close proposes and a person decides (decision 0059; AI register A25 and A27).
+"""What the close proposes and a person decides (decision 0060; AI register A25 and A27).
 
 Two kinds of proposal sit on a close task, and neither changes the books or the
 reconciliation until a named person accepts it:
