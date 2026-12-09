@@ -1,0 +1,27 @@
+{% extends "team/base.html" %}
+{% block title %}Brief · {{ a.names }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/residents">Residents</a><span>/</span><a href="/team/residents/{{ a.id }}">{{ a.names or 'Household' }}</a><span>/</span><span aria-current="page">Brief</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Before You Speak · AI Brief</p>
+    <h1 class="serif">{{ a.names or 'Household' }}{% if a.site %} · Site {{ a.site }}{% endif %}</h1>
+    <p class="facts-line"><span>Read from this household's own record (D04 §03)</span><span>Every line shows where it came from</span><span>Nothing is kept on the household</span></p>
+  </div>
+  <a class="btn small quiet" href="/team/residents/{{ a.id }}">Back To The Household</a>
+</header>
+
+<div class="cols c-main-rail">
+  <section class="pcard flat">
+    <header><h2>The Brief</h2></header>
+    {% if got.lines %}
+    <ol class="shiftlog">{% for line, cites in got.lines %}<li><p>{{ line }}</p><p class="mini">From {% for n in cites %}<a href="{{ got.facts[n-1][1] or '#' }}">record {{ n }}</a>{{ ', ' if not loop.last }}{% endfor %}</p></li>{% endfor %}</ol>
+    {% else %}<p class="pbody mini">No line the brief gave could be traced to the record, so none is shown.</p>{% endif %}
+    {% if got.dropped %}<p class="pbody mini">{{ got.dropped }} line{{ '' if got.dropped == 1 else 's' }} that cited nothing on the record left out.</p>{% endif %}
+  </section>
+  <section class="pcard">
+    <header><h2>What It Read</h2><span class="mini">{{ got.facts|length }} records</span></header>
+    <ol class="pbody plain">{% for f, href in got.facts %}<li class="mini"><b>{{ loop.index }}.</b> {% if href %}<a href="{{ href }}">{{ f }}</a>{% else %}{{ f }}{% endif %}</li>{% endfor %}</ol>
+  </section>
+</div>
+{% endblock %}

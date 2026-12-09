@@ -403,6 +403,19 @@ def reach(people: list[dict]) -> dict:
     return found
 
 
+def _copilot(d: Door, property_id: uuid.UUID, agreement_id: uuid.UUID) -> dict:
+    """The brief card on the household (decision 0057): None hides it from a role without the
+    copilot; False shows it switched off here."""
+    if not d.can("ai.copilot", "V"):
+        return {"copilot_on": None, "brief": None}
+    from upp.ai import service as ai
+
+    return {
+        "copilot_on": ai.is_on(d.session, "A07", property_id) and d.can("ai.copilot", "A"),
+        "brief": ai.latest_answer(d.session, "A07", ("household", agreement_id)),
+    }
+
+
 def _agreement_or_404(d: Door, agreement_id: uuid.UUID) -> dict:
     a = d.row(RESIDENTS_SQL + " AND a.id = :a", props=d.team_properties, a=agreement_id)
     if a is None:
@@ -523,6 +536,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             documents=documents_for(d, agreement_id),
             deposit=deposit,
             requests=requests,
+            **_copilot(d, a["property_id"], agreement_id),
             moments=moments,
             welcome_due=a["status"] == "active"
             and a["activated_at"] is not None

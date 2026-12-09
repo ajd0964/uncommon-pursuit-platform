@@ -94,6 +94,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("pay.card", "V"),
         ("insight.*", "V"),
         ("ai.review", "V"),
+        ("ai.copilot", "V"),
         ("admin.ai", "V"),
         ("compliance.fair_housing", "V"),
     ),
@@ -121,6 +122,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("insight.*", "V"),
         ("admin.people", "V"),
         ("ai.review", "VAE"),
+        ("ai.copilot", "VA"),
         ("admin.ai", "VE"),  # can switch AI off or stop it; switching on is the Principal's
         ("compliance.fair_housing", "V"),
         ("compliance.accommodations", "V"),
@@ -162,6 +164,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("insight.surveys", "VAED"),
         ("insight.polls", "VAED"),
         ("ai.review", "VAE"),
+        ("ai.copilot", "VA"),
         ("admin.ai", "VE"),  # can switch AI off or stop it; switching on is the Principal's
         # The General Manager keeps the accommodation log and carries each request to the
         # Principal and counsel; the decision is the Principal's (D02, decision 0053).
@@ -192,6 +195,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("comms.inbox", "VAE"),
         ("comms.signatures", "V"),
         ("comms.chat", "VA"),
+        ("ai.copilot", "VA"),
         ("service.requests", "VA"),
         ("service.amenities", "VA"),
         ("pay.methods", "V"),
@@ -221,6 +225,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("comms.signatures", "V"),
         ("comms.chat", "VA"),
         ("comms.digest", "VA"),
+        ("ai.copilot", "VA"),
         ("portfolio.reviews", "V"),
         ("insight.polls", "VA"),
         ("pay.methods", "V"),

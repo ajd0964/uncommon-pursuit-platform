@@ -108,6 +108,18 @@
   </div>
 
   <aside class="colstack rail-first">
+    {% if copilot_on is not none %}
+    <section class="pcard" id="brief">
+      <header><h2>Before You Speak</h2><span class="sp"></span><span class="mini">AI brief</span></header>
+      <div class="pbody">
+        {% if brief %}<ul class="plain">{% for line, cites in brief.lines %}<li class="mini">{{ line }}</li>{% endfor %}</ul>
+        <p class="mini">Read {{ brief.created_at|day('short') }} at {{ brief.created_at|clock(tz) }}{% if brief.created_by %} for {{ brief.created_by }}{% endif %}.</p>{% endif %}
+        {% if copilot_on %}
+        <form method="post" action="/team/residents/{{ a.id }}/brief">{% include "team/_csrf.html" %}<button class="btn small quiet" type="submit">{{ 'Brief Me Again' if brief else 'Brief Me' }}</button></form>
+        {% else %}<p class="mini">The brief is switched off at this community (AI Controls).</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
     <section class="pcard">
       <header><h2>Balance</h2><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">Statement</a></header>
       <div class="pbody">
