@@ -1,4 +1,4 @@
-"""Read a canon document (.docx) into its passages, word for word (decision 0068).
+"""Read a canon document (.docx) into its passages, word for word (decision 0071).
 
 The canon is written in Word with a fixed set of paragraph styles: a title block
 (TitleSuperscript, Title, Subtitle, TitleBlockText), then sections opened by a

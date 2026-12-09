@@ -120,6 +120,8 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
             "compliance.fair_housing",
             "compliance.accommodations",
             "compliance.intake",
+            "experience.delivery",
+            "admin.canon",
         ),
     ),
     "API-10": (

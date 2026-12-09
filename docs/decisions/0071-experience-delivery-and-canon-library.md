@@ -1,4 +1,4 @@
-# 0068. Experience Delivery and the Canon Library: the canon's own words, never a paraphrase
+# 0071. Experience Delivery and the Canon Library: the canon's own words, never a paraphrase
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -13,7 +13,7 @@ Trace: D01 (Our Conviction, the foundational declaration); D02 §02 (the Credo a
 
 ## Decision
 
-1. **The canon library** (migration 0063, schema `canon`).
+1. **The canon library** (migration 0067, schema `canon`).
    - `canon.document` holds one row per document version: code, version, date, the title block, the source file name and its SHA-256.
    - `canon.passage` holds every paragraph of that version in order, with its section, the headings above it and its style.
    - Both tables are append-only. A new version is a new row, and the current version is the highest one loaded (`canon.current`). Earlier versions stay readable.
@@ -38,6 +38,7 @@ Trace: D01 (Our Conviction, the foundational declaration); D02 §02 (the Credo a
 6. **Traces** (`upp.canon.experience.TRACES`) link each Standard and Signature to catalog features. Each trace names the canon passage that makes the link, and the page links to it.
 7. **Canon Library** (`/team/experience/canon`) offers Postgres full-text search over the current versions, the document list with each file's fingerprint, and a reader for every version with section anchors (`#p<ordinal>`).
    - `upp.canon.store.search` and `cite` are the citation interface for the team copilot.
+8. **The API.** `experience.delivery` and `admin.canon` join the API plan under API-9 (Administration, AI and fair housing, decision 0069), so the read-only library reaches the API with the copilot it serves. Loading stays the Principal's alone there too.
 
 ## Rulings held for the owner's veto
 

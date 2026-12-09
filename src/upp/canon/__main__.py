@@ -2,7 +2,7 @@
 
 Reads only the folder's own .docx files (never a subfolder, so never Archive or a reference
 edition), loads each one that is not loaded yet, and prints what happened to every file. The
-folder is only read. Decision 0068."""
+folder is only read. Decision 0071."""
 
 from __future__ import annotations
 
