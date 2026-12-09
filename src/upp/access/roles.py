@@ -60,6 +60,10 @@ def _match(pattern: str, door: str) -> list[Feature]:
 
 
 def _r(key, name, door, scope, summary, *grants, focus=()):
+    # Every team role reads the Experience Delivery page: the primary mission is the
+    # delivery of the experience (decision 0063). A role can still remove it with "-".
+    if door == "team":
+        grants = (("experience.delivery", "V"), *grants)
     return RoleTemplate(key, name, door, scope, summary, tuple(grants), tuple(focus))
 
 
@@ -376,6 +380,8 @@ ROLES: tuple[RoleTemplate, ...] = (
         "portfolio",
         "Roles, people, access and entities. Reads nothing else.",
         ("admin.*", "VAED"),
+        # Which canon the platform holds is the Principal's alone (decision 0063).
+        ("admin.canon", "-"),
         ("insight.activity", "V"),
         focus=("Administration",),
     ),

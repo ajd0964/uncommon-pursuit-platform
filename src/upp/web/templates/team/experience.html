@@ -1,0 +1,105 @@
+{% extends "team/base.html" %}
+{% block title %}Experience Delivery · The Uncommon Pursuit{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><span>The Uncommon Pursuit</span><span>/</span><span aria-current="page">Experience Delivery</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">The Uncommon Pursuit · The Primary Mission</p>
+    <h1 class="serif">Experience Delivery</h1>
+    <p class="facts-line"><span>The canon's own words, never a paraphrase</span>{% if d02 %}<span>From <b>{{ d02.code }} v{{ d02.version }}</b>, {{ d02.dated|day('short') }}</span>{% endif %}{% if d01 %}<span><b>{{ d01.code }} v{{ d01.version }}</b>, {{ d01.dated|day('short') }}</span>{% endif %}<span>Each feature linked to the passage it serves</span></p>
+  </div>
+  <div class="actions"><a class="btn small quiet" href="/team/experience/canon">Canon Library</a></div>
+</header>
+
+{% if not loaded %}
+<section class="pcard flat">
+  <header><h2>The Canon Is Not Loaded Yet</h2></header>
+  <div class="pbody">
+    <p>This page shows only the canon's own words, read from the governing documents at the Artifacts root. None are loaded, so nothing is shown.</p>
+    {% if can_load %}<p class="mini"><a href="/team/experience/canon">Load the canon documents</a> from the Artifacts root.</p>{% else %}<p class="mini">The Principal loads the canon documents in the Canon Library.</p>{% endif %}
+  </div>
+</section>
+{% else %}
+
+<section class="kpis k4" aria-label="Delivery coverage">
+  <div class="kpi"><p class="eyebrow">The Seven Standards</p><p class="v">{{ standards|selectattr('live')|list|length }} <span class="of">/ 7</span></p><p class="d">Delivered by at least one live feature</p></div>
+  <div class="kpi"><p class="eyebrow">The Five Emotional Signatures</p><p class="v">{{ signatures|selectattr('live')|list|length }} <span class="of">/ 5</span></p><p class="d">Evidenced by at least one live feature</p></div>
+  <div class="kpi"><p class="eyebrow">Audiences</p><p class="v">{{ audiences|selectattr('live')|list|length }} <span class="of">/ {{ audiences|length }}</span></p><p class="d">With a live feature of their own</p></div>
+  <div class="kpi"><p class="eyebrow">Canon Documents</p><p class="v">{{ docs|length }}</p><p class="d">Current versions loaded, read-only</p></div>
+</section>
+
+<div class="cols c2">
+  <section class="pcard">
+    <header><h2>Our Purpose</h2><span class="mini">The Credo Card</span></header>
+    <div class="pbody">{% with ws=purpose, missing="Our Purpose (D02 §02)" %}{% include "team/_canon_words.html" %}{% endwith %}</div>
+  </section>
+  <section class="pcard">
+    <header><h2>Our Promise</h2><span class="mini">The Credo Card</span></header>
+    <div class="pbody">{% with ws=promise, missing="Our Promise (D02 §02)" %}{% include "team/_canon_words.html" %}{% endwith %}</div>
+  </section>
+</div>
+
+<h2 class="xd-head" id="standards">The Seven Standards</h2>
+<div class="xd-grid">
+  {% for s in standards %}
+  <section class="pcard xd" id="{{ s.key }}">
+    <header><span class="xd-n">S{{ s.number }}</span><h2>{{ s.name }}</h2><span class="sp"></span><span class="mini">{{ s.live }} live</span></header>
+    <div class="pbody">
+      {% with ws=s.words, missing=s.name ~ " (D02 §02)" %}{% include "team/_canon_words.html" %}{% endwith %}
+      {% if s.practice %}<p class="eyebrow xd-sub">In Practice</p><div class="canon-words small"><p>{{ s.practice[0].body }}</p></div>{% endif %}
+      <p class="eyebrow xd-sub">Delivered By</p>
+      {% with feats=s.features %}{% include "team/_delivered_by.html" %}{% endwith %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<h2 class="xd-head" id="signatures">The Five Emotional Signatures</h2>
+<div class="xd-grid">
+  {% for s in signatures %}
+  <section class="pcard xd" id="{{ s.key }}">
+    <header><span class="xd-n">{{ s.number }}</span><h2>{{ s.name }}</h2><span class="sp"></span><span class="mini">{{ s.live }} live</span></header>
+    <div class="pbody">
+      {% with ws=s.words, missing=s.name ~ " (D02 §21)" %}{% include "team/_canon_words.html" %}{% endwith %}
+      <p class="eyebrow xd-sub">Evidenced By</p>
+      {% with feats=s.features %}{% include "team/_delivered_by.html" %}{% endwith %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<h2 class="xd-head" id="audiences">Every Person</h2>
+<div class="xd-grid three">
+  {% for a in audiences %}
+  <section class="pcard xd" id="audience-{{ a.key }}">
+    <header><h2>{{ a.name }}</h2><span class="sp"></span>{% if a.documents %}<span class="mini">{{ a.documents|length }} canon {{ 'document' if a.documents|length == 1 else 'documents' }}</span>{% else %}<span class="pill attn">No Canon Document</span>{% endif %}</header>
+    <div class="pbody">
+      {% if a.feelings %}<div class="canon-words">{% for w in a.feelings %}<p>{{ w.body }}</p>{% endfor %}</div><p class="cite"><a href="{{ a.feelings[0].href }}">{{ a.feelings[0].where }} · Our Conviction</a></p>{% endif %}
+      {% if a.gap %}<p class="mini">{{ a.gap }}</p>{% endif %}
+      {% if a.documents %}
+      <p class="eyebrow xd-sub">Governed By</p>
+      <ul class="govdocs">
+        {% for key, doc in a.documents %}
+        <li>{% if doc %}<a href="/team/experience/canon/{{ key }}"><b>{{ doc.code }}</b> {{ doc.title|canon_title }}</a> <span class="mini">v{{ doc.version }}</span>{% if doc.purpose %}<p class="mini">{{ doc.purpose }}</p>{% endif %}{% else %}<b>{{ key.split('_')[0] }}</b> <span class="mini">not loaded</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="eyebrow xd-sub">On The Platform</p>
+      <p class="mini">{{ a.live }} live · {{ a.features|selectattr('status', 'equalto', 'partial')|list|length }} partial · {{ a.features|selectattr('status', 'equalto', 'planned')|list|length }} planned</p>
+      {% with feats=a.features %}{% include "team/_delivered_by.html" %}{% endwith %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="pcard band-quiet">
+  <header><h2>The Daily Affirmation</h2><span class="mini">The back of the Credo Card</span></header>
+  <div class="pbody">{% with ws=affirmation, missing="The Daily Affirmation (D02 §02)" %}{% include "team/_canon_words.html" %}{% endwith %}</div>
+</section>
+
+<section class="pcard" id="conviction">
+  <header><h2>Our Conviction</h2><span class="mini">The foundational declaration</span></header>
+  <div class="pbody reading">{% with ws=definition, missing="Our Conviction (D01)" %}{% include "team/_canon_words.html" %}{% endwith %}</div>
+</section>
+{% endif %}
+{% endblock %}

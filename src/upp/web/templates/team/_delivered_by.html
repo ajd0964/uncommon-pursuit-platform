@@ -1,0 +1,15 @@
+{# The features that deliver a concept, with their state on main and the canon passage that
+   makes each link. Pass `feats`. #}
+{% if feats %}
+<ul class="delivered">
+  {% for f in feats %}
+  <li>
+    {% if f.route and f.status != 'planned' %}<a class="fname" href="{{ f.route }}">{{ f.name }}</a>{% else %}<span class="fname">{{ f.name }}</span>{% endif %}
+    {% if f.status == 'live' %}<span class="pill ok">Live</span>{% elif f.status == 'partial' %}<span class="pill attn">Partial</span>{% else %}<span class="pill">Planned</span>{% endif %}
+    {% if f.basis is defined and f.basis %}<a class="why" href="{{ f.basis.href }}" title="The canon passage behind this link">{{ f.basis.where }}</a>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="mini">No feature delivers this yet.</p>
+{% endif %}

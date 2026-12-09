@@ -52,6 +52,19 @@ def _f(key, module, name, door, functions, status, actions, delete_means="", rou
 T, R, G, OW, IN, V = DOORS
 
 FEATURES: tuple[Feature, ...] = (
+    # The Uncommon Pursuit -------------------------------------------------------------------
+    # The primary mission is the delivery of the experience (owner, 2026-12-09). The page
+    # shows the canon's own words and the features that deliver each (decision 0063).
+    _f(
+        "experience.delivery",
+        "The Uncommon Pursuit",
+        "Experience Delivery",
+        T,
+        "F10.02 F11.03",
+        "live",
+        "V",
+        route="/team/experience",
+    ),
     # Portfolio ----------------------------------------------------------------------------
     _f(
         "portfolio.overview",
@@ -797,6 +810,16 @@ FEATURES: tuple[Feature, ...] = (
         route="/team/ai/controls",
     ),
     _f(
+        "admin.canon",
+        "Administration",
+        "Load Canon Documents",
+        T,
+        "F10.02",
+        "live",
+        "VA",
+        route="/team/experience/canon",
+    ),
+    _f(
         "admin.entities", "Administration", "Entities And Shortcodes", T, "F01.02", "partial", "VAE"
     ),
     # Compliance: built by the fair housing PR (decision 0053).
@@ -1017,6 +1040,8 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
 # search, the scope selector, documents and photos) are open to every team member; the
 # records behind them stay under row-level security.
 GUARDS: tuple[tuple[str, str], ...] = (
+    (r"^/team/experience/canon/load", "admin.canon"),
+    (r"^/team/experience", "experience.delivery"),
     (r"^/team/admin/roles", "admin.roles"),
     (r"^/team/ask", "ai.copilot"),
     (r"^/team/ai/controls", "admin.ai"),

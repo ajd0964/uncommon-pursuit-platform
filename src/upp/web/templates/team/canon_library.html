@@ -1,0 +1,77 @@
+{% extends "team/base.html" %}
+{% block title %}Canon Library · The Uncommon Pursuit{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/experience">Experience Delivery</a><span>/</span><span aria-current="page">Canon Library</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">The Uncommon Pursuit · The Canon</p>
+    <h1 class="serif">Canon Library</h1>
+    <p class="facts-line"><span>The governing documents from the Artifacts root</span><span>Read-only, word for word</span><span>Every version kept with the file it came from</span></p>
+  </div>
+</header>
+
+{% if results %}
+<section class="pcard flat" aria-live="polite">
+  <header><h2>What Was Loaded</h2><span class="mini">{{ results|selectattr('status', 'equalto', 'loaded')|list|length }} of {{ results|length }}</span></header>
+  <div class="tscroll"><table class="t compact">
+    <thead><tr><th>File</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody>{% for r in results %}<tr><td>{{ r.filename }}</td><td>{% if r.status == 'loaded' %}<span class="pill ok">Loaded</span>{% elif r.status == 'already' %}<span class="pill">Already Loaded</span>{% else %}<span class="pill attn">Refused</span>{% endif %}</td><td class="wrap">{{ r.message }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Search The Canon</h2><span class="mini">Current versions only</span></header>
+  <div class="pbody">
+    <form method="get" action="/team/experience/canon" role="search">
+      <label class="field"><span class="label">Words To Find</span><input class="input" type="search" name="q" value="{{ canon_q }}" maxlength="200" placeholder="Recovery Sequence, security deposit, first thirty days"></label>
+      <div class="field"><button class="btn small" type="submit">Search</button></div>
+    </form>
+  </div>
+  {% if canon_q %}
+  {% if hits %}
+  <ol class="hits">
+    {% for h in hits %}
+    <li><a class="cite" href="{{ h.href }}">{{ h.where }}{% if h.section_title %} · {{ h.section_title }}{% endif %}{% if h.heading and h.heading != h.section_title %} · {{ h.heading }}{% endif %}</a><p>{{ h.excerpt|marked }}</p></li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="pbody mini">No passage of the loaded canon holds those words.</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Documents</h2><span class="mini">{{ docs|length }} current</span></header>
+  {% if docs %}
+  <div class="tscroll"><table class="t compact">
+    <thead><tr><th>Document</th><th>Title</th><th class="r">Version</th><th>Dated</th><th class="r">Passages</th><th>Loaded</th><th>File Fingerprint</th></tr></thead>
+    <tbody>
+      {% for d in docs %}
+      <tr>
+        <td><a class="n" href="/team/experience/canon/{{ d.doc_key }}">{{ d.code }}</a></td>
+        <td class="wrap">{{ d.title|canon_title }}{% if d.tagline %} <span class="mini">· {{ d.tagline }}</span>{% endif %}</td>
+        <td class="r">v{{ d.version }}{% if d.versions > 1 %} <span class="mini">({{ d.versions }} kept)</span>{% endif %}</td>
+        <td>{{ d.dated|day('short') }}</td>
+        <td class="r">{{ d.passages }}</td>
+        <td>{{ d.loaded_at|day('short') }} <span class="mini">{{ d.loaded_by or '' }}</span></td>
+        <td><code title="SHA-256 of {{ d.source_name }}">{{ d.source_sha256[:12] }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No canon document is loaded yet.</p>{% endif %}
+</section>
+
+{% if can_load %}
+<section class="pcard flat">
+  <header><h2>Load Canon Documents</h2><span class="mini">Principal</span></header>
+  <div class="pbody">
+    <form method="post" action="/team/experience/canon/load" enctype="multipart/form-data">
+      {% include "team/_csrf.html" %}
+      <label class="field"><span class="label">Word Files From The Artifacts Root</span><input class="input" type="file" name="files" accept=".docx" multiple required></label>
+      <p class="mini">Only files named as canon documents are taken (D02_UncommonPursuitPlaybook_2026-08-29_v157.docx). A draft, an older version than the one loaded, or a changed file under a version number already loaded is refused. Nothing loaded is ever changed or removed; a new version is kept beside the old.</p>
+      <div class="field"><button class="btn small" type="submit">Load</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
