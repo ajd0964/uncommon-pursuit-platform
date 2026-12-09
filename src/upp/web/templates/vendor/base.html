@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block door %}portal{% endblock %}
+{% block body %}
+<header class="topbar"><a class="mark" href="/vendor?v={{ v.vendor_id }}"><b>{{ v.name }}</b><span>Vendor Portal · {{ v.property_name }}</span></a></header>
+<nav class="tabbar" aria-label="Vendor portal">
+  <a href="/vendor?v={{ v.vendor_id }}" {% if nav == 'home' %}aria-current="page"{% endif %}>Payments</a>
+  <a href="/vendor/direct-deposit?v={{ v.vendor_id }}" {% if nav == 'deposit' %}aria-current="page"{% endif %}>Direct Deposit</a>
+</nav>
+<div class="shell">
+  <main id="main" class="page">
+    {% include "_flash.html" %}
+    {% block main %}{% endblock %}
+    {% if vendors|length > 1 %}<p class="muted small u-mt-24px">You also act for {% for o in vendors if o.vendor_id != v.vendor_id %}<a href="/vendor?v={{ o.vendor_id }}">{{ o.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+    <form class="u-mt-24px" method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="btn quiet block" type="submit">Sign out</button></form>
+  </main>
+</div>
+{% endblock %}

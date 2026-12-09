@@ -14,7 +14,9 @@
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'receive' %}An invoice needs its vendor, its number, its date and an amount above zero.{% elif problem == 'already' %}That invoice number is already received from this vendor. The same invoice is never entered twice.{% else %}That could not be done. Please check the invoice and try again.{% endif %}</p>{% endif %}
 
-<section class="kpis k4" aria-label="Payables figures">
+<section class="kpis k6" aria-label="Payables figures">
+  <div class="kpi"><p class="eyebrow">Early-Pay Discounts Taken</p><p class="v">{{ m.discounts_taken|money }}</p><p class="d">Taken only when worth more than cash earns</p></div>
+  <div class="kpi"><p class="eyebrow">Late Fees And Finance Charges</p><p class="v">{{ m.late_charges|money }}</p><p class="d">Target: none, ever</p></div>
   <div class="kpi"><p class="eyebrow">Waiting For Approval</p><p class="v">{{ m.waiting }}</p><p class="d">Received, not yet approved</p></div>
   <div class="kpi"><p class="eyebrow">Past Due</p><p class="v">{{ m.past_due }}</p><p class="d">{{ m.due_soon }} more due within 7 days</p></div>
   <div class="kpi"><p class="eyebrow">Acknowledged In 48 Hours</p><p class="v">{{ m.acknowledged_pct if m.acknowledged_pct is not none else '—' }}{% if m.acknowledged_pct is not none %}%{% endif %}</p><p class="d">D07 §06 standard: every invoice</p></div>
@@ -28,6 +30,14 @@
   </ol>
 </section>
 
+{% if to_verify %}
+<section class="pcard flat u-mb-20px">
+  <header><h2>Bank Accounts Waiting For A Call</h2><span class="mini">Call the number on the vendor register, never one given with the change</span></header>
+  <table class="t"><thead><tr><th>Vendor</th><th>Account</th><th>Arrived</th><th></th></tr></thead><tbody>
+  {% for b in to_verify %}<tr><td>{{ b.name }}</td><td>Ending {{ b.last4 }}</td><td>{{ sources[b.source] }} · {{ b.added_at|day('short') }}</td><td class="r"><a class="link small" href="/team/payables/vendors/{{ b.vendor_id }}#bank">Verify</a></td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
 <nav class="rtabs" aria-label="Show">
   <a href="/team/payables?show=open" {% if show == 'open' %}aria-current="page"{% endif %}>Open ({{ counts.open }})</a>
   <a href="/team/payables?show=held" {% if show == 'held' %}aria-current="page"{% endif %}>Held ({{ counts.held }})</a>

@@ -22,6 +22,10 @@
     <label class="field"><span class="label">Company identification</span><input class="input mono" name="company_id" value="{{ (o.company_id or '')|trim if o else '' }}" maxlength="10"><span class="hint">Assigned by the bank</span></label>
     <label class="field"><span class="label">Company name on the file</span><input class="input" name="company_name" value="{{ o.company_name if o and o.company_name else '' }}" maxlength="16"></label>
     <label class="field"><span class="label">Network customer reference</span><input class="input" name="network_customer_ref" value="{{ o.network_customer_ref if o and o.network_customer_ref else '' }}"></label>
+    <h3 class="field span">Treasury</h3>
+    <label class="field"><span class="label">Cash earns (% a year)</span><input class="input" name="cash_yield_pct" inputmode="decimal" value="{{ o.cash_yield_pct|float if o else '0' }}"><span class="hint">The rate on the interest-bearing account. An early-pay discount is taken only when it is worth more than this.</span></label>
+    <label class="field"><span class="label">Card reward (%)</span><input class="input" name="card_reward_pct" inputmode="decimal" value="{{ o.card_reward_pct|float if o else '0' }}"><span class="hint">A card is recommended only where the vendor's surcharge is zero.</span></label>
+    <p class="field span mini">Card program: {% if o and o.card_program %}<b>{{ o.card_program }}</b>{% else %}none connected. A card program is connected only after the Principal authorizes it; until then every payment goes by ACH.{% endif %}</p>
     <div class="field span"><button class="btn small" type="submit">Save</button></div>
   </form>
 </section>

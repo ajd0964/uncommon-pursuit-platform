@@ -1,0 +1,28 @@
+{% extends "vendor/base.html" %}
+{% block title %}Direct Deposit · {{ v.name }}{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Direct Deposit</h1><p class="muted u-mt-4px">Be paid straight to your bank, with no check to wait for.</p></header>
+{% if not v.manages_payments %}
+<p class="note guidance">Only someone at {{ v.name }} who manages payments can set this up. Ask the community office to add you.</p>
+{% else %}
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ {'match': 'The two account numbers do not match.', 'agree': 'Please agree to the authorization below to be paid by direct deposit.', 'manage': 'Only someone who manages payments can set this up.'}.get(problem, 'Please check the routing number (nine digits), the account number (4 to 17 digits) and the name on the account.') }}</p>{% endif %}
+{% if bank %}<p class="muted u-mb-12px">On file now: {{ bank.account_type }} account ending {{ bank.last4 }}. A new account replaces it once we have confirmed it with you.</p>{% endif %}
+<form method="post" action="/vendor/direct-deposit?v={{ v.vendor_id }}" class="stack-lg" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <div>
+    <label class="field"><span class="label">Name on the account</span><input class="input" name="holder_name" value="{{ v.name }}" required></label>
+    <label class="field"><span class="label">Routing number</span><input class="input num" name="routing" inputmode="numeric" maxlength="9" pattern="[0-9]{9}" required></label>
+    <label class="field"><span class="label">Account number</span><input class="input num" name="account" inputmode="numeric" maxlength="17" required></label>
+    <label class="field"><span class="label">Account number again</span><input class="input num" name="account_confirm" inputmode="numeric" maxlength="17" required></label>
+    <label class="field"><span class="label">Account type</span><select class="input" name="account_type"><option value="checking">Checking</option><option value="savings">Savings</option></select></label>
+  </div>
+  <div class="card">
+    <h2 class="u-mb-6px">Authorization</h2>
+    <p class="small">{{ wording }}</p>
+    <label class="check u-mt-12px"><input type="checkbox" name="agree" value="yes" required> I agree, for {{ v.name }}</label>
+  </div>
+  <p class="muted small">Before we use a new account, we call {{ v.name }} at the number we already have on file to confirm it, and we wait three days after that call. We never ask for bank details by email or text.</p>
+  <button class="btn block" type="submit">Save Bank Account</button>
+</form>
+{% endif %}
+{% endblock %}
