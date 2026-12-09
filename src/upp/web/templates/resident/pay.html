@@ -1,50 +1,50 @@
 {% extends "resident/base.html" %}
-{% block title %}Pay{% endblock %}
+{% block title %}{{ _('Pay') }}{% endblock %}
 {% block main %}
-<header class="u-mb-24px"><h1>Pay</h1></header>
+<header class="u-mb-24px"><h1>{{ _('Pay') }}</h1></header>
 {% if not home or home.balance <= 0 %}
-<div class="card quiet"><p class="figure-sm">You're all paid up.</p>{% if home and home.balance < 0 %}<p class="muted u-mt-6px">A credit of {{ (-home.balance)|money }} will be applied to your next charges.</p>{% endif %}</div>
-<p class="u-mt-20px"><a class="link" href="/account">See your account history</a></p>
+<div class="card quiet"><p class="figure-sm">{{ _("You're all paid up.") }}</p>{% if home and home.balance < 0 %}<p class="muted u-mt-6px">{{ _('A credit of %(amount)s will be applied to your next charges.', amount=(-home.balance)|money) }}</p>{% endif %}</div>
+<p class="u-mt-20px"><a class="link" href="/account">{{ _("See your account history") }}</a></p>
 {% else %}
 <form method="post" action="/pay" class="stack-lg">
   <input type="hidden" name="csrf" value="{{ me.csrf }}">
   <div class="card">
-    <p class="eyebrow">Amount</p>
+    <p class="eyebrow">{{ _("Amount") }}</p>
     <p class="figure num u-mt-8px">{{ home.balance|money }}</p>
-    <p class="muted small u-mt-6px">{% if due %}Due {{ due.due_on|day('short') }} · {% endif %}{{ home.community }}, home site {{ home.home_site }}</p>
+    <p class="muted small u-mt-6px">{% if due %}{{ _('Due %(date)s', date=due.due_on|day('short')) }} · {% endif %}{{ _('%(community)s, home site %(site)s', community=home.community, site=home.home_site) }}</p>
     <input type="hidden" name="amount" value="{{ '%.2f'|format(home.balance) }}">
   </div>
   {% if demo %}
   {% if problem %}<p class="note guidance" role="alert">{{ problem }}</p>{% endif %}
   <fieldset class="choices">
-    <legend class="eyebrow">Pay with</legend>
-    {% for k, l in ways %}<label class="choice"><input type="radio" name="method" value="{{ k }}"{% if (chosen or 'ach') == k %} checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}
+    <legend class="eyebrow">{{ _("Pay with") }}</legend>
+    {% for k, l in ways %}<label class="choice"><input type="radio" name="method" value="{{ k }}"{% if (chosen or 'ach') == k %} checked{% endif %}><span><b>{{ _(l) }}</b></span></label>{% endfor %}
   </fieldset>
   <fieldset class="choices cardbox">
-    <legend class="eyebrow">Card</legend>
-    {% for c in cards %}<label class="choice"><input type="radio" name="card" value="{{ c.token }}"{% if loop.first %} checked{% endif %}><span><b>{{ c.brand }} ending {{ c.last4 }}</b> <span class="muted small">expires {{ '%02d'|format(c.exp_month) }}/{{ c.exp_year % 100 }}</span></span></label>{% endfor %}
-    <label class="choice"><input type="radio" name="card" value="new"{% if not cards %} checked{% endif %}><span><b>{{ 'A new card' if cards else 'Card details' }}</b></span></label>
+    <legend class="eyebrow">{{ _("Card") }}</legend>
+    {% for c in cards %}<label class="choice"><input type="radio" name="card" value="{{ c.token }}"{% if loop.first %} checked{% endif %}><span><b>{{ _('%(brand)s ending %(last4)s', brand=c.brand, last4=c.last4) }}</b> <span class="muted small">{{ _('expires %(month)s/%(year)s', month='%02d'|format(c.exp_month), year=c.exp_year % 100) }}</span></span></label>{% endfor %}
+    <label class="choice"><input type="radio" name="card" value="new"{% if not cards %} checked{% endif %}><span><b>{{ _('A new card') if cards else _('Card details') }}</b></span></label>
     <div class="newcard">
-      <label class="field"><span class="label">Card number</span><input class="input num" name="card_number" inputmode="numeric" autocomplete="cc-number" maxlength="23" placeholder="1234 5678 9012 3456"></label>
+      <label class="field"><span class="label">{{ _("Card number") }}</span><input class="input num" name="card_number" inputmode="numeric" autocomplete="cc-number" maxlength="23" placeholder="1234 5678 9012 3456"></label>
       <div class="row2">
-        <label class="field"><span class="label">Expires</span><input class="input num" name="exp" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="MM/YY"></label>
-        <label class="field"><span class="label">Security code</span><input class="input num" name="cvc" inputmode="numeric" autocomplete="cc-csc" maxlength="4" placeholder="3 or 4 digits"></label>
+        <label class="field"><span class="label">{{ _("Expires") }}</span><input class="input num" name="exp" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="MM/YY"></label>
+        <label class="field"><span class="label">{{ _("Security code") }}</span><input class="input num" name="cvc" inputmode="numeric" autocomplete="cc-csc" maxlength="4" placeholder="{{ _('3 or 4 digits') }}"></label>
       </div>
-      <label class="check small"><input type="checkbox" name="save" value="yes"> Save this card for next time</label>
-      <p class="muted small">Your card number is sealed in our vault the moment you send it. We never keep the security code.</p>
+      <label class="check small"><input type="checkbox" name="save" value="yes"> {{ _("Save this card for next time") }}</label>
+      <p class="muted small">{{ _("Your card number is sealed in our vault the moment you send it. We never keep the security code.") }}</p>
     </div>
   </fieldset>
-  <p class="muted small">Money orders and cashier's checks are welcome at the community office. We don't take cash or personal checks.</p>
-  <p class="note small">This is a demonstration. No money moves; the payment is recorded so you can see it applied. Test card: 4242 4242 4242 4242, any future date, any 3 digits.</p>
-  <button class="btn block" type="submit">Pay {{ home.balance|money }}</button>
+  <p class="muted small">{{ _("Money orders and cashier's checks are welcome at the community office. We don't take cash or personal checks.") }}</p>
+  <p class="note small">{{ _("This is a demonstration. No money moves; the payment is recorded so you can see it applied. Test card: 4242 4242 4242 4242, any future date, any 3 digits.") }}</p>
+  <button class="btn block" type="submit">{{ _("Pay %(amount)s", amount=home.balance|money) }}</button>
   {% else %}
-  <p class="note">To pay today, call or stop by the community office and we'll take care of it with you. We take bank transfer, credit and debit cards, money orders and cashier's checks.</p>
+  <p class="note">{{ _("To pay today, call or stop by the community office and we'll take care of it with you. We take bank transfer, credit and debit cards, money orders and cashier's checks.") }}</p>
   {% endif %}
 </form>
 {% if demo and cards %}
 <section class="u-mt-24px">
-  <p class="eyebrow">Saved Cards</p>
-  {% for c in cards %}<form method="post" action="/pay/cards/{{ c.token }}/remove" class="savedcard"><input type="hidden" name="csrf" value="{{ me.csrf }}"><span>{{ c.brand }} ending {{ c.last4 }}</span><button class="linkbtn small" type="submit">Remove</button></form>{% endfor %}
+  <p class="eyebrow">{{ _("Saved Cards") }}</p>
+  {% for c in cards %}<form method="post" action="/pay/cards/{{ c.token }}/remove" class="savedcard"><input type="hidden" name="csrf" value="{{ me.csrf }}"><span>{{ _("%(brand)s ending %(last4)s", brand=c.brand, last4=c.last4) }}</span><button class="linkbtn small" type="submit">{{ _("Remove") }}</button></form>{% endfor %}
 </section>
 {% endif %}
 {% endif %}

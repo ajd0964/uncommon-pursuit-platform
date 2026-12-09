@@ -149,12 +149,14 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("service.*", "VAED"),
         ("comms.*", "VA"),
         ("comms.digest", "VAD"),  # the General Manager writes the Digest (D04 §05A)
+        ("comms.translations", "VAED"),  # a fluent General Manager reviews (D17 S-02)
         ("acct.gl", "V"),
         ("acct.trial_balance", "V"),
         ("acct.billing", "VA"),
         ("acct.deposits", "V"),
         ("acct.payables", "VA"),
         ("acct.vendor_banking", "V"),
+        ("acct.vendor_portal", "VAD"),
         ("acct.close", "V"),
         ("acct.budgets", "V"),
         ("acct.spending", "V"),
@@ -365,6 +367,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("acct.payables", "VAE"),
         ("acct.vendor_payments", "VA"),
         ("acct.vendor_banking", "VA"),
+        ("acct.vendor_portal", "VA"),
         ("pay.card", "V"),
         ("residents.collections", "V"),
         ("residents.households", "V"),

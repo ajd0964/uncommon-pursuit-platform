@@ -335,7 +335,7 @@ FEATURES: tuple[Feature, ...] = (
         "cancels the request with its reason",
         "/team/requests",
     ),
-    # Intake (decision 0063): a need in the person's own words from any channel, filed as a
+    # Intake (decision 0065): a need in the person's own words from any channel, filed as a
     # request by a named team member. AI proposes the category and summary (register A28).
     _f(
         "service.intake",
@@ -522,6 +522,19 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/signatures",
     ),
+    # Languages (decision 0068): View coverage and drafts, Add = import a translator's file,
+    # Edit = approve a draft (never one's own), Delete = retire a translation.
+    _f(
+        "comms.translations",
+        "Communications",
+        "Translations",
+        T,
+        "F01.07",
+        "live",
+        "VAED",
+        "retires a translation; readers see the English until another is approved",
+        "/team/translations",
+    ),
     _f(
         "comms.broadcasts",
         "Communications",
@@ -658,6 +671,18 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "reopens a locked month, with the reason",
         "/team/close",
+    ),
+    # Currencies (decision 0068): View rates, foreign accounts and the translated trial
+    # balance, Add = record a rate, Edit = post a revaluation.
+    _f(
+        "acct.currency",
+        "Accounting",
+        "Currency",
+        T,
+        "F05.01",
+        "live",
+        "VAE",
+        route="/team/currency",
     ),
     _f(
         "acct.close_certify",
@@ -1023,7 +1048,26 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "withdraws the invoice before it is approved",
     ),
-    _f("vendor.payments", "Vendor Door", "Payment Status", V, "F03.09", "planned", "V"),
+    _f(
+        "vendor.payments",
+        "Vendor Door",
+        "Payments And Direct Deposit",
+        V,
+        "F03.09 F05.07",
+        "live",
+        "VE",
+        route="/vendor",
+    ),
+    _f(
+        "acct.vendor_portal",
+        "Accounting",
+        "Vendor Portal Access",
+        T,
+        "F03.09",
+        "live",
+        "VAD",
+        "ends the contact and disables the sign-in",
+    ),
     _f(
         "vendor.compliance",
         "Vendor Door",
@@ -1082,9 +1126,12 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/signatures", "comms.signatures"),
     (r"^/team/inbox", "comms.inbox"),
     (r"^/team/payables/(requests|settings)", "acct.vendor_payments"),
+    (r"^/team/payables/vendors/[^/]+/contacts", "acct.vendor_portal"),
     (r"^/team/payables/vendors", "acct.vendor_banking"),
     (r"^/team/payables", "acct.payables"),
     (r"^/team/close", "acct.close"),
+    (r"^/team/currency", "acct.currency"),
+    (r"^/team/translations", "comms.translations"),
     (r"^/team/digest", "comms.digest"),
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),

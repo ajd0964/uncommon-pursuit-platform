@@ -1,0 +1,25 @@
+{% extends "vendor/base.html" %}
+{% block title %}Payments · {{ v.name }}{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Payments</h1><p class="muted u-mt-4px">{{ open_bills|length }} open invoice{{ '' if open_bills|length == 1 else 's' }} · {{ owed|money }}</p></header>
+<div class="stack-lg">
+  <div class="card">
+    <h2 class="u-mb-6px">How You Are Paid</h2>
+    {% if state == 'ready' %}<p>By direct deposit to your {{ bank.account_type }} account ending <b>{{ bank.last4 }}</b>.</p>
+    {% elif state == 'hold' %}<p>Direct deposit to the account ending <b>{{ bank.last4 }}</b> is confirmed. Payments go there from {{ bank.usable_from|day }}.</p>
+    {% elif state == 'waiting_call' %}<p>We have the account ending <b>{{ bank.last4 }}</b>. We will call you at the number we have on file to confirm it before we use it.</p>
+    {% else %}<p>You are not set up for direct deposit yet.</p>{% endif %}
+    {% if v.manages_payments %}<a class="btn {{ 'quiet ' if bank }}block u-mt-12px" href="/vendor/direct-deposit?v={{ v.vendor_id }}">{{ 'Change Bank Account' if bank else 'Set Up Direct Deposit' }}</a>{% endif %}
+  </div>
+  <div>
+    <h2 class="u-mb-6px">Open Invoices</h2>
+    {% if open_bills %}<ul class="list flush">{% for b in open_bills %}<li class="item"><span class="what"><span class="title">{{ b.number }} · {{ stage[b.status] }}</span><span class="meta">{% if b.status == 'held' %}{{ b.held_why }} We will pay by {{ b.held_until|day('short') }}.{% elif b.pay_on %}Paying {{ b.pay_on|day('short') }}{% else %}Due {{ b.due_on|day('short') }}{% endif %}</span></span><span class="end num">{{ b.amount|money }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Nothing open. Thank you.</p>{% endif %}
+  </div>
+  <div>
+    <h2 class="u-mb-6px">Payments Sent</h2>
+    {% if payments %}<ul class="list flush">{% for p in payments %}<li class="item"><span class="what"><span class="title">{{ p.pay_on|day('short') }} · {{ {'ach': 'Direct deposit', 'virtual_card': 'Card', 'check': 'Check'}.get(p.method, 'Payment') }}{% if p.last4 %} to ending {{ p.last4 }}{% endif %}</span><span class="meta">{{ p.invoices }}{% if p.trace_number %} · trace {{ p.trace_number }}{% endif %}{% if p.status == 'returned' %} · returned by your bank; we will be in touch{% endif %}</span></span><span class="end num">{{ p.amount|money }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Payments will appear here as they are sent.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
