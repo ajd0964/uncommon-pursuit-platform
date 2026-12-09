@@ -360,9 +360,7 @@ def main(argv=None) -> int:
         default=MONTH,
         help="the rent run's month (a later month measures posting on a longer history)",
     )
-    p.add_argument(
-        "--console", default="all", help="all, or one sign-in's name (avery, jordan)"
-    )
+    p.add_argument("--console", default="all", help="all, or one sign-in's name (avery, jordan)")
     p.add_argument(
         "--only",
         default="rent,audit,close,console,rls,chain",
