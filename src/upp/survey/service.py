@@ -52,7 +52,7 @@ REASON_WORDS = {
 
 
 def _floor(*words) -> None:
-    """No question asks or states what fair housing law forbids (decision 0052)."""
+    """No question asks or states what fair housing law forbids (decision 0053)."""
     from upp.fairhousing.service import WordingHeld, floor
 
     try:

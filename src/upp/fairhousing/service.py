@@ -1,4 +1,4 @@
-"""Fair housing records and checks (decision 0052).
+"""Fair housing records and checks (decision 0053).
 
 The reasonable accommodation log, the household animal register, housing-for-older-persons
 verification, annual training, the published screening criteria and the wording check
@@ -72,7 +72,7 @@ AGE_METHOD_WORDS = dict(AGE_METHODS)
 AGE_SHARE = Decimal("80")  # 24 CFR 100.305(a)
 AGE_SURVEY_YEARS = 2  # 24 CFR 100.307(c)
 TRAINING_MONTHS = 12  # D02: at hire and annually
-LOOKBACK_YEARS = 7  # ruling held for Ara's veto (decision 0052)
+LOOKBACK_YEARS = 7  # ruling held for Ara's veto (decision 0053)
 
 
 class FairHousingRefused(ValueError):

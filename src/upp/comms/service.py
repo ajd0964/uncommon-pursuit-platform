@@ -69,7 +69,7 @@ class Refused(Exception):
 
 def _fair_housing(*words) -> None:
     """Outgoing words never state a preference the fair housing laws forbid (decision
-    0052). The console reads and logs them first (upp.fairhousing.service.guard, which
+    0053). The console reads and logs them first (upp.fairhousing.service.guard, which
     knows a verified 55-and-over community); this is the floor under every sender."""
     from upp.fairhousing.service import WordingHeld, floor
 

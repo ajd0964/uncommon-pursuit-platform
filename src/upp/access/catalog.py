@@ -717,7 +717,7 @@ FEATURES: tuple[Feature, ...] = (
     _f(
         "admin.entities", "Administration", "Entities And Shortcodes", T, "F01.02", "partial", "VAE"
     ),
-    # Compliance: built by the fair housing PR (decision 0052).
+    # Compliance: built by the fair housing PR (decision 0053).
     _f(
         "compliance.fair_housing",
         "Compliance",

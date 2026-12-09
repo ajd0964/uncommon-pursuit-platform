@@ -1,4 +1,4 @@
-# 0052. Fair housing guardrails: wording checks, the accommodation log, assistance animals, older-persons verification, screening criteria and training
+# 0053. Fair housing guardrails: wording checks, the accommodation log, assistance animals, older-persons verification, screening criteria and training
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.

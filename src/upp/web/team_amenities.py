@@ -113,7 +113,7 @@ def _register(request, d, show="upcoming", problem=None, code=200, form=None):
 
 
 def _wording(d, property_id, form) -> None:
-    """Read and log the words before anything is saved (decision 0052). Held words are
+    """Read and log the words before anything is saved (decision 0053). Held words are
     committed to the Fair Housing record on their own, because the refusal that follows
     rolls the rest of the request back."""
     texts = [form.get(k) for k in ("name", "description", "rules", "waiver_text")]

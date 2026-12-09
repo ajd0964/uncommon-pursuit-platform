@@ -158,7 +158,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("insight.surveys", "VAED"),
         ("insight.polls", "VAED"),
         # The General Manager keeps the accommodation log and carries each request to the
-        # Principal and counsel; the decision is the Principal's (D02, decision 0052).
+        # Principal and counsel; the decision is the Principal's (D02, decision 0053).
         ("compliance.fair_housing", "VAE"),
         ("compliance.accommodations", "VAD"),
         ("compliance.intake", "VA"),

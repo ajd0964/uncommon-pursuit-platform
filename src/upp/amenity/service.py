@@ -91,7 +91,7 @@ DEPOSITS = "Amenity deposits held"
 
 
 def _fair_housing(values: dict) -> None:
-    """Amenity rules and descriptions are written for every resident (decision 0052): an
+    """Amenity rules and descriptions are written for every resident (decision 0053): an
     age, sex or household rule is held, with the reason. The console reads and logs the
     words first (upp.fairhousing.service.guard)."""
     from upp.fairhousing.service import WordingHeld, floor

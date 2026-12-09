@@ -1,4 +1,4 @@
-"""Fair housing guardrails (decision 0052): the wording check on everything published, the
+"""Fair housing guardrails (decision 0053): the wording check on everything published, the
 accommodation log routed to the Principal with a 10-day response date, assistance animals
 apart from pets, housing-for-older-persons verification, screening criteria, training and
 no protected characteristic recorded on a person. Synthetic community only."""

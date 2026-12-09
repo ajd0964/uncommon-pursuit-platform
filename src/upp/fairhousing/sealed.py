@@ -1,4 +1,4 @@
-"""Sealed person facts (decision 0052; Ara's ruling 2026-12-09).
+"""Sealed person facts (decision 0053; Ara's ruling 2026-12-09).
 
 Rent Manager holds three fields that stand for a protected class: date of birth (age,
 familial status), SSI payment (disability, source of income) and primary language

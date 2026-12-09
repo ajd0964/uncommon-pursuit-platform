@@ -683,7 +683,7 @@ async def community_save(request: Request):
         for key, _ in UTILITIES:
             v = form.get(key) or ""
             values[key] = v if v in UTILITY_WORDS else None
-        try:  # the community's own description is published words (decision 0052)
+        try:  # the community's own description is published words (decision 0053)
             fh.guard(d.session.connection(), prop["id"], "community", values["description"],
                      "\n".join(values["amenities"]))  # fmt: skip
         except fh.WordingHeld:

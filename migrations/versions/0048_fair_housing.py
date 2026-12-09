@@ -1,4 +1,4 @@
-"""Fair housing guardrails (decision 0052).
+"""Fair housing guardrails (decision 0053).
 
 Founding Charter §07, D02 (Compliance: Fair Housing; Americans with Disabilities Act), D04
 (Fair Housing and Reasonable Accommodation Governing Principles), D17 S-17 (Fair Housing
@@ -39,8 +39,8 @@ Create Date: 2026-12-08
 
 from alembic import op
 
-revision = "0047"
-down_revision = "0046"
+revision = "0048"
+down_revision = "0047"
 branch_labels = None
 depends_on = None
 
@@ -363,7 +363,7 @@ def upgrade() -> None:
     COMMENT ON TABLE vault.person_fact IS
         'Protected-class facts carried from the legacy system, sealed under the vault key ring '
         'and readable only by upp_vault. No leasing, screening, pricing or messaging decision '
-        'reads them (decision 0052).';
+        'reads them (decision 0053).';
     CREATE TRIGGER person_fact_append_only BEFORE UPDATE OR DELETE ON vault.person_fact
         FOR EACH ROW EXECUTE FUNCTION identity.refuse_change();
 

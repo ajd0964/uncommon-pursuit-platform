@@ -1,4 +1,4 @@
-"""Fair housing wording checks (decision 0052).
+"""Fair housing wording checks (decision 0053).
 
 Every word the platform publishes for a community (broadcasts, texts and emails to
 residents, the Daily Digest, survey and poll questions, amenity rules and descriptions, the
