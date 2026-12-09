@@ -146,7 +146,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.add_middleware(Language)
     app.add_middleware(SecurityHeaders)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    # The platform's own API (decision 0065), on the same engines and the same security.
+    # The platform's own API (decision 0069), on the same engines and the same security.
     app.mount("/api/v1", create_api(app.state.engine, app.state.ledger), name="api")
 
     @app.exception_handler(SignInRequired)

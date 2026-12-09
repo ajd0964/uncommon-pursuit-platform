@@ -844,7 +844,7 @@ FEATURES: tuple[Feature, ...] = (
         "VAE",
         route="/team/ai/controls",
     ),
-    # The platform's own API (decision 0065): personal tokens that carry the holder's grants.
+    # The platform's own API (decision 0069): personal tokens that carry the holder's grants.
     # View lists tokens, Add issues one, Delete revokes one. Every holder may revoke their
     # own token at any time; Delete revokes anyone's.
     _f(

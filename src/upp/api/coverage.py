@@ -1,4 +1,4 @@
-"""Every feature reachable through the API (decision 0065): the plan, held as data so a test
+"""Every feature reachable through the API (decision 0069): the plan, held as data so a test
 can hold the platform to it.
 
 A feature in the catalog that is live or partial is either served by at least one API
@@ -17,6 +17,7 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
         "Residents and leasing",
         (
             "residents.timeline",
+            "residents.sign_in",
             "residents.collections",
             "residents.promises",
             "residents.legal",
@@ -41,6 +42,7 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
         "Service operations and the field",
         (
             "service.recovery",
+            "service.intake",
             "service.assignment",
             "service.field",
             "service.inspections",
@@ -71,6 +73,8 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
             "acct.close_certify",
             "acct.year_end",
             "acct.spending",
+            "acct.currency",
+            "vendor.payments",
         ),
     ),
     "API-6": (
@@ -79,7 +83,14 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "API-7": (
         "Communications",
-        ("comms.calls", "comms.inbox", "comms.signatures", "comms.broadcasts", "comms.digest"),
+        (
+            "comms.calls",
+            "comms.inbox",
+            "comms.signatures",
+            "comms.broadcasts",
+            "comms.digest",
+            "comms.translations",
+        ),
     ),
     "API-8": (
         "Portfolio, market and insight",
@@ -125,7 +136,13 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "API-11": (
         "The guest, owner and vendor doors (their engines exist; each API lands with its door)",
-        ("guest.requests", "owner.performance", "owner.documents", "vendor.compliance"),
+        (
+            "guest.requests",
+            "owner.performance",
+            "owner.documents",
+            "vendor.compliance",
+            "acct.vendor_portal",
+        ),
     ),
 }
 

@@ -282,7 +282,7 @@ def _open_session(
     client: Client | None,
     kind: str = "browser",
 ) -> tuple[str, uuid.UUID]:
-    """A new session for the account on its channel (decision 0065). A browser session's idle
+    """A new session for the account on its channel (decision 0069). A browser session's idle
     limit is set by whether the person is on a team; an API session has none (its token's
     life bounds it). The oldest sessions beyond MAX_SESSIONS on the same channel are ended,
     never a personal API token. Returns the token once, and the session's id."""
@@ -342,7 +342,7 @@ def sign_in(
     outcome is written to identity.auth_event (decision 0062).
 
     `kind` is the channel the session works on: "browser" for the cookie doors, "api" for
-    the API (decision 0065). A session resolves only on its own channel. An API session has
+    the API (decision 0069). A session resolves only on its own channel. An API session has
     no idle limit (its token's life bounds it), and the cap on open sessions counts each
     channel apart and never ends a personal API token."""
     at = now or datetime.now(ZoneInfo("UTC"))
