@@ -104,6 +104,11 @@ def annualized(discount_pct: Decimal, discount_days: int, net_days: int) -> Deci
     return (d / (1 - d) * Decimal(365) / span * 100).quantize(Decimal("0.1"))
 
 
+def _p(x) -> str:
+    """A percent as people write it: 2, 1.5, 37.2."""
+    return format(Decimal(x).normalize(), "f")
+
+
 def _day(d: date) -> str:
     return f"{d:%B} {d.day}"
 
@@ -116,15 +121,16 @@ def method_for(terms: Terms, settings: Settings) -> tuple[str, str]:
     if terms.card_surcharge_pct > settings.card_reward_pct:
         return (
             "ach",
-            f"ACH: the vendor's {terms.card_surcharge_pct}% card fee is more than the "
-            f"{settings.card_reward_pct}% card reward",
+            f"ACH: the vendor's {_p(terms.card_surcharge_pct)}% card fee is more than the "
+            f"{_p(settings.card_reward_pct)}% card reward",
         )
     if terms.card_surcharge_pct > 0:
         return (
             "ach",
-            f"ACH: we pay no card surcharge, and the vendor charges {terms.card_surcharge_pct}%",
+            "ACH: we pay no card surcharge, and the vendor charges "
+            f"{_p(terms.card_surcharge_pct)}%",
         )
-    return "card", f"Card through {settings.card_program}: earns {settings.card_reward_pct}%"
+    return "card", f"Card through {settings.card_program}: earns {_p(settings.card_reward_pct)}%"
 
 
 def plan(
@@ -152,8 +158,9 @@ def plan(
                 pay_on=last,
                 method=method,
                 reason=(
-                    f"Take the {terms.discount_pct}% discount by {_day(discount_on)}: worth "
-                    f"{rate}% a year against {settings.cash_yield_pct}% on cash. {why_method}"
+                    f"Take the {_p(terms.discount_pct)}% discount by {_day(discount_on)}: worth "
+                    f"{_p(rate)}% a year against {_p(settings.cash_yield_pct)}% on cash. "
+                    f"{why_method}"
                 ),
                 discount_on=discount_on,
                 discount=disc,
