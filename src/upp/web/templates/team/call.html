@@ -1,0 +1,84 @@
+{% extends "team/base.html" %}
+{% block title %}Call · {{ c.person or number or 'Unknown number' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/calls">Calls</a><span>/</span><span aria-current="page">{{ c.created_at|clock(tz) }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Call · {{ 'They Called' if c.direction == 'in' else 'We Called' }}</p>
+    <h1 class="serif">{{ c.person or number or 'Unknown Number' }}</h1>
+    <p class="facts-line"><span>{{ c.created_at|clock(tz) }}</span>{% if number %}<span>{{ number }}</span>{% endif %}<span>{% if c.record_kind %}{{ kinds[c.record_kind] }}{% else %}<span class="pill attn">Not filed</span>{% endif %}</span>{% if c.seconds %}<span><b>{{ mins(c.seconds) }}</b> recorded</span>{% endif %}{% if c.created_by and c.direction == 'out' %}<span>Placed by {{ c.created_by }}</span>{% endif %}</p>
+  </div>
+  <div class="actions">{% if c.agreement_id %}<a class="btn small quiet" href="/team/residents/{{ c.agreement_id }}">Household</a>{% elif c.vendor_id %}<a class="btn small quiet" href="/team/vendors/{{ c.vendor_id }}">Vendor</a>{% endif %}{% if number %}<a class="btn small quiet" href="/team/calls/dial?to={{ number|dial }}{% if c.party_id %}&amp;party={{ c.party_id }}{% endif %}">Call Back</a>{% endif %}</div>
+</header>
+{% if c.status in ('suppressed', 'failed') and c.status_reason %}<p class="note guidance u-mb-20px">{{ c.status_reason }}</p>{% elif c.status == 'logged' and c.through_platform %}<p class="note u-mb-20px">Simulated call: telephony keys are not set, so nothing rang. Add the recording below if the call was made another way.</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard" id="words">
+      <header><h2>Recording And Transcript</h2><span class="mini">{{ recordings|length }} recording{{ '' if recordings|length == 1 else 's' }}</span></header>
+      <div class="pbody">
+      {% for r in recordings %}<p class="mini">{{ 'From the call' if r.source == 'provider' else 'Uploaded by ' ~ (r.recorded_by or 'the team') }} · {{ r.recorded_at|clock(tz) }}{% if r.seconds %} · {{ mins(r.seconds) }}{% endif %}</p>
+        <audio controls preload="none" src="/team/calls/{{ c.id }}/audio/{{ r.id }}"></audio>{% endfor %}
+      {% if c.words %}<p class="heard u-mt-10px">“{{ c.words }}”</p>
+        <p class="small muted">{% if c.transcript_kind == 'typed' %}Typed by {{ c.typed_by or 'a team member' }}{% else %}Transcribed by {{ c.engine }}{% if c.language %} ({{ c.language }}){% endif %}{% endif %}, {{ c.heard_at|clock(tz) }}</p>
+      {% elif c.recording_id %}<p class="heard muted waiting u-mt-10px">Waiting for its transcript.</p>
+      {% elif not c.through_platform %}<p class="mini">Noted by hand: “{{ c.body }}”</p>{% else %}<p class="mini">No recording yet.</p>{% endif %}
+      {% if c.recording_id %}
+      <details class="rform"><summary>{{ 'Correct the transcript' if c.words else 'Type the transcript' }}</summary>
+        <form method="post" action="/team/calls/{{ c.id }}/transcript">{% include "team/_csrf.html" %}
+          <label class="field"><span class="label">What was said</span><textarea class="textarea" name="words" rows="8" required>{{ c.words or '' }}</textarea><span class="hint">Saved beside the recording with your name; the earlier transcript stays on the record.</span></label>
+          <div class="field"><button class="btn small" type="submit">Save Transcript</button></div></form></details>
+      {% endif %}
+      <details class="rform"{% if not recordings %} open{% endif %}><summary>Add a recording</summary>
+        <form class="u-mt-10px" method="post" action="/team/calls/{{ c.id }}/recording" enctype="multipart/form-data">{% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Recording</span><input class="input" type="file" name="recording" accept="audio/*" required><span class="hint">For a call made another way. It is transcribed as it is saved.</span></label>
+          <div class="field"><button class="btn small" type="submit">Save Recording</button></div></form></details>
+      </div>
+    </section>
+    {% if versions|length > 1 %}
+    <section class="pcard">
+      <header><h2>Earlier Transcripts</h2><span class="mini">Every version is kept</span></header>
+      <ul class="list flush">{% for t in versions[1:] %}<li class="item"><span class="what"><span class="title">{% if t.kind == 'typed' %}Typed by {{ t.typed_by or 'a team member' }}{% else %}Transcribed by {{ t.engine }}{% endif %}</span><span class="meta u-ws-normal">“{{ t.words|truncate(240) }}”</span></span><span class="end small muted">{{ t.created_at|clock(tz) }}</span></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    {% if history|length > 1 %}
+    <section class="pcard">
+      <header><h2>Other Calls With {{ c.person }}</h2></header>
+      <table class="t"><thead><tr><th>When</th><th>Direction</th><th class="r">Length</th><th class="hp">What Was Said</th></tr></thead><tbody>
+      {% for h in history if h.id != c.id %}<tr><td><a class="n" href="/team/calls/{{ h.id }}">{{ h.created_at|clock(tz) }}</a></td><td>{{ 'They called' if h.direction == 'in' else 'We called' }}</td><td class="r">{{ mins(h.seconds) }}</td><td class="hp wrap">{{ (h.words or h.body)|truncate(90) }}</td></tr>{% endfor %}
+      </tbody></table>
+    </section>
+    {% endif %}
+  </div>
+  <aside class="colstack">
+    {% if not c.record_kind %}
+    <section class="pcard" id="file">
+      <header><h2>File This Call</h2></header>
+      <form class="pbody" method="post" action="/team/calls/{{ c.id }}/file">{% include "team/_csrf.html" %}
+        {% for w in who %}<label class="u-d-block"><input type="radio" name="who" value="{{ w.kind }}:{{ w.party_id }}{% if w.agreement_id %}:{{ w.agreement_id }}{% endif %}" {% if loop.first %}checked{% endif %}> {{ w.name }} <span class="mini">· {{ kinds[w.kind] }}</span></label>{% endfor %}
+        <label class="u-d-block"><input type="radio" name="who" value="new" {% if not who %}checked{% endif %}> A new prospect</label>
+        <div class="cols c2 u-mt-6px"><label class="field"><span class="label">First Name</span><input class="input" name="given" autocomplete="off"></label>
+        <label class="field"><span class="label">Last Name</span><input class="input" name="family" autocomplete="off"></label></div>
+        <div class="field"><button class="btn small" type="submit">File Call</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="pcard">
+      <header><h2>Recording Notice</h2></header>
+      {% if c.through_platform %}
+      <dl class="kv wide">
+        <div><dt>Played</dt><dd>“{{ c.notice }}”</dd></div>
+        <div><dt>Law</dt><dd>{{ c.jurisdiction }} · {{ 'every party must consent' if c.all_party else 'one party may consent' }}</dd></div>
+        <div><dt>Recording</dt><dd>{% if stops %}Stopped {{ stops[0].stopped_at|clock(tz) }} on request{% elif c.recording_on %}On from the answer{% else %}Off{% endif %}</dd></div>
+      </dl>
+      {% for s in stops %}<p class="pbody mini">{{ s.why }} · {{ s.stopped_by }}</p>{% endfor %}
+      {% if not stops and c.recording_on %}
+      <details class="pbody"><summary class="link small">They asked not to be recorded</summary>
+        <form class="u-mt-10px" method="post" action="/team/calls/{{ c.id }}/stop">{% include "team/_csrf.html" %}
+          <label class="field"><span class="label">What they said</span><input class="input" name="why" autocomplete="off" placeholder="The caller asked that the call not be recorded."></label>
+          <div class="field"><button class="btn small quiet" type="submit">Stop Recording</button></div></form>
+      </details>{% endif %}
+      {% else %}<p class="pbody mini">Made off the platform and noted by hand, so no notice was played by us. A recording added here should be one the caller was told about.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

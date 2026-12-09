@@ -318,11 +318,15 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
             for x in (
                 comm_label(m) if m["status"] != "received" else None,
                 m["status_reason"] if m["status"] in ("suppressed", "failed") else None,
-                (m["subject"] + ": " if m["subject"] else "") + m["body"][:140],
+                ("“" + m["heard"][:140] + "”")
+                if m.get("heard")
+                else (m["subject"] + ": " if m["subject"] else "") + m["body"][:140],
             )
             if x
         )
         href = f"/team/broadcasts/{m['broadcast_id']}" if m["broadcast_id"] else f"{base}#messages"
+        if m["channel"] == "voice" and (m.get("recording_id") or m.get("through_platform")):
+            href = f"/team/calls/{m['id']}"
         out.append(
             _entry(m["created_at"], "communication", what, detail, href, who=m["created_by"], tz=tz)
         )

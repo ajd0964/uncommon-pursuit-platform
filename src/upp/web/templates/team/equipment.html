@@ -101,7 +101,7 @@
     <section class="pcard">
       <header><h2>Preferred Vendor</h2></header>
       <div class="pbody"><p><a class="n" href="/team/vendors/{{ vendor.id }}">{{ vendor.name }}</a></p>
-        <div class="actions">{% if vendor.phone %}<a class="btn small quiet" href="tel:{{ vendor.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ vendor.phone|dial }}">Text</a>{% endif %}{% if vendor.email %}<a class="btn small quiet" href="mailto:{{ vendor.email }}">Email</a>{% endif %}{% if not vendor.phone and not vendor.email %}<span class="mini">No phone or email on file</span>{% endif %}</div></div>
+        <div class="actions">{% if vendor.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ vendor.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ vendor.phone|dial }}">Text</a>{% endif %}{% if vendor.email %}<a class="btn small quiet" href="mailto:{{ vendor.email }}">Email</a>{% endif %}{% if not vendor.phone and not vendor.email %}<span class="mini">No phone or email on file</span>{% endif %}</div></div>
     </section>
     {% endif %}
     {% if e.meter_unit %}

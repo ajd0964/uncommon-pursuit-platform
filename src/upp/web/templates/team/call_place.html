@@ -1,0 +1,44 @@
+{% extends "team/base.html" %}
+{% block title %}Place A Recorded Call{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/calls">Calls</a><span>/</span><span aria-current="page">Place A Recorded Call</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Calls · Recorded And Transcribed</p>
+    <h1 class="serif">Place A Recorded Call</h1>
+    <p class="facts-line"><span>{{ number or 'No number given' }}</span><span>The platform rings your phone first, then theirs</span></p>
+  </div>
+</header>
+{% if not live %}<p class="note u-mb-20px">Telephony keys are not set yet. The call is written on the record, but nothing rings.</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Who You Are Calling</h2></header>
+      <form class="pbody" method="post" action="/team/calls/place">
+        {% include "team/_csrf.html" %}
+        <input type="hidden" name="number" value="{{ number }}">
+        {% if who %}
+        <div class="field" role="radiogroup" aria-label="Record It Goes On"><span class="label">Record It Goes On</span>
+          {% for w in who %}<label class="u-d-block"><input type="radio" name="who" value="{{ w.party_id }}{% if w.agreement_id %}:{{ w.agreement_id }}{% endif %}" {% if loop.first %}checked{% endif %}> {{ w.name }} <span class="mini">· {{ kinds[w.kind] }}{% if w.kind == 'resident' and not w.current %}, former{% endif %}</span></label>{% endfor %}
+          <label class="u-d-block"><input type="radio" name="who" value="new"> Someone new, kept as a prospect</label>
+        </div>
+        {% else %}
+        <input type="hidden" name="who" value="new">
+        <p class="mini">Nobody at your communities holds this number. The call is kept on a new prospect's record.</p>
+        {% endif %}
+        <div class="cols c2"><label class="field"><span class="label">First Name</span><input class="input" name="given" autocomplete="off" placeholder="Someone new only"></label>
+        <label class="field"><span class="label">Last Name</span><input class="input" name="family" autocomplete="off"></label></div>
+        <label class="field"><span class="label">Ring Me At</span><input class="input" name="bridge_to" value="{{ my_phone or '' }}" inputmode="tel" autocomplete="tel"><span class="hint">Your phone rings first; when you answer, the platform dials them.</span></label>
+        <div class="field"><button class="btn small" type="submit">Place Call</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>What They Hear First</h2></header>
+      <p class="pbody heard">“{{ notice }}”</p>
+      <p class="pbody mini">Played to everyone, in every state, before they are connected. If they would prefer no recording, stop it from the call's page; what was said before stays on the record.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}
