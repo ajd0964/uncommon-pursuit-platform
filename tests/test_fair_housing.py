@@ -475,7 +475,7 @@ def test_no_decision_path_imports_the_sealed_facts():
     assert users == [], f"sealed person facts read outside the vault module: {users}"
 
 
-# Protected class registry (decision 0055) ------------------------------------------------------
+# Protected class registry (decision 0056) ------------------------------------------------------
 
 
 def test_registry_shows_federal_and_state_and_names_the_local_gaps(world):

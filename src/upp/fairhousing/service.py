@@ -837,7 +837,7 @@ def wording_log(conn, property_id, limit: int = 40) -> list[dict]:
     ]
 
 
-# Protected class registry (decision 0055) -----------------------------------------------------
+# Protected class registry (decision 0056) -----------------------------------------------------
 
 PLACE_LEVELS = ("county", "municipal")
 _PLACE = re.compile(r"^US-[A-Z]{2}/\S.{0,118}$")

@@ -1,4 +1,4 @@
-"""Protected class registry (decision 0055).
+"""Protected class registry (decision 0056).
 
 D17 S-17 requires each property's Protected Class Registry: the federal baseline, state
 additions and any local ordinance for the property's jurisdiction, updated annually by Fair
@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0050"
-down_revision = "0049"
+revision = "0051"
+down_revision = "0050"
 branch_labels = None
 depends_on = None
 

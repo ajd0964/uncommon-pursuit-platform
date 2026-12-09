@@ -1,4 +1,4 @@
-# 0055. Protected Class Registry by place
+# 0056. Protected Class Registry by place
 
 Date: 2026-12-09 · Status: accepted · Traces to D17 S-17 (Protected Class Registry), D02 (Fair Housing), decision 0053
 
