@@ -61,6 +61,25 @@ class Sender:
     def fetch_recording(self, url: str) -> bytes | None:
         return None
 
+    def send_email(self, out: EmailOut) -> Outcome:
+        """An email from the client (decision 0055), with copies, attachments and reply
+        headers. The recorder only writes it on the record."""
+        return LOGGED
+
+
+@dataclass(frozen=True)
+class EmailOut:
+    from_address: str
+    from_name: str | None
+    to: tuple[str, ...]
+    cc: tuple[str, ...]
+    subject: str
+    text: str
+    header_id: str
+    in_reply_to: str | None = None
+    references: tuple[str, ...] = ()
+    attachments: tuple[tuple[str, str, bytes], ...] = ()  # (filename, media type, content)
+
 
 CALL_LOGGED = Outcome(
     "logged", reason="Telephony keys are not set, so the call was written on the record only."
@@ -147,6 +166,52 @@ class TwilioSendGrid(Sender):
             {"Authorization": self._auth(), "Content-Type": "application/x-www-form-urlencoded"},
         )
         return 200 <= code < 300
+
+    def send_email(self, out: EmailOut) -> Outcome:
+        """SendGrid v3 mail send with copies, attachments and reply headers. The From is the
+        mailbox (a verified sender domain); replies come back through Inbound Parse
+        (twilio.com/docs/sendgrid, read 2026-12-08)."""
+        if not self.sg_key:
+            return LOGGED
+        personal: dict = {"to": [{"email": a} for a in out.to]}
+        if out.cc:
+            personal["cc"] = [{"email": a} for a in out.cc]
+        headers = {"Message-ID": out.header_id}
+        if out.in_reply_to:
+            headers["In-Reply-To"] = out.in_reply_to
+        if out.references:
+            headers["References"] = " ".join(out.references)
+        payload: dict = {
+            "personalizations": [personal],
+            "from": {
+                "email": out.from_address,
+                **({"name": out.from_name} if out.from_name else {}),
+            },
+            "reply_to": {"email": out.from_address},
+            "subject": out.subject,
+            "content": [{"type": "text/plain", "value": out.text}],
+            "headers": headers,
+        }
+        if out.attachments:
+            payload["attachments"] = [
+                {
+                    "content": base64.b64encode(content).decode(),
+                    "filename": name,
+                    "type": media,
+                    "disposition": "attachment",
+                }
+                for name, media, content in out.attachments
+            ]
+        code, resp_headers, raw = self._post(
+            "https://api.sendgrid.com/v3/mail/send",
+            json.dumps(payload).encode(),
+            {"Authorization": f"Bearer {self.sg_key}", "Content-Type": "application/json"},
+        )
+        if 200 <= code < 300:
+            mid = {k.lower(): v for k, v in resp_headers.items()}.get("x-message-id")
+            return Outcome("sent", "sendgrid", mid, None, out.from_address)
+        why = raw.decode(errors="replace")[:200] if raw else ""
+        return Outcome("failed", "sendgrid", None, f"SendGrid {code}: {why}".strip())
 
     def fetch_recording(self, url: str) -> bytes | None:
         """The recording's audio as MP3. Only Twilio's own API host is fetched."""

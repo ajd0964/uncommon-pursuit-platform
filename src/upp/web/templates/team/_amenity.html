@@ -2,7 +2,7 @@
 {% macro reach(b) -%}
 <span class="reach" role="group" aria-label="Reach {{ b.holder }}">
   {% if b.phone %}<a class="btn quiet small" href="/team/calls/dial?to={{ b.phone|dial }}" title="Call {{ b.holder }} · {{ b.phone }}">Call</a><a class="btn quiet small" href="sms:{{ b.phone|dial }}" title="Text {{ b.holder }} · {{ b.phone }}">Text</a>{% else %}<span class="btn quiet small is-off" aria-disabled="true" title="No phone number on file">Call</span><span class="btn quiet small is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif %}
-  {% if b.email %}<a class="btn quiet small" href="mailto:{{ b.email }}" title="Email {{ b.holder }} · {{ b.email }}">Email</a>{% else %}<span class="btn quiet small is-off" aria-disabled="true" title="No email on file">Email</span>{% endif %}
+  {% if b.email %}<a class="btn quiet small" href="/team/inbox/new?to={{ b.email|urlencode }}" title="Email {{ b.holder }} · {{ b.email }}">Email</a>{% else %}<span class="btn quiet small is-off" aria-disabled="true" title="No email on file">Email</span>{% endif %}
 </span>
 {%- endmacro %}
 

@@ -1,0 +1,44 @@
+{% extends "team/base.html" %}
+{% block title %}Email{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Email</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Every Email On The Record</p>
+    <h1 class="serif">Email</h1>
+    <p class="facts-line"><span><b>{{ counts.open }}</b> open</span><span><b>{{ counts.mine }}</b> assigned to you</span><span><b>{{ counts.unfiled }}</b> not yet filed</span><span>Filed on the resident's, vendor's or prospect's record</span></p>
+  </div>
+  <div class="actions"><a class="btn small" href="/team/inbox/new">New Email</a><a class="btn small quiet" href="/team/signatures">Signatures</a></div>
+</header>
+{% if not live %}<p class="note u-mb-20px">Email keys are not set yet. Emails are written on the record and the thread but not sent; replies arrive once the inbound address is connected.</p>{% endif %}
+
+<form class="fbar" method="get" action="/team/inbox" role="search">
+  <label><span class="k">Folder</span><select name="folder">{% for k, l in folders %}<option value="{{ k }}" {% if folder == k %}selected{% endif %}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
+  <label><span class="k">Mailbox</span><select name="box"><option value="">Every mailbox</option>{% for b in boxes %}<option value="{{ b.id }}" {% if box == b.id %}selected{% endif %}>{{ b.label }} · {{ b.address }}{% if b.open %} ({{ b.open }}){% endif %}</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, address, subject or words" autocomplete="off"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if q or box or folder != 'open' %}<a class="link small" href="/team/inbox">Reset</a>{% endif %}
+</form>
+
+<section class="pcard flat">
+  <header><h2>Conversations</h2><span class="mini">{{ rows|length }} shown · newest activity first</span></header>
+  {% if rows %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">From Or To</th><th data-sort="text">Subject</th><th>Record</th><th>Status</th><th class="hp">Assigned</th><th class="r" data-sort="num">Messages</th><th data-sort="text">Last</th></tr></thead>
+    <tbody>
+    {% for t in rows %}
+      <tr><td>{% if t.person %}{{ t.person }}{% else %}<span class="mini">{{ t.last_from if t.last_direction == 'in' else 'Not filed' }}</span>{% endif %}{% if t.site %} <span class="code">{{ t.site }}</span>{% endif %}</td>
+        <td class="wrap"><a class="n" href="/team/inbox/{{ t.id }}">{{ t.subject }}</a>{% if t.has_files %} <span class="mini" title="Has attachments">· files</span>{% endif %}<span class="mini u-d-block">{{ (t.last_body or '')|truncate(90) }}</span></td>
+        <td>{% if t.record_kind %}{{ kinds[t.record_kind] }}{% else %}<span class="pill attn">Not filed</span>{% endif %}</td>
+        <td><span class="pill {{ 'attn' if t.status == 'open' else ('ok' if t.status == 'closed' else '') }}">{{ statuses[t.status] }}</span></td>
+        <td class="hp">{{ t.assignee_name or '—' }}</td>
+        <td class="r">{{ t.messages }}</td>
+        <td data-v="{{ t.last_at.isoformat() }}">{{ t.last_at|clock(tz) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">{% if q %}Nothing matches &ldquo;{{ q }}&rdquo;.{% else %}No conversation in this folder.{% endif %}</p>{% endif %}
+</section>
+{% endblock %}
