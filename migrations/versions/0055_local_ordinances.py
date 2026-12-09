@@ -1,4 +1,4 @@
-"""Local fair housing ordinances for the five properties (decision 0059).
+"""Local fair housing ordinances for the five properties (decision 0060).
 
 Researched from public sources on 2026-12-09, on Ara's direction to research now and have
 counsel confirm afterward (decision 0056). Properties and municipalities as Ara gave them
@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0054"
-down_revision = "0053"
+revision = "0055"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 
