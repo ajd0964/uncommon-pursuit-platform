@@ -493,6 +493,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             tz=prop["time_zone"],
             version=version,
             signers=signers,
+            sign_in_access=sign_in_access_for(d, [s["id"] for s in signers]),
             charges=charges,
             monthly=sum((c["amount"] for c in charges), Decimal(0)),
             recent=list(reversed(lines))[:14],
@@ -1056,3 +1057,53 @@ async def billing_run(request: Request):
     for prop in scope:
         run_rent(request.app.state.ledger, prop, chosen)
     return go(f"/team/billing?month={chosen.isoformat()}", "billed")
+
+
+# Portal sign-in help (decision 0063) ----------------------------------------------------------
+
+
+def sign_in_access_for(d: Door, parties: list) -> list[dict]:
+    """The portal accounts of the people on a lease: whether each can sign in or is locked."""
+    if not parties:
+        return []
+    return [
+        dict(r)
+        for r in d.rows(
+            "SELECT ua.id, concat_ws(' ', p.given_name, p.family_name) AS name, ua.disabled_at, "
+            "coalesce(ua.locked_until > now(), false) AS locked FROM identity.user_account ua "
+            "JOIN identity.party p ON p.id = ua.party_id WHERE ua.party_id = ANY(:ps) "
+            "ORDER BY p.family_name, p.given_name",
+            ps=list(parties),
+        )
+    ]
+
+
+@router.post("/residents/{agreement_id}/sign-in/{action}")
+async def resident_sign_in_help(request: Request, agreement_id: uuid.UUID, action: str):
+    from upp.identity.service import release_lockout, reset_second_factor
+
+    if action not in ("release", "reset"):
+        raise HTTPException(404)
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _agreement_or_404(d, agreement_id)
+        try:
+            account = uuid.UUID(form.get("account", ""))
+        except ValueError as exc:
+            raise HTTPException(400) from exc
+        allowed = d.value(
+            "SELECT 1 FROM identity.user_account ua JOIN agreement.agreement_party ap "
+            "ON ap.party_id = ua.party_id WHERE ua.id = :u AND ap.agreement_id = :a",
+            u=account,
+            a=agreement_id,
+        )
+        if not allowed:
+            raise HTTPException(404)
+        if action == "release":
+            release_lockout(d.session, account)
+        else:
+            reset_second_factor(d.session, account)
+    return go(
+        f"/team/residents/{agreement_id}",
+        "sign_in_released" if action == "release" else "second_step_reset",
+    )

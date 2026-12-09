@@ -312,6 +312,17 @@
         </details>{% endif %}</dd></div>{% endfor %}</dl>
       {% else %}<p class="pbody mini">No one is named on this lease.</p>{% endif %}
     </section>
+    {% if sign_in_access %}
+    <section class="pcard" id="sign-in">
+      <header><h2>Portal Sign-In</h2><span class="mini">Two-step sign-in</span></header>
+      <dl class="kv wide">{% for x in sign_in_access %}<div><dt>{{ x.name }}</dt><dd>
+        <span class="u-d-block">{% if x.disabled_at %}Turned off{% elif x.locked %}Locked after failed attempts{% else %}Can sign in{% endif %}</span>
+        {% if x.locked and not x.disabled_at %}<form method="post" action="/team/residents/{{ a.id }}/sign-in/release">{% include "team/_csrf.html" %}<input type="hidden" name="account" value="{{ x.id }}"><button class="linkbtn small" type="submit">Release Lock</button></form>{% endif %}
+        <form method="post" action="/team/residents/{{ a.id }}/sign-in/reset">{% include "team/_csrf.html" %}<input type="hidden" name="account" value="{{ x.id }}"><button class="linkbtn small" type="submit" title="For a lost phone: they set up the second step again at their next sign-in">Reset Second Step</button></form>
+      </dd></div>{% endfor %}</dl>
+      <p class="mini u-mt-6px">Reset only after confirming who you are speaking with in person or on a call you placed to the number on file.</p>
+    </section>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}
