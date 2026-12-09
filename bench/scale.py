@@ -27,6 +27,7 @@ import json
 import statistics
 import sys
 import time
+import uuid
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime
@@ -308,7 +309,7 @@ def rls(url: str, login: str) -> dict:
         party = c.execute(
             text("SELECT party_id FROM identity.user_account WHERE login = :l"), {"l": login}
         ).scalar_one()
-        token = f"bench-{party}"
+        token = f"bench-{party}-{uuid.uuid4()}"  # a fresh session each run
         c.execute(
             text(
                 "INSERT INTO identity.app_session (user_account_id, token_hash, expires_at) "
