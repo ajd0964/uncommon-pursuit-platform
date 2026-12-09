@@ -1,4 +1,4 @@
-"""Currencies and Translations in the console (decision 0060).
+"""Currencies and Translations in the console (decision 0061).
 
 - /team/currency: each entity's functional and reporting currency, the rate register (add
   a rate with its source), revaluation of foreign-currency accounts at the closing rate

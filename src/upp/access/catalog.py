@@ -499,7 +499,7 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/signatures",
     ),
-    # Languages (decision 0060): View coverage and drafts, Add = import a translator's file,
+    # Languages (decision 0061): View coverage and drafts, Add = import a translator's file,
     # Edit = approve a draft (never one's own), Delete = retire a translation.
     _f(
         "comms.translations",
@@ -649,7 +649,7 @@ FEATURES: tuple[Feature, ...] = (
         "reopens a locked month, with the reason",
         "/team/close",
     ),
-    # Currencies (decision 0060): View rates, foreign accounts and the translated trial
+    # Currencies (decision 0061): View rates, foreign accounts and the translated trial
     # balance, Add = record a rate, Edit = post a revaluation.
     _f(
         "acct.currency",

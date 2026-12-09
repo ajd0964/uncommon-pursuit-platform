@@ -114,7 +114,7 @@ def _languages(request: Request) -> list[dict]:
 
 class Language(BaseHTTPMiddleware):
     """Each request starts in the language chosen on this device or offered by the browser;
-    a signed-in person's own recorded choice then governs (decision 0060)."""
+    a signed-in person's own recorded choice then governs (decision 0061)."""
 
     async def dispatch(self, request, call_next):
         if request.url.path.startswith("/static/"):

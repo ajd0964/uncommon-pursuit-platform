@@ -1,4 +1,4 @@
-"""Exchange rates (decision 0060).
+"""Exchange rates (decision 0061).
 
 A rate says how many units of the quote currency one unit of the base currency buys. Rates
 are append-only; for one day and kind the latest recorded stands, so a correction is a new

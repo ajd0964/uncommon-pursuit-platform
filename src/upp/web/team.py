@@ -420,7 +420,7 @@ def _copilot(d: Door, property_id: uuid.UUID, agreement_id: uuid.UUID) -> dict:
 
 
 def _languages_card(d: Door, people: list[dict]) -> dict:
-    """Primary and secondary language selectors on the People card (decision 0060)."""
+    """Primary and secondary language selectors on the People card (decision 0061)."""
     from upp.web.team_locale import household_languages, known_languages
 
     conn = d.session.connection()

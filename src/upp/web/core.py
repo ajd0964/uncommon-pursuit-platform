@@ -39,7 +39,7 @@ from upp.web import rail
 
 COOKIE = "upp_session"
 SCOPE_COOKIE = "upp_scope"
-# The language chosen before sign-in (decision 0060). After sign-in the person's own
+# The language chosen before sign-in (decision 0061). After sign-in the person's own
 # recorded choice (locale.preference) governs.
 LANG_COOKIE = "upp_lang"
 HERE = Path(__file__).parent

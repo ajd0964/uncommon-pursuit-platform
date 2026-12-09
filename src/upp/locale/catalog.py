@@ -1,4 +1,4 @@
-"""The catalog of translated strings (decision 0060).
+"""The catalog of translated strings (decision 0061).
 
 Every string the doors show is written in English and translated by its English source
 text, as gettext does. A translation reaches a reader only once a person other than its

@@ -1,4 +1,4 @@
-"""The Spanish drafts that ship with the platform (decision 0060).
+"""The Spanish drafts that ship with the platform (decision 0061).
 
 `load_drafts` records every string of po/<lang>.po as a machine draft. In production they
 wait on /team/translations for a fluent reviewer. `approve_for_demo` approves them under a

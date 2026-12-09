@@ -1,4 +1,4 @@
-"""Languages (decision 0060): the person's own choice, reviewed translations, formats in the
+"""Languages (decision 0061): the person's own choice, reviewed translations, formats in the
 reader's language, the resident door in Spanish, and the fair housing guardrail that keeps
 a person's language out of everything but what they read."""
 
@@ -192,7 +192,7 @@ def test_the_spanish_drafts_use_no_word_the_glossary_refuses():
 
 # Modules that may read a person's chosen language: the language layer itself, the doors
 # (to draw the page in it) and messaging (to send in it). Nothing else: not screening,
-# pricing, leasing, marketing audiences or any score (fair housing, decision 0060).
+# pricing, leasing, marketing audiences or any score (fair housing, decision 0061).
 ALLOWED = {
     "locale/preference.py",
     "locale/catalog.py",

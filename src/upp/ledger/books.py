@@ -52,7 +52,7 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     # Purchase orders (decision 0049): goods received before the vendor's invoice. A matched
     # invoice is credited to Vendor payables, the one payables control account.
     "Received not invoiced": Account.AccountType.CURRENT_LIABILITY,
-    # Foreign currency (decision 0060): restatement of foreign-currency monetary accounts at
+    # Foreign currency (decision 0061): restatement of foreign-currency monetary accounts at
     # the closing rate (ASC 830-20-35-2). A credit balance is a gain, a debit a loss.
     "Foreign exchange gain or loss": Account.AccountType.NON_OPERATING_REVENUE,
 }
