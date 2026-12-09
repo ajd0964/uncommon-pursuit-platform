@@ -577,6 +577,10 @@
 .inst .rules p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
 .inst .rules p b { font-weight: 600; }
 
-/* Month-End Close (decision 0055): a variance explained in its own row. */
+/* Month-End Close (decisions 0057, 0059): explanations, AI drafts and proposals. */
 .inst .inline-form { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
 .inst .inline-form .input { flex: 1; min-width: 0; }
+.inst .draft-form { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.inst .draft-form textarea { width: 100%; font: inherit; }
+.inst .assist-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+.inst .pbody h3.sub { font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
