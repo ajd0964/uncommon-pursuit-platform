@@ -1,0 +1,41 @@
+{% extends "team/base.html" %}
+{% block title %}New Email{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/inbox">Email</a><span>/</span><span aria-current="page">New Email</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Email · {{ box.address if box else 'No mailbox yet' }}</p>
+    <h1 class="serif">New Email</h1>
+    <p class="facts-line"><span>Sent from the community's mailbox with your signature</span><span>Kept on the record it is filed on</span></p>
+  </div>
+</header>
+{% if not live %}<p class="note u-mb-20px">Email keys are not set yet. The email is written on the record but not sent.</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Message</h2></header>
+      <form class="pbody" method="post" action="/team/inbox/send" enctype="multipart/form-data">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">To</span><input class="input" name="to" value="{{ to }}" autocomplete="off" placeholder="Leave empty to use the address on their record"><span class="hint">Separate several addresses with commas.</span></label>
+        <label class="field"><span class="label">Cc</span><input class="input" name="cc" autocomplete="off"></label>
+        <div class="field" role="radiogroup" aria-label="Record It Goes On"><span class="label">Record It Goes On</span>
+          {% for w in who %}<label class="u-d-block"><input type="radio" name="who" value="{{ w.kind }}:{{ w.party_id }}{% if w.agreement_id %}:{{ w.agreement_id }}{% endif %}" {% if loop.first %}checked{% endif %}> {{ w.name }} <span class="mini">· {{ kinds[w.kind] }}</span></label>{% endfor %}
+          <label class="u-d-block"><input type="radio" name="who" value="none" {% if not who %}checked{% endif %}> Not filed yet</label>
+        </div>
+        <label class="field"><span class="label">About</span><select class="select" name="purpose"><option value="account">Account and service</option><option value="legal">Required notice</option></select><span class="hint">A required notice goes even if they opted out of email.</span></label>
+        <label class="field"><span class="label">Subject</span><input class="input" name="subject" value="{{ subject }}" required autocomplete="off"></label>
+        <label class="field"><span class="label">Message</span><textarea class="textarea" name="body" rows="10" required></textarea></label>
+        <label class="field"><span class="label">Attachments</span><input class="input" type="file" name="files" multiple><span class="hint">Up to 25 MB in all.</span></label>
+        <div class="field"><button class="btn small" type="submit">Send</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Your Signature</h2><span class="sp"></span><a class="link small" href="/team/signatures">Signatures</a></header>
+      {% if signature %}<pre class="pbody sig">{{ signature }}</pre>{% else %}<p class="pbody mini">No signature is published yet.</p>{% endif %}
+      <p class="pbody mini">Added below every email you send. Signatures are managed centrally so every email reads the same way.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

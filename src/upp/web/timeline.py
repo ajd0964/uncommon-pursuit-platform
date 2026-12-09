@@ -327,6 +327,8 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
         href = f"/team/broadcasts/{m['broadcast_id']}" if m["broadcast_id"] else f"{base}#messages"
         if m["channel"] == "voice" and (m.get("recording_id") or m.get("through_platform")):
             href = f"/team/calls/{m['id']}"
+        if m.get("thread_id"):
+            href = f"/team/inbox/{m['thread_id']}"
         out.append(
             _entry(m["created_at"], "communication", what, detail, href, who=m["created_by"], tz=tz)
         )
