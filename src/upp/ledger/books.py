@@ -6,6 +6,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from python_accounting.models import Account, Currency, LineItem
 from python_accounting.models import Entity as LedgerEntity
@@ -155,6 +156,26 @@ def ensure_reporting_period(s, ledger_entity_id: int, when: datetime) -> None:
         s.flush()
 
 
+def local_now(s, ledger_entity_id: int) -> datetime:
+    """The entity's local wall-clock time, naive (as the ledger stores dates): its
+    property's time zone where it has one, else the server's clock."""
+    zone = (
+        s.connection()
+        .execute(
+            text(
+                "SELECT p.time_zone FROM ledger.entity_book b "
+                "JOIN inventory.property_profile p ON p.entity_id = b.entity_id "
+                "WHERE b.ledger_entity_id = :l"
+            ),
+            {"l": ledger_entity_id},
+        )
+        .scalar()
+    )
+    if not zone:
+        return datetime.now()
+    return datetime.now(ZoneInfo(zone)).replace(tzinfo=None)
+
+
 def draft(
     s,
     kind,
@@ -165,12 +186,15 @@ def draft(
     when: datetime | None = None,
     credited: bool | None = None,
 ):
-    """Build a library transaction with its line items, flushed but not posted."""
+    """Build a library transaction with its line items, flushed but not posted. Without a
+    `when`, the posting is dated by the entity's own wall clock, so an evening posting at an
+    Eastern community lands on its local day, not the server's UTC date."""
     extra = {} if credited is None else {"credited": credited}
-    ensure_reporting_period(s, main.entity_id, when or datetime.now())
+    when = when or local_now(s, main.entity_id)
+    ensure_reporting_period(s, main.entity_id, when)
     t = kind(
         narration=narration,
-        transaction_date=when or datetime.now(),
+        transaction_date=when,
         account_id=main.id,
         entity_id=main.entity_id,
         **extra,
