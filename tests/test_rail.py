@@ -121,6 +121,7 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
             "acct.vendor_payments",
             "pay.card",
             "admin.roles",
+            "admin.ai",
         }
 
     secs = rail.build("/team", "today", "", {}, [], None, no_books)
