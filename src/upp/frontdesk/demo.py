@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -50,7 +51,11 @@ def seed(s: Session, prop, homes: list, now: datetime) -> None:
                 "cb": "Jordan" if outcome else None,
             },
         )  # fmt: skip
-    today = now.date()
+    # The property's own day, as the front desk reads passes: not the machine's UTC date.
+    zone = s.execute(
+        text("SELECT time_zone FROM inventory.property_profile WHERE entity_id = :p"), {"p": prop}
+    ).scalar_one()
+    today = now.astimezone(ZoneInfo(zone)).date()
     for n, (i, guest, kind, start, days, weekdays, car) in enumerate(PASSES):
         if i >= len(homes):
             continue

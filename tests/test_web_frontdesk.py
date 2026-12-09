@@ -5,7 +5,8 @@ Packages and Guests page. Synthetic community only."""
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +18,13 @@ from tests.conftest import TEMPLATE, _recreate
 from upp.ledger import ledger_engine
 from upp.web.app import create_app
 from upp.web.demo import PASSWORD, build
+
+
+def _local_today() -> date:
+    """The demonstration community's own day (America/Detroit): the platform dates entries
+    by the property's local day, not the machine's UTC date."""
+    return datetime.now(ZoneInfo("America/Detroit")).date()
+
 
 DB = "upp_test_frontdesk"
 TEAM = "jordan@kingsbrook.example"
@@ -126,7 +134,7 @@ def test_guest_pass_check_in_announces_and_logs(world):
     page = c.get("/team/front-desk?tab=guests").text
     assert "Demo Guest Avery" in page and "Demo Visitor Kim" in page
     # The caregiver's pass runs Mon, Wed, Fri only.
-    caregiver_today = date.today().isoweekday() in (1, 3, 5)
+    caregiver_today = _local_today().isoweekday() in (1, 3, 5)
     assert ("Demo Caregiver Lee" in page) == caregiver_today
     assert "Demo Plumbing Co." not in page  # starts tomorrow
     token = csrf(page)
@@ -159,7 +167,7 @@ def test_guest_pass_check_in_announces_and_logs(world):
 def test_team_registers_and_withdraws_a_pass(world):
     c = client(world)
     token = csrf(c.get("/team/front-desk?tab=guests").text)
-    today = date.today()
+    today = _local_today()
     past = c.post(
         "/team/front-desk/passes",
         data={"csrf": token, "agreement_id": str(world["homes"][2]), "guest_name": "X",
@@ -214,7 +222,7 @@ def test_resident_sees_own_packages_and_guests_only(world):
     team = client(world).get("/team/front-desk").text
     assert "Bring to door" in team
     r = c.post("/guests", data={"csrf": token, "guest_name": "Demo Resident Guest",
-                                "kind": "guest", "starts_on": date.today().isoformat()},
+                                "kind": "guest", "starts_on": _local_today().isoformat()},
                follow_redirects=False)  # fmt: skip
     assert r.status_code == 303
     assert "Demo Resident Guest" in c.get("/packages").text
