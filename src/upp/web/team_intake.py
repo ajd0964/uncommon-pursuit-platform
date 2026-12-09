@@ -37,12 +37,12 @@ FLASHES.update(
 
 # A sensitive moment: what the person filing it is told, beside the words.
 TOPIC_WORDS = {
-    "Safety": "Safety words. Read it now; if it cannot wait, file it as an emergency.",
-    "Health": "Health words. A person reads and files this; AI proposes nothing.",
+    "Safety": "Read it now; if it cannot wait, file it as an emergency.",
+    "Health": "A person reads and files this; AI proposes nothing.",
     "Accommodation": "It may be a request for an accommodation. Write it down in fair housing "
     "too, so its 10-day clock starts.",
     "Fair Housing": "It may be a fair housing complaint. Tell the property manager today.",
-    "Legal": "Legal words. A person reads and files this; tell the property manager.",
+    "Legal": "A person reads and files this; tell the property manager.",
     "Welfare": "Someone may not be safe. Read it now and tell the property manager.",
 }
 

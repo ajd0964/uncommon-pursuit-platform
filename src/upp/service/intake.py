@@ -87,8 +87,12 @@ def record(
 
 INTAKE_SQL = """
 SELECT n.*, o.issue_id, o.closed_reason, o.decided_at, o.decided_by,
-       (SELECT concat_ws(' ', p.given_name, p.family_name) FROM identity.party p
-         WHERE p.id = n.party_id) AS who,
+       coalesce((SELECT concat_ws(' ', p.given_name, p.family_name) FROM identity.party p
+                  WHERE p.id = n.party_id),
+                (SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '
+                                   ORDER BY ap.id)
+                   FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id
+                  WHERE ap.agreement_id = n.agreement_id AND ap.role = 'lessee')) AS who,
        (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
            ON sp.id = s.space_id WHERE s.agreement_id = n.agreement_id
          ORDER BY sp.code LIMIT 1) AS site,
