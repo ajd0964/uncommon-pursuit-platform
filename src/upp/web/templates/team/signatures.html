@@ -1,0 +1,49 @@
+{% extends "team/base.html" %}
+{% block title %}Email Signatures{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/inbox">Email</a><span>/</span><span aria-current="page">Signatures</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Email · Managed Centrally</p>
+    <h1 class="serif">Email Signatures</h1>
+    <p class="facts-line"><span>In force: <b>{{ in_force.name if in_force else 'none yet' }}</b>{% if in_force %} · {{ 'this community' if in_force.property_id else 'portfolio' }}{% endif %}</span><span>Filled from each person's own details</span><span>Never edited: a change is a new version</span></p>
+  </div>
+</header>
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Publish A Version</h2><span class="mini">Replaces the version in force for its scope</span></header>
+      <form class="pbody" method="post" action="/team/signatures">{% include "team/_csrf.html" %}
+        <div class="cols c2"><label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ in_force.name if in_force else 'Community Signature' }}" required autocomplete="off"></label>
+        <label class="field"><span class="label">For</span><select class="select" name="scope"><option value="property">{{ prop.name if prop else 'This community' }}</option><option value="portfolio">Every community without its own</option></select></label></div>
+        <label class="field"><span class="label">Lines</span><textarea class="textarea" name="body" rows="6" required>{{ in_force.body if in_force else '{name}\n{title}\n{community}\n{phone} · {email}' }}</textarea><span class="hint">Use {% for p in placeholders %}{{ '{' ~ p ~ '}' }}{{ ', ' if not loop.last }}{% endfor %}. A line whose detail is empty for a person is left out of their signature.</span></label>
+        <label class="field"><span class="label">Disclaimer</span><textarea class="textarea" name="disclaimer" rows="3">{{ in_force.disclaimer or '' if in_force else '' }}</textarea><span class="hint">Optional; added below the lines.</span></label>
+        <div class="field"><button class="btn small" type="submit">Publish</button></div>
+      </form>
+    </section>
+    <section class="pcard flat">
+      <header><h2>Versions</h2><span class="mini">Newest first · each email names the version it carried</span></header>
+      {% if history %}
+      <table class="t"><thead><tr><th>Name</th><th>For</th><th>Published</th><th>Status</th><th class="r">Emails</th></tr></thead><tbody>
+      {% for h in history %}<tr><td>{{ h.name }}</td><td>{{ 'Community' if h.property_id else 'Portfolio' }}</td><td>{{ h.created_at|clock(tz) }} · {{ h.created_by }}</td><td>{% if h.retired_at %}Replaced {{ h.retired_at|clock(tz) }}{% else %}<span class="pill ok">In force</span>{% endif %}</td><td class="r">{{ h.carried }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="pbody mini">No signature has been published yet.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Your Signature</h2></header>
+      {% if preview %}<pre class="pbody sig">{{ preview }}</pre>{% else %}<p class="pbody mini">No signature is published yet.</p>{% endif %}
+    </section>
+    <section class="pcard">
+      <header><h2>Your Details</h2></header>
+      <form class="pbody" method="post" action="/team/signatures/details">{% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Title</span><input class="input" name="title" value="{{ person.title or '' }}" autocomplete="organization-title"></label>
+        <label class="field"><span class="label">Direct Line</span><input class="input" name="phone" value="{{ person.phone or '' }}" inputmode="tel" autocomplete="tel"></label>
+        <p class="mini">Your name comes from your record; the email shown is the mailbox replies come back to.</p>
+        <div class="field"><button class="btn small quiet" type="submit">Save Details</button></div>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}
