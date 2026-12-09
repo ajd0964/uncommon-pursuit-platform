@@ -1,4 +1,4 @@
-"""The vendor portal (decision 0059): a vendor's own people sign in by invitation, with a
+"""The vendor portal (decision 0061): a vendor's own people sign in by invitation, with a
 password and an authenticator, and set up direct deposit. Our control is unchanged: the
 account is sealed in the vault, confirmed by a second person on our team by call-back, held
 72 hours, and paid only through an approved payment request. Synthetic; no money moves."""

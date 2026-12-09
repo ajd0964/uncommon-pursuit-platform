@@ -1,4 +1,4 @@
-"""The vendor portal: vendors set up electronic payment themselves (decision 0059).
+"""The vendor portal: vendors set up electronic payment themselves (decision 0061).
 
 A vendor's own people sign in to the vendor door by invitation from the team, with a password
 and an authenticator code. There they put a bank account on file for direct deposit and agree
@@ -15,15 +15,15 @@ requested and approved by two people (decision 0050).
 - payables.portal_*(): what the vendor door may read, for the signed-in contact's own vendor
   only (SECURITY DEFINER; the doors' role reads no payables table directly).
 
-Revision ID: 0054
-Revises: 0053
+Revision ID: 0056
+Revises: 0055
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0054"
-down_revision = "0053"
+revision = "0056"
+down_revision = "0055"
 branch_labels = None
 depends_on = None
 

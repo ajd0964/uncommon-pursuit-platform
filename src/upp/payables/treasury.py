@@ -1,7 +1,7 @@
 """When and how to pay each vendor invoice so the money stays ours as long as it can: never a
 late fee, interest or finance charge, an early-pay discount taken when it is worth more than
 the cash would earn, and a card only where the vendor takes one with no surcharge and a card
-program is connected (decision 0060).
+program is connected (decision 0062).
 
 The planner is pure: it reads terms and settings and returns a date, a method and the reason,
 so the office can see why each invoice is paid when it is.

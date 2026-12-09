@@ -1,4 +1,4 @@
-"""Treasury timing in payables: when and how each invoice is paid (decision 0060).
+"""Treasury timing in payables: when and how each invoice is paid (decision 0062).
 
 Ara (2026-12-09): maximize cards, lines of credit and interest-bearing accounts; earn rewards
 and interest; never pay interest, late fees or finance charges. The platform pays each invoice
@@ -13,15 +13,15 @@ and a card program is connected.
 - payables.payment_bill.discount: the discount taken on each invoice; the payment carries the
   net amount, and the books credit Purchase discounts at issue.
 
-Revision ID: 0055
-Revises: 0054
+Revision ID: 0057
+Revises: 0056
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0055"
-down_revision = "0054"
+revision = "0057"
+down_revision = "0056"
 branch_labels = None
 depends_on = None
 
