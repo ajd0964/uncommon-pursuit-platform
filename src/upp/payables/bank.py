@@ -53,6 +53,7 @@ def tokenize(
     account: str,
     account_type: str,
     holder_name: str,
+    purpose: str = "vendor bank account entered",
 ) -> str:
     routing, account = check(routing, account)
     if account_type not in ("checking", "savings"):
@@ -81,7 +82,7 @@ def tokenize(
                 "h": holder,
             },
         )
-        _log(conn, token, "sealed", "vendor bank account entered")
+        _log(conn, token, "sealed", purpose)
     return token
 
 

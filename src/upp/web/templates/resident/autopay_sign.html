@@ -1,0 +1,19 @@
+{% extends "resident/base.html" %}
+{% block title %}Sign Your Autopay{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Sign Your Autopay</h1><p class="muted u-mt-6px">{{ rule_words[choice.rule] }}, up to {{ choice.limit_amount|money }}, from your {{ method_words }}, starting {{ starts|day('short') }}.</p></header>
+<form method="post" action="/pay/autopay" class="stack-lg">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <input type="hidden" name="method" value="{{ choice.token }}">
+  <input type="hidden" name="rule" value="{{ choice.rule }}">
+  <input type="hidden" name="limit" value="{{ '%.2f'|format(choice.limit_amount) }}">
+  <input type="hidden" name="day" value="{{ choice.pay_day }}">
+  <input type="hidden" name="sha" value="{{ sha }}">
+  <div class="card"><p class="eyebrow">Authorization</p>{% for para in words.split('\n\n') %}<p class="u-mt-8px">{{ para }}</p>{% endfor %}</div>
+  <label class="check"><input type="checkbox" name="agree" value="yes"> I have read this authorization and I agree to it.</label>
+  <label class="field"><span class="label">Type Your Full Name to Sign</span><input class="input" name="signed_name" autocomplete="name" placeholder="{{ me.name }}"></label>
+  <button class="btn block" type="submit">Sign and Turn On Autopay</button>
+  <p class="muted small">You will get a copy by email. You can end autopay at any time.</p>
+</form>
+<p class="u-mt-20px"><a class="link" href="/pay/autopay">Back</a></p>
+{% endblock %}

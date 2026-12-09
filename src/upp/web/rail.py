@@ -157,6 +157,7 @@ TREE: tuple[Section, ...] = (
                 "card_payments",
                 children=(Entry("onboarding", "Onboarding", "/team/card-payments/onboarding"),),
             ),
+            Entry("autopay", "Autopay", "/team/autopay", "autopay"),
         ),
     ),
     Section(
@@ -213,6 +214,7 @@ FEATURES = {
     "payment_requests": "acct.vendor_payments",
     "card_payments": "pay.card",
     "onboarding": "pay.merchant",
+    "autopay": "pay.autopay",
     "reports": "insight.reports",
     "benchmarks": "portfolio.benchmarks",
     "surveys": "insight.surveys",

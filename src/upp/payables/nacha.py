@@ -203,3 +203,136 @@ def remittance_line(numbers: list[str]) -> str:
         return text
     cut = text[:72].rsplit(" ", 1)[0]
     return cut + " AND MORE"
+
+
+# Household debits (decision 0053) ------------------------------------------------------------
+#
+# Rent drawn from a household's own account. A debit the household set up online is WEB; one
+# set up on a signed paper form is PPD. Service class 225 (debits only); transaction code 27
+# from a checking account, 37 from a savings account. A WEB entry carries its payment type in
+# the discretionary data field: R for a recurring payment (autopay), S for a single one. No
+# addenda record is sent.
+
+
+@dataclass(frozen=True)
+class Debit:
+    routing: str
+    account: str
+    account_type: str  # checking | savings
+    amount: Decimal
+    name: str
+    individual_id: str
+    recurring: bool
+
+
+def build_debits(
+    origin: Origin,
+    debits: list[Debit],
+    *,
+    sec: str,
+    description: str,
+    effective: date,
+    created: datetime,
+    file_id_modifier: str = "A",
+) -> tuple[str, list[str]]:
+    """The file's text and each debit's trace number, in the order given."""
+    if sec not in ("WEB", "PPD"):
+        raise FileRefused("A household debit is WEB (set up online) or PPD (set up on paper).")
+    if not debits:
+        raise FileRefused("A file needs at least one payment.")
+    if not routing_ok(origin.odfi_routing):
+        raise FileRefused("The originating bank's routing number is not right.")
+    if len(origin.company_id) != 10:
+        raise FileRefused("The company identification is ten characters.")
+    for x in debits:
+        if not routing_ok(x.routing):
+            raise FileRefused(f"The routing number for {x.name} is not right.")
+        if not x.account.isdigit() or not 4 <= len(x.account) <= 17:
+            raise FileRefused(f"The account number for {x.name} is not right.")
+        if x.account_type not in ("checking", "savings"):
+            raise FileRefused("An account is checking or savings.")
+    odfi8 = origin.odfi_routing[:8]
+    lines = [
+        "1"
+        + "01"
+        + " "
+        + origin.odfi_routing
+        + " "
+        + origin.odfi_routing
+        + created.strftime("%y%m%d")
+        + created.strftime("%H%M")
+        + _alnum(file_id_modifier, 1)
+        + "094"
+        + "10"
+        + "1"
+        + _alnum(origin.odfi_name, 23)
+        + _alnum(origin.company_name, 23)
+        + " " * 8,
+        "5"
+        + "225"
+        + _alnum(origin.company_name, 16)
+        + " " * 20
+        + _alnum(origin.company_id, 10)
+        + sec
+        + _alnum(description, 10)
+        + " " * 6
+        + effective.strftime("%y%m%d")
+        + "   "
+        + "1"
+        + odfi8
+        + _num(1, 7),
+    ]
+    traces: list[str] = []
+    entry_hash = 0
+    total = 0
+    for seq, x in enumerate(debits, start=1):
+        trace = odfi8 + _num(seq, 7)
+        traces.append(trace)
+        cents = _cents(x.amount)
+        total += cents
+        entry_hash += int(x.routing[:8])
+        payment_type = ("R " if x.recurring else "S ") if sec == "WEB" else "  "
+        lines.append(
+            "6"
+            + ("27" if x.account_type == "checking" else "37")
+            + x.routing[:8]
+            + x.routing[8]
+            + _alnum(x.account, 17)
+            + _num(cents, 10)
+            + _alnum(x.individual_id, 15)
+            + _alnum(x.name, 22)
+            + payment_type
+            + "0"
+            + trace
+        )
+    hash10 = int(str(entry_hash)[-10:])
+    count = len(debits)
+    lines.append(
+        "8"
+        + "225"
+        + _num(count, 6)
+        + _num(hash10, 10)
+        + _num(total, 12)
+        + _num(0, 12)
+        + _alnum(origin.company_id, 10)
+        + " " * 19
+        + " " * 6
+        + odfi8
+        + _num(1, 7)
+    )
+    records = len(lines) + 1
+    blocks = math.ceil(records / BLOCK)
+    lines.append(
+        "9"
+        + _num(1, 6)
+        + _num(blocks, 6)
+        + _num(count, 8)
+        + _num(hash10, 10)
+        + _num(total, 12)
+        + _num(0, 12)
+        + " " * 39
+    )
+    lines.extend("9" * RECORD for _ in range(blocks * BLOCK - records))
+    for line in lines:
+        assert len(line) == RECORD, line
+    return "\n".join(lines) + "\n", traces

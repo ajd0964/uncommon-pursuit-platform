@@ -1,0 +1,50 @@
+{% extends "resident/base.html" %}
+{% block title %}Autopay{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Autopay</h1><p class="muted u-mt-6px">Pay each month without thinking about it. It is always your choice, and you can end it at any time.</p></header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{% if current %}
+<div class="card">
+  <p class="eyebrow">Autopay Is On</p>
+  <p class="figure-sm u-mt-8px">{{ rule_words[current.rule] }}, up to {{ current.limit_amount|money }}</p>
+  <p class="muted small u-mt-6px">From your {{ current.method_words }} on day {{ current.pay_day }} of each month. Next draw {{ next_draw|day('short') }}.</p>
+  <p class="muted small u-mt-6px">Signed by {{ current.signed_name }} on {{ current.authorized_at|day('short') }}.</p>
+  <details class="u-mt-12px"><summary class="small">Your authorization, word for word</summary><div class="small u-mt-8px">{% for para in current.authorization_text.split('\n\n') %}<p class="u-mt-6px">{{ para }}</p>{% endfor %}</div></details>
+  <form method="post" action="/pay/autopay/{{ current.id }}/end" class="u-mt-16px"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="btn quiet" type="submit">End Autopay</button></form>
+  <p class="muted small u-mt-8px">Ending takes effect at once. To change the amount, day or account, set up autopay again below; your new authorization replaces this one.</p>
+</div>
+{% endif %}
+
+{% if demo %}
+<form method="post" action="/pay/autopay/review" class="stack-lg u-mt-24px">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+  <p class="eyebrow">{{ 'Change Autopay' if current else 'Set Up Autopay' }}</p>
+  {% if usable %}
+  <fieldset class="choices">
+    <legend class="eyebrow">Pay From</legend>
+    {% for token, words in usable %}<label class="choice"><input type="radio" name="method" value="{{ token }}"{% if (form.method or usable[0][0]) == token %} checked{% endif %}><span><b>{{ words }}</b></span></label>{% endfor %}
+  </fieldset>
+  <fieldset class="choices">
+    <legend class="eyebrow">How Much</legend>
+    <label class="choice"><input type="radio" name="rule" value="balance"{% if (form.rule or 'balance') == 'balance' %} checked{% endif %}><span><b>The full balance</b><small>Whatever you owe that day, up to your limit</small></span></label>
+    <label class="choice"><input type="radio" name="rule" value="fixed"{% if form.rule == 'fixed' %} checked{% endif %}><span><b>A fixed amount</b><small>The same amount each month, never more than you owe</small></span></label>
+  </fieldset>
+  <label class="field"><span class="label">Limit, or Fixed Amount</span><input class="input num" name="limit" inputmode="decimal" value="{{ form.limit or ('%.2f'|format(suggested) if suggested else '') }}"><span class="hint">The most autopay may ever draw in one month.</span></label>
+  <label class="field"><span class="label">Day of the Month</span><select class="input" name="day">{% for n in days %}<option value="{{ n }}"{% if (form.day|string) == (n|string) or (not form.day and n == 1) %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <button class="btn block" type="submit">Review the Authorization</button>
+  {% else %}
+  <p class="note">Autopay needs a bank account you have confirmed, or a saved card.{% if pending_banks %} Your bank account is waiting for you to confirm its two small deposits.{% endif %} <a class="link" href="/pay/methods">Payment Methods</a></p>
+  {% endif %}
+</form>
+{% else %}
+<p class="note u-mt-24px">To set up autopay, call or stop by the community office and we'll take care of it with you.</p>
+{% endif %}
+
+{% if runs %}
+<section class="u-mt-24px">
+  <p class="eyebrow">Autopay History</p>
+  {% for r in runs %}<div class="savedcard"><span>{{ r.run_on|day('short') }}{% if r.outcome == 'paid' %} · {{ r.amount|money }} from your {{ r.method_words }}{% elif r.outcome == 'nothing_owed' %} · Nothing was owed{% else %} · Did not go through: {{ r.detail }}{% endif %}</span></div>{% endfor %}
+</section>
+{% endif %}
+<p class="u-mt-20px"><a class="link" href="/pay/methods">Payment Methods</a> · <a class="link" href="/pay">Pay</a></p>
+{% endblock %}

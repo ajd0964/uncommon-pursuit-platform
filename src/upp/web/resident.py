@@ -25,8 +25,12 @@ from upp.agreement.signing import (
 from upp.comms.service import CHANNELS as COMM_CHANNELS
 from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
+from upp.payments.ach import DebitRefused
+from upp.payments.ach import debit as ach_debit
+from upp.payments.autopay import end_for_method
 from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
 from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
+from upp.payments.wallet import bank_accounts
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
 from upp.receivables.service import record_payment
 from upp.service.access import (
@@ -165,9 +169,24 @@ def _pay_page(request: Request, d, problem: str | None = None, chosen: str | Non
         demo=demo_payments(),
         ways=PAY_ONLINE,
         cards=saved_cards(d.session.connection(), d.party_id),
+        banks=[
+            b
+            for b in bank_accounts(d.session.connection(), d.party_id)
+            if b["status"] == "verified"
+        ],
+        autopay=current_autopay(request, ctx["home"]),
         problem=problem,
         chosen=chosen,
     )
+
+
+def current_autopay(request: Request, home: dict | None) -> dict | None:
+    if not home:
+        return None
+    from upp.payments.autopay import current
+
+    with request.app.state.ledger.connect() as c:
+        return current(c, home["agreement_id"])
 
 
 def _exp(value: str) -> tuple[int, int]:
@@ -196,6 +215,32 @@ async def pay_submit(request: Request):
             method = "ach"
         today = datetime.now(ZoneInfo(home_["time_zone"])).date()
         mine = {c["token"] for c in saved_cards(d.session.connection(), d.party_id)}
+        banks = {
+            b["token"]
+            for b in bank_accounts(d.session.connection(), d.party_id)
+            if b["status"] == "verified"
+        }
+        party = d.party_id
+    if method == "ach" and banks:
+        # A confirmed bank account on file: drawn by ACH (decision 0053). The household is
+        # credited now; the debit goes in today's bank file.
+        chosen_bank = form.get("bank") or sorted(banks)[0]
+        if chosen_bank not in banks:
+            with resident_door(request) as d:
+                return _pay_page(request, d, "Please choose one of your bank accounts.", "ach")
+        try:
+            ach_debit(
+                request.app.state.ledger,
+                home_["agreement_id"],
+                token=chosen_bank,
+                amount=amount,
+                today=today,
+                party_id=party,
+            )
+        except DebitRefused as refused:
+            with resident_door(request) as d:
+                return _pay_page(request, d, str(refused), "ach")
+        return go("/", "thanks_paid")
     if method in CARD_METHODS:
         # Cards go through our own card processing (decisions 0033, 0034): the number is
         # sealed in the vault and only its token travels; authorized, captured into card
@@ -280,6 +325,9 @@ async def remove_card(request: Request, token: str):
     with resident_door(request) as d:
         await form_of(request, d)
         party = d.party_id
+        mine = {c["token"] for c in saved_cards(d.session.connection(), party)}
+    if token in mine:
+        end_for_method(request.app.state.ledger, token, "You removed the card it drew on")
     remove(request.app.state.ledger, token, party)
     return go("/pay", "card_removed")
 
