@@ -1,19 +1,19 @@
 """AI insight on the record, and the team copilot's first answer: the brief before an
-interaction (decision 0057, AI Strategy PR AI-2).
+interaction (decision 0058, AI Strategy PR AI-2).
 
 An L0 feature reads and answers; it sends nothing and nobody approves it, so its ledger row
 is `answered`, not `drafted`, and never enters the review queue. Every answer is kept with
 the facts it was given (as a digest) and the lines it returned.
 
-Revision ID: 0052
-Revises: 0051
+Revision ID: 0053
+Revises: 0052
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0052"
-down_revision = "0051"
+revision = "0053"
+down_revision = "0052"
 branch_labels = None
 depends_on = None
 

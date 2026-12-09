@@ -407,7 +407,7 @@ def reach(people: list[dict]) -> dict:
 
 
 def _copilot(d: Door, property_id: uuid.UUID, agreement_id: uuid.UUID) -> dict:
-    """The brief card on the household (decision 0057): None hides it from a role without the
+    """The brief card on the household (decision 0058): None hides it from a role without the
     copilot; False shows it switched off here."""
     if not d.can("ai.copilot", "V"):
         return {"copilot_on": None, "brief": None}

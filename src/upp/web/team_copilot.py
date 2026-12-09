@@ -1,4 +1,4 @@
-"""The team copilot in the console (decision 0057). First answer: the brief before an
+"""The team copilot in the console (decision 0058). First answer: the brief before an
 interaction, on the household screen (register A07)."""
 
 from __future__ import annotations

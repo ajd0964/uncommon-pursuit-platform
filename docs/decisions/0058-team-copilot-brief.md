@@ -1,4 +1,4 @@
-# 0057. The team copilot, first answer: the brief before an interaction
+# 0058. The team copilot, first answer: the brief before an interaction
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: D04 §03 (the Resident Intelligence Dossier is consulted before every int
 
 ## Decision
 
-1. **Insight on the record** (migration 0052). `ai.action` gains the status `answered` for an L0 answer. It needs text, never enters the review queue and cannot be reviewed. `upp.ai.service.insight` is the L0 path. It checks the switch, numbers the facts it is given, pseudonymizes, calls the engine, and keeps only lines that cite a fact it was given (the grounding check). Uncited lines are dropped and counted in the ledger.
+1. **Insight on the record** (migration 0053). `ai.action` gains the status `answered` for an L0 answer. It needs text, never enters the review queue and cannot be reviewed. `upp.ai.service.insight` is the L0 path. It checks the switch, numbers the facts it is given, pseudonymizes, calls the engine, and keeps only lines that cite a fact it was given (the grounding check). Uncited lines are dropped and counted in the ledger.
 2. **The brief** (`upp.ai.brief`). It reads the household's balance, open requests, open or broken promises, the last 90 days of activity (payments, not every charge) and the operational Dossier entries for the people on the lease. The model returns at most five lines, most useful first, each citing its records.
 3. **Screens.**
    - The household screen gets a Before You Speak card. It shows the last brief, when it was read and for whom, and a Brief Me button.

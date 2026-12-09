@@ -1,4 +1,4 @@
-"""The brief before an interaction (register A07, decision 0057).
+"""The brief before an interaction (register A07, decision 0058).
 
 D04 §03: the Resident Intelligence Dossier is consulted before every interaction. The brief
 reads that household's own record (balance, the last payment, open requests and promises,

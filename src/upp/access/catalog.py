@@ -769,7 +769,7 @@ FEATURES: tuple[Feature, ...] = (
         "ends the assignment on a date",
         "/team/admin/people",
     ),
-    # The team copilot (decision 0057): the brief before an interaction, read from the
+    # The team copilot (decision 0058): the brief before an interaction, read from the
     # household's own record (D04 §03). Add asks for a brief; it is read, never kept on the
     # household (D24 §11).
     _f("ai.copilot", "Insight", "Team Copilot", T, "F02.02 F03.10", "live", "VA"),

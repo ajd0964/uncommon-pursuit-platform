@@ -1,4 +1,4 @@
-"""The team copilot's brief before an interaction (decision 0057): read from the household's
+"""The team copilot's brief before an interaction (decision 0058): read from the household's
 own record, every line cited, uncited lines dropped, names never sent, nothing kept on the
 household, off until switched on. Synthetic community; no outside call."""
 
