@@ -363,3 +363,72 @@ def test_feature_codes_in_catalog():
     assert guard_for("/team/ai/controls", "GET") == ("admin.ai", "V")
     assert guard_for("/team/ai", "GET") == ("ai.review", "V")
     assert BY_CODE["A05"].pr == "AI-1"
+
+
+# Fair housing wording guard on every draft (decision 0054, after decision 0053) ----------
+
+
+def test_held_wording_never_reaches_the_queue(world):
+    with Session(world["plain"]) as s:
+        ai.set_switch(s, DRAFTING, world["prop"], "on", "demonstration")
+        eng = Recording("A quiet street, perfect for young professionals, no children.")
+        got = ai.draft(s, DRAFTING, world["prop"], "Describe the community.", engine=eng)
+        assert got.status == "refused" and got.text is None
+        assert got.escalation.startswith("Held for fair housing.")
+        assert got.action_id not in [q["id"] for q in ai.queue(s, [world["prop"]])]
+        logged = s.execute(
+            text(
+                "SELECT outcome FROM fairhousing.wording_check WHERE property_id = :p "
+                "ORDER BY checked_at DESC LIMIT 1"
+            ),
+            {"p": world["prop"]},
+        ).scalar()
+        assert logged == "held"
+        s.rollback()
+
+
+def test_flagged_wording_is_shown_to_the_reviewer(world):
+    with Session(world["plain"]) as s:
+        ai.set_switch(s, DRAFTING, world["prop"], "on", "demonstration")
+        eng = Recording("Your new home is ready. Please note there are no pets in the clubhouse.")
+        got = ai.draft(s, DRAFTING, world["prop"], "Welcome the household.", engine=eng)
+        assert got.status == "drafted"
+        assert any(f.startswith("Fair housing:") for f in got.findings)
+        s.rollback()
+
+
+def test_an_edit_that_adds_held_wording_is_refused(world):
+    with Session(world["plain"]) as s:
+        ai.set_switch(s, DRAFTING, world["prop"], "on", "demonstration")
+        got = ai.draft(
+            s, DRAFTING, world["prop"], "Say the pool opens at nine.", engine=DemonstrationEngine()
+        )
+        s.execute(text("SELECT set_config('upp.actor', 'Jordan Reyes', true)"))
+        with pytest.raises(ai.AIRefused, match="Held for fair housing"):
+            ai.review(
+                s,
+                got.action_id,
+                "edited",
+                "The pool opens at nine. Perfect for young professionals, no children.",
+            )
+        s.rollback()
+
+
+def test_fair_housing_field_list_is_honoured():
+    kept, dropped = guard.clean_context({"Section 8": "yes", "pronouns": "x", "site": "1"})
+    assert kept == {"site": "1"} and set(dropped) == {"Section 8", "pronouns"}
+
+
+def test_draft_needs_a_known_surface(world):
+    with Session(world["plain"]) as s:
+        ai.set_switch(s, DRAFTING, world["prop"], "on", "demonstration")
+        with pytest.raises(ai.AIRefused, match="where"):
+            ai.draft(
+                s,
+                DRAFTING,
+                world["prop"],
+                "Say hi.",
+                surface="billboard",
+                engine=DemonstrationEngine(),
+            )
+        s.rollback()
