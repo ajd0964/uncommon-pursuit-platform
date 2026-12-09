@@ -40,6 +40,6 @@ Trace: D16 v80 §03 Question 1 (technology gives the team better information and
 
 ## Next
 
-- Next PR: now that the fair housing module is on main (decision 0053), every draft also passes `upp.fairhousing.service.guard` before a person sees it (register A52), and `guard.PROTECTED_FIELDS` defers to `upp.fairhousing.wording.protected_field()`.
+- Done in AI-1b (2026-12-09): every draft passes `upp.fairhousing.service.guard` on the surface the feature names (message by default; one of the surfaces the wording log knows). Held words keep the draft out of the queue: the action is recorded as refused, with the guard's explanation, and logged in `fairhousing.wording_check`. Flagged words show to the reviewer as "Fair housing: ..." findings beside the Register findings. A person's edit must pass `floor()` before it is kept. `guard.clean_context` also drops any field `upp.fairhousing.wording.protected_field()` names, so the two lists cannot drift. The AI path never imports `upp.fairhousing.sealed`.
 - AI-2 (team copilot), AI-3 (service intake), AI-4 (Register drafting), AI-5 (call and email intelligence over the communications suite's transcripts), AI-6 (accounting copilot) each call `service.draft` and add their prompts to the registry.
 - The evaluation harness (paired fair housing tests and a grounding check run against each prompt version before it is switched on) lands with the first feature that drafts for a resident (AI-3 or AI-4).

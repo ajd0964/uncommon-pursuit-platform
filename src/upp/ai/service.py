@@ -21,6 +21,7 @@ from upp.ai import guard, register_check
 from upp.ai.gateway import Engine, engine_from_env
 from upp.ai.pseudonym import Pseudonymizer
 from upp.ai.register import BY_CODE
+from upp.fairhousing import service as fair_housing
 
 BASE_CANON = "D16 §03 Question 1 and Rule 5; D24 §11; D02 §06"
 BASE_SYSTEM = (
@@ -34,6 +35,10 @@ BASE_SYSTEM = (
 )
 
 
+# Where a draft will be read, as the fair housing wording log names it (decision 0053).
+SURFACES = ("message", "broadcast", "digest", "survey", "poll", "amenity", "community", "criteria")
+
+
 class AIOff(RuntimeError):
     """The feature is not switched on where it was asked for."""
 
@@ -45,7 +50,7 @@ class AIRefused(ValueError):
 @dataclass(frozen=True)
 class Drafted:
     action_id: uuid.UUID
-    status: str  # drafted | escalated
+    status: str  # drafted | escalated | refused (held for fair housing wording)
     text: str | None
     findings: list[str]
     escalation: str | None
@@ -132,6 +137,7 @@ def draft(
     canon_section: str = BASE_CANON,
     system_text: str = BASE_SYSTEM,
     engine: Engine | None = None,
+    surface: str = "message",
 ) -> Drafted:
     f = BY_CODE.get(feature)
     if f is None:
@@ -142,6 +148,8 @@ def draft(
         raise AIRefused(f"{f.name} reads and flags; it does not draft.")
     if not (request or "").strip():
         raise AIRefused("Say what the draft is for.")
+    if surface not in SURFACES:
+        raise AIRefused("Say where the draft will be read.")
     if not is_on(session, feature, property_id):
         raise AIOff(f"{f.name} is switched off here.")
 
@@ -169,6 +177,27 @@ def draft(
     reply = engine.complete(system_text, masker.strip(body))
     words = masker.restore(reply.text).strip()
     found = register_check.findings(words)
+    # The fair housing wording guard reads every draft before a person sees it (register
+    # A52, decision 0053): held words keep the draft from the queue; flagged words are shown
+    # to the reviewer beside the Register findings. The guard logs to fairhousing.wording_check
+    # in this transaction, with the ledger row.
+    try:
+        flagged = fair_housing.guard(session.connection(), property_id, surface, words)
+    except fair_housing.WordingHeld as held:
+        aid = _record(
+            session,
+            status="refused",
+            prompt_id=prompt_id,
+            output_text=words,
+            findings=found,
+            escalation=str(held)[:2000],
+            tokens_in=reply.tokens_in,
+            tokens_out=reply.tokens_out,
+            cost=reply.cost,
+            **{**common, "model": reply.model},
+        )
+        return Drafted(aid, "refused", None, found, str(held), dropped)
+    found += [f"Fair housing: {f.matched}" for f in flagged]
     aid = _record(
         session,
         status="drafted",
@@ -208,6 +237,11 @@ def review(
             raise AIRefused("An edited draft needs its words.")
         if final == original:
             decision = "approved"
+    if final is not None:
+        try:
+            fair_housing.floor(final)
+        except fair_housing.WordingHeld as held:
+            raise AIRefused(str(held)) from held
     session.execute(
         text(
             "INSERT INTO ai.review (action_id, decision, final_text, note) VALUES (:a, :d, :t, :n)"
@@ -251,6 +285,7 @@ def figures(session: Session, props: list[uuid.UUID]) -> dict:
         text(
             "SELECT count(*) FILTER (WHERE x.status = 'drafted' AND r.id IS NULL) AS waiting, "
             "count(*) FILTER (WHERE x.status = 'escalated') AS escalated, "
+            "count(*) FILTER (WHERE x.status = 'refused') AS held, "
             "count(r.id) FILTER (WHERE r.decision = 'approved') AS approved, "
             "count(r.id) FILTER (WHERE r.decision = 'edited') AS edited, "
             "count(r.id) FILTER (WHERE r.decision = 'discarded') AS discarded, "
