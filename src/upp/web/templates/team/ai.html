@@ -26,6 +26,10 @@
   <ol class="shiftlog">{% for w in waiting %}<li>
     <p class="mini"><span class="pill">{{ w.feature }}</span> {{ w.created_at|day('short') }} at {{ w.created_at|clock(tz) }} · asked by {{ w.created_by or 'the platform' }} · {{ 'Demonstration engine' if w.engine == 'demonstration' else w.model }}</p>
     {% if w.register_findings %}<p class="mini">Register check: {% for f in w.register_findings %}<span class="pill urgent">{{ f }}</span> {% endfor %}</p>{% endif %}
+    {% if w.decide_at %}
+    <p class="msg-body">{{ w.output_text|truncate(240) }}</p>
+    <div class="field actions"><a class="btn small quiet" href="{{ w.decide_at }}">Open In The Close</a><span class="mini">Decided beside its close task, where the figures are.</span></div>
+    {% else %}
     <form method="post" action="/team/ai/{{ w.id }}/review">
       {% include "team/_csrf.html" %}
       <label class="field"><span class="label">Draft</span><textarea class="textarea" name="final_text" rows="4">{{ w.output_text }}</textarea><span class="hint">Change anything. What you keep goes out in your name, never as AI.</span></label>
@@ -35,6 +39,7 @@
         <button class="linkbtn small" type="submit" name="decision" value="discarded">Discard</button>
       </div>
     </form>
+    {% endif %}
   </li>{% endfor %}</ol>
   {% else %}<p class="pbody mini">No drafts waiting. AI features switched on in AI Controls send their drafts here.</p>{% endif %}
 </section>

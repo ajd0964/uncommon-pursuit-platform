@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Set Up Your Second Step{% endblock %}
+{% block body %}
+<main id="main" class="signin">
+  <section class="signin-band">
+    <p class="eyebrow">The Uncommon Pursuit</p>
+    <h1 class="serif">Welcome Home.</h1>
+    <p class="muted u-mt-12px u-maxw-34ch u-c-limestone">A second step keeps your home, your payments and your records yours, even if someone learns your password.</p>
+  </section>
+  <section class="signin-form">
+    {% include "_flash.html" %}
+    <form method="post" action="/sign-in/setup" class="stack-lg" novalidate>
+      <div>
+        <h2>Set Up Your Second Step</h2>
+        <p class="muted u-mt-6px">Open an authenticator app on your phone, such as Apple Passwords, Google Authenticator or Microsoft Authenticator, and scan this code.</p>
+      </div>
+      {% if problem == 'code' %}
+      <p class="note guidance" role="alert">That code didn't match. Codes change every 30 seconds, so enter the one showing now.</p>
+      {% endif %}
+      <div class="stack">
+        <img src="{{ qr }}" alt="A code to scan with your authenticator app. The setup key below does the same." width="220" height="220">
+        <p class="small muted">Can't scan? Enter this setup key in the app instead:</p>
+        <p class="num" aria-label="Setup key"><strong>{{ key }}</strong></p>
+      </div>
+      <input type="hidden" name="authenticator" value="{{ authenticator }}">
+      <label class="field"><span class="label">Six-digit code from the app</span>
+        <input class="input num" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
+      <button class="btn block" type="submit">Turn On Second Step</button>
+      <p class="small muted">Need a hand? The community office can walk you through it.</p>
+    </form>
+    {% include "_eho.html" %}
+  </section>
+</main>
+{% endblock %}

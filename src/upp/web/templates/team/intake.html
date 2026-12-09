@@ -1,0 +1,43 @@
+{% extends "team/base.html" %}
+{% block title %}Service Intake · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/requests">Service</a><span>/</span><span aria-current="page">Intake</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Service</p>
+    <h1 class="serif">Service Intake</h1>
+    <p class="facts-line"><span>Every channel, recorded the same way (D16 §03 Rule 2)</span><span>The clock runs from when it reached us (D02 §06)</span><span>{% if on %}AI proposes, you file{% else %}AI proposals are off here{% endif %}</span></p>
+  </div>
+  {% if me.can('service.intake', 'A') %}<a class="btn small" href="/team/intake/new">Write One Down</a>{% endif %}
+</header>
+
+<section class="pcard flat">
+  <header><h2>Waiting To Be Filed</h2><span class="mini">Oldest first</span></header>
+  {% if waiting %}
+  <div class="tscroll"><table class="t compact">
+    <thead><tr><th>Reached Us</th><th>How</th><th>From</th><th>Their Words</th><th>AI</th></tr></thead>
+    <tbody>{% for n in waiting %}<tr>
+      <td><a class="link" href="/team/intake/{{ n.id }}">{{ n.received_at|day('short') }} {{ n.received_at|clock(tz) }}</a></td>
+      <td>{{ n.channel|replace('_', ' ')|title }}</td>
+      <td>{{ n.who or 'Not yet known' }}{% if n.site %} · Site {{ n.site }}{% endif %}</td>
+      <td>{{ n.their_words|truncate(90) }}</td>
+      <td>{% if n.proposal and n.proposal.status == 'escalated' %}<span class="pill urgent">To A Person · {{ n.proposal.escalation }}</span>{% elif n.proposal and n.proposal.status == 'refused' %}<span class="pill urgent">Held · Fair Housing</span>{% elif n.proposal and n.proposal.category %}<span class="pill">{{ dict(file_as)[n.proposal.category] }}</span>{% else %}<span class="mini">None</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">Nothing waiting. A text, email or call on the record can be filed from its own screen with Service Request.</p>{% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Recently Decided</h2></header>
+  <div class="tscroll"><table class="t compact">
+    <thead><tr><th>Reached Us</th><th>Decided</th><th>By</th><th>Outcome</th><th>Their Words</th></tr></thead>
+    <tbody>{% for n in done %}<tr>
+      <td>{{ n.received_at|day('short') }} {{ n.received_at|clock(tz) }}</td>
+      <td>{{ n.decided_at|day('short') }} {{ n.decided_at|clock(tz) }}</td>
+      <td>{{ n.decided_by }}</td>
+      <td>{% if n.issue_id %}<a class="link" href="/team/requests/{{ n.issue_id }}">Filed As A Request</a>{% elif n.closed_reason == 'already_filed' %}Already filed{% else %}Not a service need{% endif %}</td>
+      <td>{{ n.their_words|truncate(70) }}</td>
+    </tr>{% else %}<tr><td colspan="5" class="mini">None yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}
