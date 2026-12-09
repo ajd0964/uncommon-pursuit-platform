@@ -144,3 +144,41 @@ def test_catalog_guards_the_brief():
     from upp.access.catalog import guard_for
 
     assert guard_for("/team/residents/x/brief", "POST") == ("ai.copilot", "AE")
+
+
+def test_ask_answers_only_from_governed_figures(world):
+    c = client(world)
+    r = c.get("/team/ask")
+    assert r.status_code == 200 and "Ask The Record" in r.text and "switched off" in r.text
+    with Session(world["plain"]) as s:
+        ai.set_switch(s, "A49", world["prop"], "on", "demonstration")
+        s.commit()
+    r = c.get("/team/ask")
+    token = csrf(r.text)
+    r = c.post("/team/ask", data={"csrf": token, "question": "What is owed in total?"})
+    assert r.status_code == 200
+    assert "The Answer" in r.text and "The Figures It Read" in r.text
+    assert "Balance owed by households, in total" in r.text and "figure 1" in r.text
+    with Session(world["plain"]) as s:
+        row = s.execute(
+            text(
+                "SELECT status, output_text FROM ai.action "
+                "WHERE feature_code = 'A49' ORDER BY seq DESC LIMIT 1"
+            )
+        ).one()
+    assert row.status == "answered" and "[1]" in row.output_text
+
+
+def test_ask_needs_a_question(world):
+    c = client(world)
+    token = csrf(c.get("/team/ask").text)
+    assert c.post("/team/ask", data={"csrf": token, "question": " "}).status_code == 400
+
+
+def test_governed_figures_name_their_screen(world):
+    from upp.ai import figures
+    from upp.web.team import NAV_COUNTS_SQL
+
+    assert all(href.startswith("/team/") for _, _, href in figures.COUNTS)
+    # Every governed count is one the console already computes.
+    assert all(f"AS {key}" in NAV_COUNTS_SQL for key, _, _ in figures.COUNTS)
