@@ -7,8 +7,10 @@
   the proxies the fair housing audit names (FairHousingAuditMemo 2026-12-08 v01: age or
   birth date, language, accent or voice, source of income including SSI, SSDI, vouchers
   and subsidies, household composition, marital status, photos of people, zip code).
-  Names are never sent at all (the pseudonymizer). Once the fair housing module merges,
-  every draft also passes its wording guard before a person sees it.
+  Names are never sent at all (the pseudonymizer). A field the fair housing module's own
+  test names (upp.fairhousing.wording.protected_field) is dropped too, so the two lists
+  cannot drift apart. Every draft then passes that module's wording guard before a person
+  sees it (upp.ai.service).
 - Sensitive moments: words that mean safety, health, an accommodation, a complaint of
   discrimination or the law send the matter to a person with no draft at all. AI does not
   write the first reply to these (AI Strategy Register A36; D02 §06, §23)."""
@@ -16,6 +18,8 @@
 from __future__ import annotations
 
 import re
+
+from upp.fairhousing.wording import protected_field
 
 PROTECTED_FIELDS = frozenset(
     {
@@ -154,7 +158,11 @@ def clean_context(context: dict) -> tuple[dict, list[str]]:
     kept, dropped = {}, []
     for key, value in context.items():
         norm = re.sub(r"[^a-z]+", "_", key.casefold()).strip("_")
-        if norm in PROTECTED_FIELDS or any(norm.endswith("_" + f) for f in PROTECTED_FIELDS):
+        if (
+            norm in PROTECTED_FIELDS
+            or any(norm.endswith("_" + f) for f in PROTECTED_FIELDS)
+            or protected_field(key)
+        ):
             dropped.append(key)
         else:
             kept[key] = value

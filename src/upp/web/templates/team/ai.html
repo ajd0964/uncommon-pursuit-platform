@@ -15,7 +15,7 @@
 
 <section class="kpis k4" aria-label="AI figures, last 30 days">
   <div class="kpi"><p class="eyebrow">Waiting For You</p><p class="v">{{ figs.waiting }}</p><p class="d">{% if figs.waiting %}<span class="pill urgent">Drafts to decide</span>{% else %}Nothing waiting{% endif %}</p></div>
-  <div class="kpi"><p class="eyebrow">Sent To A Person · 30 Days</p><p class="v">{{ figs.escalated }}</p><p class="d">Safety, health, accommodation, fair housing, legal, welfare</p></div>
+  <div class="kpi"><p class="eyebrow">Sent To A Person · 30 Days</p><p class="v">{{ figs.escalated }}</p><p class="d">Safety, health, accommodation, fair housing, legal, welfare{% if figs.held %} · {{ figs.held }} held for wording{% endif %}</p></div>
   <div class="kpi"><p class="eyebrow">Decided · 30 Days</p><p class="v">{{ figs.approved + figs.edited + figs.discarded }}</p><p class="d">{{ figs.approved }} approved · {{ figs.edited }} edited · {{ figs.discarded }} discarded</p></div>
   <div class="kpi"><p class="eyebrow">Model Cost · 30 Days</p><p class="v">${{ '%.2f'|format(figs.cost|float) }}</p><p class="d">{% if broken %}<span class="pill urgent">Ledger does not verify</span>{% else %}Ledger verified{% endif %}</p></div>
 </section>
@@ -47,7 +47,7 @@
       <td class="r num">{{ x.seq }}</td>
       <td>{{ x.created_at|day('short') }} {{ x.created_at|clock(tz) }}</td>
       <td>{{ x.feature }}</td>
-      <td>{% if x.status == 'escalated' %}<span class="pill urgent">To A Person · {{ x.escalation }}</span>{% elif x.decision %}<span class="pill ok">{{ x.decision|title }}</span>{% elif x.status == 'drafted' %}<span class="pill">Waiting</span>{% else %}{{ x.status|title }}{% endif %}</td>
+      <td>{% if x.status == 'escalated' %}<span class="pill urgent">To A Person · {{ x.escalation }}</span>{% elif x.status == 'refused' %}<span class="pill urgent">Held · Fair Housing</span>{% elif x.decision %}<span class="pill ok">{{ x.decision|title }}</span>{% elif x.status == 'drafted' %}<span class="pill">Waiting</span>{% else %}{{ x.status|title }}{% endif %}</td>
       <td>{{ x.reviewed_by or '' }}</td>
       <td>{{ 'Demonstration' if x.engine == 'demonstration' else x.model }}</td>
       <td class="r num">{{ (x.tokens_in + x.tokens_out) or '' }}</td>

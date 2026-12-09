@@ -35,6 +35,7 @@ FLASHES.update(
         "fh_animal_gone": ("ok", "Taken off the animals register."),
         "fh_age": ("ok", "Age verification recorded."),
         "fh_policy": ("ok", "Saved."),
+        "fh_places": ("ok", "Saved. The registry now shows this place's protected classes."),
         "fh_training": ("ok", "Training recorded."),
         "fh_criteria": ("ok", "Screening criteria published. Every applicant meets these."),
     }
@@ -77,6 +78,7 @@ def _render(request: Request, d, problem: str | None = None, code: int = 200, fo
         criteria=fh.current_criteria(conn, prop["id"], today),
         history=fh.criteria_history(conn, prop["id"]),
         training=training,
+        registry=fh.protections(conn, prop["id"], today),
         trained=sum(1 for t in training if t["current"]),
         homes=fh.households(conn, prop["id"]),
         fh=fh,
@@ -115,8 +117,12 @@ def _intake(request: Request, d, problem=None, code=200, form=None):
 
 @router.get("/requests/new")
 def intake(request: Request):
+    """Opened blank, or from a call or an email with how it came in, who, and the words
+    already filled (decision 0055): the team confirms and records."""
     with team_door(request) as d:
-        return _intake(request, d)
+        q = request.query_params
+        given = {k: q[k][:2000] for k in ("household", "name", "channel", "asked") if q.get(k)}
+        return _intake(request, d, form=given)
 
 
 @router.post("/requests/new")
@@ -277,6 +283,21 @@ async def policy_save(request: Request):
         except fh.FairHousingRefused as why:
             return _render(request, d, f"Nothing was saved. {why}", 422, form)
     return go(HOME, "fh_policy")
+
+
+@router.post("/places")
+async def places_save(request: Request):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        prop = _prop_or_404(d)
+        _as(d)
+        try:
+            for level in fh.PLACE_LEVELS:
+                fh.set_place(d.session.connection(), prop["id"], level, form.get(level))
+        except fh.FairHousingRefused as why:
+            d.session.rollback()
+            return _render(request, d, f"Nothing was saved. {why}", 422, form)
+    return go(HOME, "fh_places")
 
 
 @router.post("/training")
