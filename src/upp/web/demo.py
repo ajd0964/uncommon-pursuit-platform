@@ -49,7 +49,7 @@ from upp.web.core import transaction
 
 AS_OF = date(2026, 11, 30)
 SHORTCODE = "KBX"
-PASSWORD = "welcome home"
+PASSWORD = "welcome home to kingsbrook"
 
 GIVEN = [
     "Maria",

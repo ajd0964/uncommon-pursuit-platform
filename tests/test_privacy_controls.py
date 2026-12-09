@@ -69,10 +69,10 @@ def _signed_in(session, given, family, login, role, entity) -> tuple:
     """A person with a role, an account without a second factor, and a live session token."""
     p = create_person(session, given, family, registered_at=entity)
     role_id = grant_role(session, p, role, entity, start=T0)
-    acct = create_account(session, p, login, "pass phrase", n=FAST)
+    acct = create_account(session, p, login, "a long pass phrase", n=FAST)
     q(session, "UPDATE identity.user_account SET mfa_required = false WHERE id = :a", a=acct)
     with as_role(session, "upp_auth"):
-        result = sign_in(session, login, "pass phrase")
+        result = sign_in(session, login, "a long pass phrase")
     assert result.outcome == SignIn.OK
     return p, role_id, result.session_token
 
@@ -288,7 +288,7 @@ def test_two_factor_sign_in_works_on_sealed_secrets_and_survives_key_rotation(
 
         monkeypatch.setenv("UPP_DATA_KEYS", f"k2:{new_key}")  # the old key is gone
         code = secrets.totp(secret, secrets.totp_step(now.timestamp()))
-        result = sign_in(session, "jordan@example.com", "pass phrase", code, now=now)
+        result = sign_in(session, "jordan@example.com", "a long pass phrase", code, now=now)
     assert result.outcome == SignIn.OK
 
 

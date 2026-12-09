@@ -22,6 +22,22 @@ from upp.identity import secrets
 # service API (E03).
 SESSION_TTL = timedelta(hours=8)
 
+# Decision 0062 (security hardening, part 1), rulings held for the Principal's veto.
+# A session unused this long signs nobody in (NIST SP 800-53 AC-12, SP 800-171 3.1.11).
+TEAM_IDLE_LIMIT = timedelta(minutes=15)
+RESIDENT_IDLE_LIMIT = timedelta(minutes=30)
+# Failed sign-ins (password or code) within the window that lock the account (AC-7), and for
+# how long. The DISA application STIG's three attempts in fifteen minutes.
+LOCK_AFTER = 3
+LOCK_WINDOW = timedelta(minutes=15)
+LOCK_FOR = timedelta(minutes=30)
+# Sessions one account may hold at once (AC-10); a new sign-in ends the oldest beyond it.
+MAX_SESSIONS = 3
+
+
+class PasswordRefused(ValueError):
+    """A new password fails the policy; the message is for the person choosing it."""
+
 
 def _one(session: Session, sql: str, **params):
     return session.execute(text(sql), params).scalar_one()
@@ -141,6 +157,10 @@ def has_consent(session: Session, party: uuid.UUID, purpose: str, channel: str) 
 def create_account(
     session: Session, party: uuid.UUID, login: str, password: str, *, n: int | None = None
 ) -> uuid.UUID:
+    """A sign-in for a person. The password must meet the policy (secrets.password_problems)."""
+    problems = secrets.password_problems(password, login=login)
+    if problems:
+        raise PasswordRefused(" ".join(problems))
     pw = secrets.hash_password(password, **({"n": n} if n else {}))
     return _one(
         session,
@@ -220,6 +240,39 @@ class SignInResult:
     session_token: str | None = None
 
 
+@dataclass(frozen=True)
+class Client:
+    """Where a sign-in came from, for the audit trail. Never used to decide anything."""
+
+    ip: str | None = None
+    agent: str | None = None
+
+
+def _log(session: Session, kind: str, account, login, at, client: Client | None, detail=None):
+    c = client or Client()
+    session.execute(
+        text("SELECT identity.log_auth_event(:k, :a, :l, :t, :ip, :ua, :d)"),
+        {"k": kind, "a": account, "l": login, "t": at, "ip": c.ip, "ua": c.agent, "d": detail},
+    )
+
+
+def _record_failure(session: Session, acct, at: datetime, client: Client | None, kind: str):
+    """Count a failed password or code; lock the account at the threshold."""
+    recent = acct.last_failed_at is not None and at - acct.last_failed_at <= LOCK_WINDOW
+    count = (acct.failed_attempts if recent else 0) + 1
+    locked = at + LOCK_FOR if count >= LOCK_AFTER else None
+    session.execute(
+        text(
+            "UPDATE identity.user_account SET failed_attempts = :n, last_failed_at = :t, "
+            "locked_until = coalesce(:l, locked_until) WHERE id = :a"
+        ),
+        {"n": 0 if locked else count, "t": at, "l": locked, "a": acct.id},
+    )
+    _log(session, kind, acct.id, None, at, client)
+    if locked:
+        _log(session, "locked", acct.id, None, at, client, f"until {locked.isoformat()}")
+
+
 def sign_in(
     session: Session,
     login: str,
@@ -228,27 +281,37 @@ def sign_in(
     *,
     now: datetime | None = None,
     session_ttl: timedelta = SESSION_TTL,
+    client: Client | None = None,
 ) -> SignInResult:
     """Password, then the person's roles, then the second factor. Every failure looks the
-    same to the caller (DENIED), so a response never reveals which check failed.
+    same to the caller (DENIED), so a response never reveals which check failed, or that the
+    account is locked.
 
     Runs as the sign-in role (upp_auth), the only role that may read password hashes and
     authenticators. On success it opens a session and returns its token once; the token is
-    stored only as a SHA-256 digest, and row-level security reads the person from it."""
+    stored only as a SHA-256 digest, and row-level security reads the person from it. Every
+    outcome is written to identity.auth_event (decision 0062)."""
     at = now or datetime.now(ZoneInfo("UTC"))
     acct = session.execute(
         text(
-            "SELECT id, password_hash, mfa_required FROM identity.user_account "
-            "WHERE login = lower(btrim(:l))"
+            "SELECT id, password_hash, mfa_required, failed_attempts, last_failed_at, "
+            "locked_until FROM identity.user_account WHERE login = lower(btrim(:l)) FOR UPDATE"
         ),
         {"l": login},
     ).one_or_none()
     if acct is None or not acct.password_hash:
         secrets.verify_password(password, _dummy_hash())  # same cost as a real check
+        _log(session, "denied_password", acct.id if acct else None, login, at, client)
+        return SignInResult(SignIn.DENIED)
+    if acct.locked_until is not None and acct.locked_until > at:
+        secrets.verify_password(password, _dummy_hash())
+        _log(session, "denied_locked", acct.id, None, at, client)
         return SignInResult(SignIn.DENIED)
     if not secrets.verify_password(password, acct.password_hash):
+        _record_failure(session, acct, at, client, "denied_password")
         return SignInResult(SignIn.DENIED)
     if not _one(session, "SELECT identity.may_sign_in(:a, :t)", a=acct.id, t=at):
+        _log(session, "denied_role", acct.id, None, at, client)
         return SignInResult(SignIn.DENIED)
 
     if acct.mfa_required:
@@ -261,8 +324,10 @@ def sign_in(
             {"a": acct.id},
         ).one_or_none()
         if auth is None:
+            _log(session, "needs_enrolment", acct.id, None, at, client)
             return SignInResult(SignIn.NEEDS_ENROLMENT, acct.id)
         if code is None:
+            _log(session, "needs_code", acct.id, None, at, client)
             return SignInResult(SignIn.NEEDS_CODE, acct.id)
         step = secrets.match_totp(
             _open_totp(auth.user_account_id, auth.secret),
@@ -271,30 +336,68 @@ def sign_in(
             after_step=auth.last_used_step if auth.last_used_step is not None else -1,
         )
         if step is None:
+            _record_failure(session, acct, at, client, "denied_code")
             return SignInResult(SignIn.DENIED)
         session.execute(
             text("UPDATE identity.authenticator SET last_used_step = :s WHERE id = :i"),
             {"s": step, "i": auth.id},
         )
 
+    rehash = secrets.needs_rehash(acct.password_hash)
     session.execute(
-        text("UPDATE identity.user_account SET last_sign_in_at = :t WHERE id = :a"),
-        {"t": at, "a": acct.id},
+        text(
+            "UPDATE identity.user_account SET last_sign_in_at = :t, failed_attempts = 0, "
+            "last_failed_at = NULL, locked_until = NULL, "
+            "password_hash = coalesce(:h, password_hash) WHERE id = :a"
+        ),
+        {"t": at, "a": acct.id, "h": secrets.hash_password(password) if rehash else None},
     )
+    if rehash:
+        _log(session, "password_rehashed", acct.id, None, at, client)
+    team = _one(session, "SELECT identity.account_is_team(:a, :t)", a=acct.id, t=at)
     token = token_urlsafe(32)
     session.execute(
         text(
             "INSERT INTO identity.app_session (user_account_id, token_hash, created_at, "
-            "expires_at) VALUES (:a, sha256(convert_to(:t, 'UTF8')), :c, :x)"
+            "expires_at, last_seen_at, idle_limit) VALUES (:a, sha256(convert_to(:t, 'UTF8')), "
+            ":c, :x, :c, :i)"
         ),
-        {"a": acct.id, "t": token, "c": at, "x": at + session_ttl},
+        {
+            "a": acct.id,
+            "t": token,
+            "c": at,
+            "x": at + session_ttl,
+            "i": TEAM_IDLE_LIMIT if team else RESIDENT_IDLE_LIMIT,
+        },
     )
+    capped = session.execute(
+        text(
+            "UPDATE identity.app_session SET revoked_at = :t WHERE id IN ("
+            " SELECT id FROM identity.app_session WHERE user_account_id = :a"
+            " AND revoked_at IS NULL AND expires_at > :t"
+            " ORDER BY created_at DESC, id DESC OFFSET :m) RETURNING id"
+        ),
+        {"a": acct.id, "t": at, "m": MAX_SESSIONS},
+    ).all()
+    if capped:
+        _log(session, "session_capped", acct.id, None, at, client, f"{len(capped)} ended")
+    _log(session, "signed_in", acct.id, None, at, client)
     return SignInResult(SignIn.OK, acct.id, token)
 
 
-def sign_out(session: Session, token: str) -> None:
+def sign_out(session: Session, token: str, *, client: Client | None = None) -> None:
     """End the session the token names. Any role may call it; it touches only that row."""
+    account = session.execute(
+        text("SELECT id FROM identity.user_account WHERE party_id = governance.actor_party()")
+    ).scalar()
     session.execute(text("SELECT identity.end_session(:t)"), {"t": token})
+    if account is not None:
+        _log(session, "signed_out", account, None, None, client)
+
+
+def release_lockout(session: Session, account: uuid.UUID) -> bool:
+    """A team member releases a locked account in their scope. True if it was locked."""
+    return bool(_one(session, "SELECT identity.release_lockout(:a)", a=account))
 
 
 def reseal_totp_secrets(session: Session) -> int:
