@@ -1,0 +1,60 @@
+{% extends "resident/base.html" %}
+{% block title %}Payment Methods{% endblock %}
+{% block main %}
+<header class="u-mb-24px"><h1>Payment Methods</h1><p class="muted u-mt-6px">The cards and bank accounts you keep on file for paying and for autopay.</p></header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="stack-lg">
+  <div class="card">
+    <p class="eyebrow">Bank Accounts</p>
+    {% for b in banks %}
+    <div class="savedcard u-mt-8px">
+      <span><b>{{ b.words }}</b><br><span class="muted small">{{ b.holder_name }} · {{ b.status_words }}{% if b.token == autopay_token %} · Used by autopay{% endif %}</span></span>
+      <form method="post" action="/pay/methods/bank/{{ b.token }}/remove"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Remove</button></form>
+    </div>
+    {% if b.status == 'pending' %}
+    <form method="post" action="/pay/methods/bank/{{ b.token }}/confirm" class="u-mt-8px">
+      <input type="hidden" name="csrf" value="{{ me.csrf }}">
+      <p class="small">We sent two small deposits, each under $1, to this account. They show on your statement as ACCTVERIFY. Enter both amounts to confirm it is yours. {{ b.tries_left }} tr{{ 'y' if b.tries_left == 1 else 'ies' }} left.</p>
+      <div class="row2">
+        <label class="field"><span class="label">First Deposit</span><input class="input num" name="first" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+        <label class="field"><span class="label">Second Deposit</span><input class="input num" name="second" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+      </div>
+      {% if demo %}<p class="note small">This is a demonstration; no deposits were sent. The amounts are {{ '%.2f'|format(amounts[b.token].first) }} and {{ '%.2f'|format(amounts[b.token].second) }}.</p>{% endif %}
+      <button class="btn small" type="submit">Confirm Account</button>
+    </form>
+    {% endif %}
+    {% else %}<p class="muted small u-mt-8px">No bank account on file yet.</p>{% endfor %}
+  </div>
+
+  {% if demo %}
+  <form method="post" action="/pay/methods/bank" class="card">
+    <input type="hidden" name="csrf" value="{{ me.csrf }}">
+    <p class="eyebrow">Add a Bank Account</p>
+    <label class="field"><span class="label">Name on the Account</span><input class="input" name="holder" autocomplete="name" value="{{ me.name }}"></label>
+    <label class="field"><span class="label">Routing Number</span><input class="input num" name="routing" inputmode="numeric" maxlength="9" placeholder="9 digits" autocomplete="off"></label>
+    <label class="field"><span class="label">Account Number</span><input class="input num" name="account" inputmode="numeric" maxlength="17" autocomplete="off"></label>
+    <label class="field"><span class="label">Account Number Again</span><input class="input num" name="account_again" inputmode="numeric" maxlength="17" autocomplete="off"></label>
+    <fieldset class="choices">
+      <legend class="eyebrow">Account Type</legend>
+      <label class="choice"><input type="radio" name="account_type" value="checking" checked><span><b>Checking</b></span></label>
+      <label class="choice"><input type="radio" name="account_type" value="savings"><span><b>Savings</b></span></label>
+    </fieldset>
+    <p class="muted small">Your account number is sealed in our vault the moment you send it. Only the last four digits are ever shown. Before it is used we send two small deposits to make sure the account is yours.</p>
+    {% if demo %}<p class="note small">This is a demonstration. Test routing number: 011000015, any account number.</p>{% endif %}
+    <button class="btn block" type="submit">Add Account</button>
+  </form>
+  {% endif %}
+
+  <div class="card">
+    <p class="eyebrow">Saved Cards</p>
+    {% for c in cards %}
+    <div class="savedcard u-mt-8px">
+      <span><b>{{ c.brand }} {{ 'debit card' if c.funding == 'debit' else 'card' }} ending {{ c.last4 }}</b><br><span class="muted small">Expires {{ '%02d'|format(c.exp_month) }}/{{ c.exp_year % 100 }}{% if c.token == autopay_token %} · Used by autopay{% endif %}</span></span>
+      <form method="post" action="/pay/methods/cards/{{ c.token }}/remove"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Remove</button></form>
+    </div>
+    {% else %}<p class="muted small u-mt-8px">No saved card yet. You can save one when you pay.</p>{% endfor %}
+  </div>
+</section>
+<p class="u-mt-20px"><a class="link" href="/pay/autopay">Autopay</a> · <a class="link" href="/pay">Pay</a></p>
+{% endblock %}

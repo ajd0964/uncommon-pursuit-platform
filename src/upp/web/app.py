@@ -24,11 +24,13 @@ from upp.web import (
     resident_digest,
     resident_frontdesk,
     resident_reviews,
+    resident_wallet,
     survey_pages,
     team,
     team_access,
     team_amenities,
     team_assets,
+    team_autopay,
     team_benchmarks,
     team_calls,
     team_collections,
@@ -174,6 +176,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_comms.router)
     app.include_router(team_calls.router)
     app.include_router(team_payments.router)
+    app.include_router(team_autopay.router)
     app.include_router(team_market.router)
     app.include_router(team_benchmarks.router)
     app.include_router(team_reviews.router)
@@ -188,6 +191,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(survey_pages.router)
     app.include_router(resident_frontdesk.router)
     app.include_router(resident_digest.router)
+    app.include_router(resident_wallet.router)
     app.include_router(field.router)
     app.include_router(team.router)
     app.include_router(team_detail.router)

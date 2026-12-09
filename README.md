@@ -28,6 +28,7 @@ Rent Manager until two month-end closes reconcile to the cent.
 | Parallel run: Rent Manager month-end exports filed and compared to the platform figure by figure (tenant balances, deposits, trial balance), every exception recorded, cutover ready only after two consecutive month ends tie to the cent (decision 0009) | Built |
 | Conversion: a property stood up from a Rent Manager month-end pull, residents under pseudonyms, opening balances by lease, Rent Manager's own gaps posted and named, then tied out (Kingsbrook MVP+, decision 0010) | Built |
 | Doors: team console (Today with the next actions, residents, service requests, billing), resident portal (home, two-tap pay, service requests, account) and lease signing that activates a lease for the rent run; server-rendered, mobile first, canon palette, row-level security per request (decision 0011) | Built (MVP+, synthetic data) |
+| Stored payment methods and autopay: household bank accounts sealed in the vault and validated by micro-entries before first use, ACH debits in Nacha WEB files kept only by SHA-256, returns by reason code, autopay signed word for word with a limit, reminders, receipts and immediate revocation (decision 0053) | Built (simulated bank) |
 | Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
 
 ## Principles in the code

@@ -1,0 +1,93 @@
+{% extends "team/base.html" %}
+{% block title %}Autopay{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Autopay</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Books · Autopay and Bank Debits</p>
+    <h1 class="serif">Autopay</h1>
+    <p class="facts-line"><span>{{ prop.name if prop else 'No property in scope' }}</span><span>Households enroll and end autopay themselves; the office records an end the household asks for by phone or in person</span></p>
+  </div>
+</header>
+
+<p class="note u-mb-20px">Bank debits run on a simulated bank until a bank originates for this community. No money moves. Account numbers are sealed in the vault; this screen shows only the last four digits.</p>
+
+<section class="kpis k4" aria-label="Autopay figures">
+  <div class="kpi"><p class="eyebrow">Enrolled</p><p class="v">{{ enrolled|length }}</p><p class="d">Homes on autopay</p></div>
+  <div class="kpi"><p class="eyebrow">Drawn This Month</p><p class="v">{{ drawn|money }}</p><p class="d">Autopay draws that went through</p></div>
+  <div class="kpi"><p class="eyebrow">Did Not Go Through</p><p class="v">{% if failed %}<span class="pill urgent">{{ failed }}</span>{% else %}0{% endif %}</p><p class="d">This month; the household has been told</p></div>
+  <div class="kpi"><p class="eyebrow">Returned Debits</p><p class="v">{% if returned %}<span class="pill urgent">{{ returned }}</span>{% else %}0{% endif %}</p><p class="d">Reopened on the household's balance</p></div>
+</section>
+
+{% if demo and me.can('pay.autopay', 'A') %}
+<section class="pcard">
+  <header><h2>Today</h2><span class="mini">In production a scheduled job does these each morning</span></header>
+  <div class="pbody">
+    <form method="post" action="/team/autopay/run" class="inline">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send Reminders and Run Today's Autopay</button></form>
+    <form method="post" action="/team/autopay/file" class="inline">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send Today's Bank File{% if waiting %} ({{ waiting }}){% endif %}</button></form>
+    <form method="post" action="/team/autopay/settle" class="inline">{% include "team/_csrf.html" %}<button class="btn small quiet" type="submit">Mark Settled</button></form>
+  </div>
+</section>
+{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Enrolled Homes</h2><span class="mini">By pay day</span></header>
+  {% if enrolled %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Household</th><th data-sort="text">Pays From</th><th data-sort="text">Amount</th><th class="r" data-sort="num">Limit</th><th class="r" data-sort="num">Day</th><th data-sort="text">Signed</th><th data-sort="text">Last Draw</th>{% if me.can('pay.autopay', 'D') %}<th>End at Household's Request</th>{% endif %}</tr></thead>
+    <tbody>{% for a in enrolled %}<tr>
+      <td><a href="/team/residents/{{ a.agreement_id }}">{{ a.display_name }}</a></td>
+      <td>{{ a.method_words }}</td>
+      <td>{{ rule_words[a.rule] }}</td>
+      <td class="r num">{{ a.limit_amount|money }}</td>
+      <td class="r">{{ a.pay_day }}</td>
+      <td>{{ a.authorized_at|day('short') }}</td>
+      <td>{% if a.last_run %}{{ a.last_run|day('short') }} · {{ {'paid': 'Paid', 'nothing_owed': 'Nothing owed', 'failed': 'Did not go through'}[a.last_outcome] }}{% else %}None yet{% endif %}</td>
+      {% if me.can('pay.autopay', 'D') %}<td><form method="post" action="/team/autopay/{{ a.id }}/end" class="inline">{% include "team/_csrf.html" %}<select class="input small" name="reason" aria-label="How the household asked"><option value="">How they asked</option><option>Phone call</option><option>In person</option><option>Email</option><option>Letter</option></select> <button class="linkbtn small" type="submit">End</button></form></td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No home is on autopay yet. Households set it up in the resident portal.</p>{% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Autopay Draws</h2><span class="mini">Did not go through first, then newest</span></header>
+  {% if runs %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Date</th><th data-sort="text">Household</th><th data-sort="text">From</th><th class="r" data-sort="num">Owed</th><th class="r" data-sort="num">Drawn</th><th data-sort="text">Result</th></tr></thead>
+    <tbody>{% for r in runs %}<tr>
+      <td>{{ r.run_on|day('short') }}</td>
+      <td><a href="/team/residents/{{ r.agreement_id }}">{{ r.display_name }}</a></td>
+      <td>{{ r.method_words }}</td>
+      <td class="r num">{{ r.balance|money }}</td>
+      <td class="r num">{{ r.amount|money }}</td>
+      <td>{% if r.outcome == 'failed' %}<span class="pill urgent">Did not go through</span> {{ r.detail }}{% elif r.outcome == 'paid' %}Paid{% else %}Nothing owed{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No draws yet.</p>{% endif %}
+</section>
+
+<section class="pcard flat">
+  <header><h2>Bank Debits</h2><span class="mini">Returned first, then waiting, then newest</span></header>
+  {% if debits %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Made</th><th data-sort="text">Household</th><th data-sort="text">Account</th><th class="r" data-sort="num">Amount</th><th data-sort="text">Kind</th><th data-sort="text">Status</th><th data-sort="text">Trace</th>{% if me.can('pay.autopay', 'E') %}<th>Record a Return</th>{% endif %}</tr></thead>
+    <tbody>{% for x in debits %}<tr>
+      <td>{{ x.created_on|day('short') }}</td>
+      <td><a href="/team/residents/{{ x.agreement_id }}">{{ x.display_name }}</a></td>
+      <td>{{ x.account_type|title }} ending {{ x.last4 }}</td>
+      <td class="r num">{{ x.amount|money }}</td>
+      <td>{{ 'Autopay' if x.recurring else 'One time' }}</td>
+      <td>{% if x.status == 'returned' %}<span class="pill urgent">Returned {{ x.return_code }}</span> {{ return_codes[x.return_code] }}{% else %}{{ status_words[x.status] }}{% if x.effective_on %} · effective {{ x.effective_on|day('short') }}{% endif %}{% endif %}</td>
+      <td class="num">{{ x.trace or '—' }}</td>
+      {% if me.can('pay.autopay', 'E') %}<td>{% if x.status in ('sent', 'settled') %}<form method="post" action="/team/autopay/debits/{{ x.id }}/return" class="inline">{% include "team/_csrf.html" %}<select class="input small" name="code" aria-label="Return reason code">{% for c, w in return_codes.items() %}<option value="{{ c }}">{{ c }} · {{ w }}</option>{% endfor %}</select><button class="linkbtn small" type="submit">Record</button></form>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No bank debits yet.</p>{% endif %}
+</section>
+{% endblock %}

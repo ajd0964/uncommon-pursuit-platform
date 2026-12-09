@@ -1,7 +1,7 @@
 {% extends "resident/base.html" %}
 {% block title %}Pay{% endblock %}
 {% block main %}
-<header class="u-mb-24px"><h1>Pay</h1></header>
+<header class="u-mb-24px"><h1>Pay</h1>{% if demo %}<p class="small u-mt-6px">{% if autopay %}<b>Autopay is on</b>, {{ autopay.method_words }}, day {{ autopay.pay_day }}{% else %}Autopay is off{% endif %} · <a class="link" href="/pay/autopay">{{ 'Manage' if autopay else 'Set up' }} Autopay</a> · <a class="link" href="/pay/methods">Payment Methods</a></p>{% endif %}</header>
 {% if not home or home.balance <= 0 %}
 <div class="card quiet"><p class="figure-sm">You're all paid up.</p>{% if home and home.balance < 0 %}<p class="muted u-mt-6px">A credit of {{ (-home.balance)|money }} will be applied to your next charges.</p>{% endif %}</div>
 <p class="u-mt-20px"><a class="link" href="/account">See your account history</a></p>
@@ -19,6 +19,11 @@
   <fieldset class="choices">
     <legend class="eyebrow">Pay with</legend>
     {% for k, l in ways %}<label class="choice"><input type="radio" name="method" value="{{ k }}"{% if (chosen or 'ach') == k %} checked{% endif %}><span><b>{{ l }}</b></span></label>{% endfor %}
+  </fieldset>
+  <fieldset class="choices bankbox">
+    <legend class="eyebrow">Bank Account</legend>
+    {% for b in banks %}<label class="choice"><input type="radio" name="bank" value="{{ b.token }}"{% if loop.first %} checked{% endif %}><span><b>{{ b.words }}</b></span></label>{% endfor %}
+    {% if not banks %}<p class="muted small">No confirmed bank account on file. <a class="link" href="/pay/methods">Add one</a> to pay straight from your account.</p>{% endif %}
   </fieldset>
   <fieldset class="choices cardbox">
     <legend class="eyebrow">Card</legend>
