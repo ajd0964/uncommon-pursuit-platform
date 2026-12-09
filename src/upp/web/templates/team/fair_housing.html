@@ -84,6 +84,26 @@
   {% else %}<p class="pbody mini">Nothing held or flagged. Every published word is read before it goes out.</p>{% endif %}
 </section>
 
+<section class="pcard flat" id="registry">
+  <header><h2>Protected Class Registry</h2><span class="mini">Federal, state and local, each with its source (D17 S-17){% if registry.pending %} · {{ registry.pending }} awaiting counsel's review{% endif %}</span></header>
+  {% for g in registry.gaps %}<p class="pbody mini"><span class="pill attn">Open</span> {{ g }}</p>{% endfor %}
+  <div class="tscroll"><table class="t compact">
+    <thead><tr><th>Protected class</th><th>Level</th><th>Applies</th><th>Source</th><th>Read</th><th>Status</th></tr></thead>
+    <tbody>{% for r in registry.rows %}<tr><td>{{ r.protected_class }}</td><td>{{ r.level|capitalize }}{% if r.level in ('county', 'municipal') %} · {{ r.place.split('/', 1)[1] }}{% endif %}</td><td class="mini">{{ r.applies_when or 'Every home' }}</td>
+      <td class="mini">{% if r.source_url %}<a href="{{ r.source_url }}" rel="noopener">{{ r.source_citation }}</a>{% else %}{{ r.source_citation }}{% endif %}</td><td class="mini">{{ r.verified_on|day('short') }}</td>
+      <td class="mini">{{ 'Confirmed' if r.confidence == 'confirmed' else 'Inferred' }} · {{ 'Counsel reviewed' if r.counsel_review == 'reviewed' else 'Counsel review pending' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if me.can('compliance.fair_housing', 'E') %}
+  <form class="pbody" method="post" action="/team/fair-housing/places">{% include "team/_csrf.html" %}
+    <div class="row2">
+      <label class="field"><span class="label">County</span><input class="input" name="county" maxlength="120" placeholder="{{ registry.state or 'US-MI' }}/Kent County" value="{{ form.county if form.county is defined else registry.places.get('county', '') }}"></label>
+      <label class="field"><span class="label">City, village or township</span><input class="input" name="municipal" maxlength="120" placeholder="{{ registry.state or 'US-MI' }}/City of Grand Rapids" value="{{ form.municipal if form.municipal is defined else registry.places.get('municipal', '') }}"></label>
+    </div>
+    <div class="field"><button class="btn small quiet" type="submit">Save</button></div>
+  </form>
+  {% endif %}
+</section>
+
 <div class="cols c2">
 <section class="pcard flat" id="criteria">
   <header><h2>Screening Criteria</h2><span class="mini">The same for every applicant (D02)</span></header>

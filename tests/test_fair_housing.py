@@ -473,3 +473,52 @@ def test_no_decision_path_imports_the_sealed_facts():
         if "fairhousing.sealed" in f.read_text() or "import sealed" in f.read_text()
     ]
     assert users == [], f"sealed person facts read outside the vault module: {users}"
+
+
+# Protected class registry (decision 0056) ------------------------------------------------------
+
+
+def test_registry_shows_federal_and_state_and_names_the_local_gaps(world):
+    c = client(world)
+    page = c.get("/team/fair-housing").text
+    assert "Protected Class Registry" in page
+    for cls in (
+        "Familial status",
+        "Disability",
+        "Source of income",
+        "Gender identity or expression",
+    ):
+        assert cls in page
+    assert "county is not recorded" in page and "city, village or township is not recorded" in page
+    token = csrf(page)
+    bad = c.post("/team/fair-housing/places",
+                 data={"csrf": token, "county": "Kent County", "municipal": ""})  # fmt: skip
+    assert bad.status_code == 422 and "US-MI/" in bad.text
+    ok = c.post("/team/fair-housing/places",
+                data={"csrf": token, "county": "US-MI/Demo County",
+                      "municipal": "US-MI/City of Demo"},
+                follow_redirects=False)  # fmt: skip
+    assert ok.status_code == 303
+    page = c.get("/team/fair-housing").text
+    assert "No ordinance is on file for City of Demo yet." in page
+    with Session(world["plain"]) as s:
+        s.execute(
+            text(
+                "INSERT INTO fairhousing.protected_class (place, level, protected_class, "
+                "source_citation, verified_on, confidence, effective) VALUES "
+                "('US-MI/City of Demo', 'municipal', 'Student status', 'Demo Code 9-1', "
+                "'2026-12-09', 'inferred', '[2026-01-01,)')"
+            )
+        )
+        s.commit()
+    page = c.get("/team/fair-housing").text
+    assert "Student status" in page and "No ordinance is on file for City of Demo" not in page
+    with Session(world["plain"]) as s, pytest.raises(DBAPIError, match="recorded once"):
+        s.execute(text("UPDATE fairhousing.protected_class SET protected_class = 'x' "
+                       "WHERE place = 'US-MI/City of Demo'"))  # fmt: skip
+    with Session(world["plain"]) as s, pytest.raises(DBAPIError, match="never deleted"):
+        s.execute(text("DELETE FROM fairhousing.protected_class WHERE place = 'US'"))
+    with Session(world["plain"]) as s:  # counsel's review may be recorded
+        s.execute(text("UPDATE fairhousing.protected_class SET counsel_review = 'reviewed' "
+                       "WHERE place = 'US-MI/City of Demo'"))  # fmt: skip
+        s.commit()
