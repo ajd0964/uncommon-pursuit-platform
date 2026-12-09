@@ -908,11 +908,32 @@ def protections(conn, property_id, today: date) -> dict:
             {"w": wanted, "d": today},
         ).mappings()
     ]
-    gaps = []
+    reviews = {
+        r["place"]: dict(r)
+        for r in conn.execute(
+            text(
+                "SELECT DISTINCT ON (place) place, reviewed_on, result, note, counsel_review "
+                "FROM fairhousing.place_review WHERE place = ANY(:w) "
+                "ORDER BY place, reviewed_on DESC, recorded_at DESC"
+            ),
+            {"w": wanted},
+        ).mappings()
+    }
+    gaps, found = [], []
     for level, label in (("county", "county"), ("municipal", "city, village or township")):
         if level not in where:
             gaps.append(f"The {label} is not recorded, so any local ordinance is not applied.")
         elif not any(r["place"] == where[level] for r in rows):
-            gaps.append(f"No ordinance is on file for {where[level].split('/', 1)[1]} yet.")
-    return {"rows": rows, "places": where, "state": state, "gaps": gaps,
+            name = where[level].split("/", 1)[1]
+            review = reviews.get(where[level])
+            if review is None:
+                gaps.append(f"{name} has not been searched for local ordinances yet.")
+            elif review["result"] == "none_found":
+                found.append(f"{name}: no local ordinance found (searched "
+                             f"{review['reviewed_on']:%B} {review['reviewed_on'].day}, "
+                             f"{review['reviewed_on'].year}).")  # fmt: skip
+    for p in [where[k] for k in PLACE_LEVELS if k in where]:
+        if reviews.get(p, {}).get("note"):
+            found.append(f"{p.split('/', 1)[1]}: {reviews[p]['note']}")
+    return {"rows": rows, "places": where, "state": state, "gaps": gaps, "found": found,
             "pending": sum(1 for r in rows if r["counsel_review"] == "pending")}  # fmt: skip

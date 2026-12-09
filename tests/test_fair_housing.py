@@ -500,7 +500,7 @@ def test_registry_shows_federal_and_state_and_names_the_local_gaps(world):
                 follow_redirects=False)  # fmt: skip
     assert ok.status_code == 303
     page = c.get("/team/fair-housing").text
-    assert "No ordinance is on file for City of Demo yet." in page
+    assert "City of Demo has not been searched for local ordinances yet." in page
     with Session(world["plain"]) as s:
         s.execute(
             text(
@@ -512,7 +512,7 @@ def test_registry_shows_federal_and_state_and_names_the_local_gaps(world):
         )
         s.commit()
     page = c.get("/team/fair-housing").text
-    assert "Student status" in page and "No ordinance is on file for City of Demo" not in page
+    assert "Student status" in page and "City of Demo has not been searched" not in page
     with Session(world["plain"]) as s, pytest.raises(DBAPIError, match="recorded once"):
         s.execute(text("UPDATE fairhousing.protected_class SET protected_class = 'x' "
                        "WHERE place = 'US-MI/City of Demo'"))  # fmt: skip
@@ -522,3 +522,22 @@ def test_registry_shows_federal_and_state_and_names_the_local_gaps(world):
         s.execute(text("UPDATE fairhousing.protected_class SET counsel_review = 'reviewed' "
                        "WHERE place = 'US-MI/City of Demo'"))  # fmt: skip
         s.commit()
+
+
+def test_local_findings_for_the_portfolio_are_loaded(world):
+    c = client(world)
+    token = csrf(c.get("/team/fair-housing").text)
+    ok = c.post("/team/fair-housing/places",
+                data={"csrf": token, "county": "US-MI/Calhoun County",
+                      "municipal": "US-MI/City of Albion"}, follow_redirects=False)  # fmt: skip
+    assert ok.status_code == 303
+    page = c.get("/team/fair-housing").text
+    for cls in ("Education", "Height", "Weight"):
+        assert cls in page
+    assert "Calhoun County: no local ordinance found (searched December 9, 2026)." in page
+    assert "Albion Township" in page  # the boundary caution
+    ok = c.post("/team/fair-housing/places",
+                data={"csrf": token, "county": "US-MI/Lapeer County",
+                      "municipal": "US-MI/Almont Township"}, follow_redirects=False)  # fmt: skip
+    page = c.get("/team/fair-housing").text
+    assert "Almont Township: no local ordinance found" in page and "Weight" not in page
