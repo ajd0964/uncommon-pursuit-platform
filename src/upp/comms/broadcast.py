@@ -15,7 +15,15 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from upp.comms.providers import Sender
-from upp.comms.service import CHANNEL_WORDS, PURPOSE_WORDS, Refused, contact, may_reach, send
+from upp.comms.service import (
+    CHANNEL_WORDS,
+    PURPOSE_WORDS,
+    Refused,
+    _fair_housing,
+    contact,
+    may_reach,
+    send,
+)
 
 HOUSEHOLDS_SQL = """
 SELECT a.id AS agreement_id, ap.party_id, sp.code AS site, sp.parent_id AS street_id,
@@ -127,6 +135,7 @@ def send_broadcast(
         raise Refused("message_subject")
     if not aud.people:
         raise Refused("broadcast_nobody")
+    _fair_housing(subject, body)
     bid = s.execute(
         text(
             "INSERT INTO comms.broadcast (property_id, channel, purpose, audience, "

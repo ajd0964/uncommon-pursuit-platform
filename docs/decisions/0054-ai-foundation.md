@@ -1,4 +1,4 @@
-# 0053. The AI foundation: one gateway, a person on every draft, a chained AI ledger and kill switches
+# 0054. The AI foundation: one gateway, a person on every draft, a chained AI ledger and kill switches
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: D16 v80 §03 Question 1 (technology gives the team better information and
 
 ## Decision
 
-1. **`ai` schema** (migration 0048).
+1. **`ai` schema** (migration 0049).
    - `ai.feature`: the register, 55 rows seeded from `upp.ai.register` with level (L0 Insight 20, L1 Draft 24, L2 Bounded Action 6, Prohibited 5), register functions, canon trace and the PR that builds each.
    - `ai.switch`: the kill switch, append-only. One row turns a feature on or off at one property or at every property; a row with no feature stops all AI (and lifting that stop turns nothing on). `ai.is_on(feature, property)` is on only when all AI is not stopped, the feature is not off at every property, and it is on here or at every property. **Every feature starts off.** A Prohibited feature is refused by a trigger, not only by the screen.
    - `ai.prompt`: the prompt registry, append-only and versioned; every prompt names the canon section it applies. A changed prompt is a new version.
@@ -19,7 +19,7 @@ Trace: D16 v80 §03 Question 1 (technology gives the team better information and
    - `ai.review`: one decision per draft, append-only: approved as written, edited (the final words kept beside the draft) or discarded. `reviewed_by` is required: no decision without a named person.
 2. **`upp.ai`**, the one path every feature takes (`service.draft`):
    - refuses unless the feature is in the register, is a drafting level (L1 or L2) and is switched on at the property;
-   - drops protected-trait fields and their proxies from the context (`guard.clean_context`), one list at every property (Founding Charter §07), aligned to the fair housing audit (`compliance/FairHousingAuditMemo_2026-12-08_v01.md`);
+   - drops protected-trait fields and their proxies from the context (`guard.clean_context`), one list at every property (Founding Charter §07), aligned to the fair housing audit (`compliance/FairHousingAuditMemo_2026-12-09_v02.md`);
    - sends a sensitive moment (safety, health, accommodation, fair housing, legal, welfare) to a person **with no model call at all**, recorded as escalated;
    - pseudonymizes names, email addresses, phone numbers and account, card and Social Security numbers before the call and restores them after (`pseudonym.Pseudonymizer`);
    - calls the engine with the feature's registered prompt, runs the Register diagnostic on the draft (`register_check`), and writes the ledger.
@@ -40,6 +40,6 @@ Trace: D16 v80 §03 Question 1 (technology gives the team better information and
 
 ## Next
 
-- When the fair housing module merges, every draft also passes `upp.fairhousing.service.guard` before a person sees it (register A52), and `guard.PROTECTED_FIELDS` defers to `upp.fairhousing.wording.protected_field()`.
+- Next PR: now that the fair housing module is on main (decision 0053), every draft also passes `upp.fairhousing.service.guard` before a person sees it (register A52), and `guard.PROTECTED_FIELDS` defers to `upp.fairhousing.wording.protected_field()`.
 - AI-2 (team copilot), AI-3 (service intake), AI-4 (Register drafting), AI-5 (call and email intelligence over the communications suite's transcripts), AI-6 (accounting copilot) each call `service.draft` and add their prompts to the registry.
 - The evaluation harness (paired fair housing tests and a grounding check run against each prompt version before it is switched on) lands with the first feature that drafts for a resident (AI-3 or AI-4).

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from upp.comms.broadcast import Audience, audience
 from upp.comms.providers import Sender
 from upp.comms.service import LONGEST_TEXT, Refused, contact, may_reach, send
-from upp.survey.service import SurveyRefused, _link, token_hash
+from upp.survey.service import SurveyRefused, _floor, _link, token_hash
 
 LONGEST_OPEN_DAYS = 60  # ruling, decision 0045: a poll is open at most this long
 DEFAULT_OPEN_DAYS = 7  # ruling, decision 0045: the close date the form suggests
@@ -81,6 +81,7 @@ def save_draft(
     """A new draft, or the draft's question rewritten. Nothing is sent."""
     question, picks = " ".join((question or "").split()), _choices(choices)
     _check(question, ask, picks)
+    _floor(question, *picks)
     if audience_kind not in ("resident", "team"):
         raise SurveyRefused("Choose who the poll is for.")
     if poll_id is None:

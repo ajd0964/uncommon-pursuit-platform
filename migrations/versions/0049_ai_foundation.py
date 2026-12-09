@@ -1,4 +1,4 @@
-"""The AI foundation (decision 0053, AI Strategy v01 PR AI-1).
+"""The AI foundation (decision 0054, AI Strategy v01 PR AI-1).
 
 D16 §03 Question 1: technology gives the team better information and freed time, and never
 removes a person from a moment the canon gives to one. Every AI call on the platform goes
@@ -19,15 +19,15 @@ through one path, and this schema is its record.
 - `ai.review`: a person's decision on a draft, append-only and one per action: approved as
   written, edited, or discarded. AI proposes; a named team member records (D24 §11).
 
-Revision ID: 0048
-Revises: 0047
+Revision ID: 0049
+Revises: 0048
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0048"
-down_revision = "0047"
+revision = "0049"
+down_revision = "0048"
 branch_labels = None
 depends_on = None
 

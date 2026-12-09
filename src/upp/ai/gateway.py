@@ -1,4 +1,4 @@
-"""The one path every model call takes (decision 0053).
+"""The one path every model call takes (decision 0054).
 
 Rulings held for the owner's veto: Claude through the Anthropic Messages API (zero data
 retention requested on the account; no Batch, Files, MCP connector or Managed Agents on

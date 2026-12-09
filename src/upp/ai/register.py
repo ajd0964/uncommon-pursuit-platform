@@ -1,7 +1,7 @@
 # ruff: noqa: E501  (register text is data, kept whole as the strategy states it)
 """The AI Strategy Register v01 (2026-12-08) as data: every AI feature the platform may
 run, its autonomy level, the register v04 functions it serves, its canon trace and the PR
-that builds it (decision 0053). `ai.feature` is seeded from this list by `sync_register`;
+that builds it (decision 0054). `ai.feature` is seeded from this list by `sync_register`;
 a feature not listed here cannot be switched on, and a Prohibited one never can."""
 
 from __future__ import annotations
