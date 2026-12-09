@@ -199,6 +199,17 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "withdraws the promise with its reason",
     ),
+    # Decision 0063: release a sign-in lock or reset a lost second step for a household
+    # member, after confirming who is asking.
+    _f(
+        "residents.sign_in",
+        "Residents And Leasing",
+        "Portal Sign-In Help",
+        T,
+        "F01.05",
+        "live",
+        "VAE",
+    ),
     _f(
         "residents.legal",
         "Residents And Leasing",
@@ -1022,6 +1033,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),
     (r"^/team/residents/[^/]+/brief", "ai.copilot"),
+    (r"^/team/residents/[^/]+/sign-in/", "residents.sign_in"),
     (r"^/team/residents/[^/]+/(promise)", "residents.promises"),
     (r"^/team/residents/[^/]+/legal", "residents.legal"),
     (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),

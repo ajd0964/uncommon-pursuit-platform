@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Sign-In Security{% endblock %}
+{% block body %}
+<main id="main" class="signin">
+  <section class="signin-band">
+    <p class="eyebrow">The Uncommon Pursuit</p>
+    <h1 class="serif">Sign-In Security</h1>
+    <p class="muted u-mt-12px u-maxw-34ch u-c-limestone">Who has signed in as you, and the second step that protects your account.</p>
+  </section>
+  <section class="signin-form">
+    {% include "_flash.html" %}
+    <div class="stack-lg">
+      <p><a class="link small" href="{{ back }}">Back</a></p>
+      <div>
+        <h2>Second Step</h2>
+        {% if factor and factor.has_authenticator %}
+        <p class="muted u-mt-6px">On since {{ factor.confirmed_at|day('short') }}. {{ factor.codes_left }} recovery code{{ '' if factor.codes_left == 1 else 's' }} left.</p>
+        {% else %}
+        <p class="muted u-mt-6px">Not set up yet. You'll be asked to set it up the next time you sign in.</p>
+        {% endif %}
+      </div>
+      {% if factor and factor.has_authenticator %}
+      <form method="post" action="/security/codes" class="stack">
+        <input type="hidden" name="csrf" value="{{ me.csrf }}">
+        <h3>New Recovery Codes</h3>
+        <p class="small muted">Replaces every code you have now. Enter the six-digit code from your authenticator app to confirm it's you.</p>
+        {% if problem == 'code' %}<p class="note guidance" role="alert">That code didn't match. Enter the one showing now.</p>{% endif %}
+        <label class="field"><span class="label">Six-digit code</span>
+          <input class="input num" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button class="btn quiet block" type="submit">Issue New Codes</button>
+      </form>
+      {% endif %}
+      <div>
+        <h2>Passkeys</h2>
+        <p class="muted u-mt-6px">Sign in with your fingerprint, face or device PIN instead of a password and code. A passkey can't be phished or guessed.</p>
+        {% if passkeys %}
+        <ul class="list flush u-mt-6px">{% for k in passkeys %}<li class="item"><span class="what"><span class="title">{{ k.name }}</span><span class="meta">Added {{ k.created_at|day('short') }}{% if k.last_used_at %} · last used {{ k.last_used_at|day('short') }}{% endif %}{% if k.backed_up %} · synced to your other devices{% endif %}</span></span>
+          <span class="end"><form method="post" action="/security/passkeys/{{ k.id }}/remove"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Remove</button></form></span></li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+      {% if factor and factor.has_authenticator %}
+      <form class="stack" hidden>
+        <input type="hidden" name="csrf" value="{{ me.csrf }}">
+        <h3>Add a Passkey</h3>
+        <label class="field"><span class="label">Name it</span>
+          <input class="input" type="text" name="name" maxlength="60" placeholder="My phone" required></label>
+        <label class="field"><span class="label">Six-digit code from your authenticator app</span>
+          <input class="input num" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <p class="note guidance" role="alert" data-passkey-add-note hidden></p>
+        <button class="btn block" type="submit" data-passkey-add>Add a Passkey</button>
+      </form>
+      <script src="/static/passkey.js" defer></script>
+      {% endif %}
+      <form method="post" action="/security/sessions">
+        <input type="hidden" name="csrf" value="{{ me.csrf }}">
+        <button class="btn quiet block" type="submit">Sign Out Everywhere Else</button>
+      </form>
+      <div>
+        <h2>Recent Activity</h2>
+        {% if events %}
+        <ul class="list flush">{% for e in events %}<li class="item"><span class="what"><span class="title">{{ e.words }}</span><span class="meta">{{ e.at|day('short') }} {{ e.at.strftime('%H:%M') }} UTC{% if e.browser %} · {{ e.browser }}{% endif %}{% if e.source_ip %} · {{ e.source_ip }}{% endif %}</span></span></li>{% endfor %}</ul>
+        <p class="small muted u-mt-6px">Something you don't recognize? Choose Sign Out Everywhere Else and call the community office.</p>
+        {% else %}<p class="muted">No activity yet.</p>{% endif %}
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

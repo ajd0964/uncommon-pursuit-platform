@@ -25,6 +25,7 @@ from upp.web import (
     resident_fairhousing,
     resident_frontdesk,
     resident_reviews,
+    security_pages,
     survey_pages,
     team,
     team_access,
@@ -72,6 +73,7 @@ from upp.web.core import (
     transaction,
     web_secret,
 )
+from upp.web.security_pages import set_ticket
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -137,7 +139,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         if result.outcome is SignIn.NEEDS_CODE:
             return page(request, "sign_in.html", step="code", login=login)
         if result.outcome is SignIn.NEEDS_ENROLMENT:
-            return page(request, "sign_in.html", step="password", login=login, problem="enrol")
+            return set_ticket(go("/sign-in/setup"), result.account_id)
         if result.outcome is not SignIn.OK:
             return page(
                 request,
@@ -170,6 +172,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     def healthz():
         return {"ok": True}
 
+    app.include_router(security_pages.router)
     app.include_router(team_access.router)
     app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)
