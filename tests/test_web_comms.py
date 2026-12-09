@@ -132,11 +132,13 @@ def test_a_text_is_logged_on_the_record_and_the_timeline(world):
     assert (
         post(c, url + "/message", person=str(h["party_id"]), channel="email", body="Hello")
         .headers["location"]
+        .split("#")[0]
         .endswith("message_subject")
     )
     assert (
         post(c, url + "/message", person=str(h["party_id"]), channel="sms", body="  ")
         .headers["location"]
+        .split("#")[0]
         .endswith("message_empty")
     )
 
@@ -153,7 +155,7 @@ def test_opt_out_suppresses_but_a_required_notice_still_goes(world):
         channel="sms",
         allowed="no",
     )
-    assert r.headers["location"].endswith("done=preference_saved")
+    assert r.headers["location"].split("#")[0].endswith("done=preference_saved")
     assert "1 opted out" in c.get(url).text
     r = post(
         c,
@@ -367,7 +369,7 @@ def test_a_resident_opts_out_in_the_portal(world):
         data={"csrf": csrf(page), "purpose": "community", "channel": "sms", "allowed": "no"},
         follow_redirects=False,
     )
-    assert r.headers["location"].endswith("done=reach_saved")
+    assert r.headers["location"].split("#")[0].endswith("done=reach_saved")
     assert (
         q(
             world,

@@ -1,40 +1,43 @@
 {% extends "base.html" %}
-{% block title %}Sign in{% endblock %}
+{% block title %}{{ _('Sign in') }}{% endblock %}
 {% block body %}
 <main id="main" class="signin">
   <section class="signin-band">
     <p class="eyebrow">The Uncommon Pursuit</p>
-    <h1 class="serif">Welcome Home.</h1>
-    <p class="muted u-mt-12px u-maxw-34ch u-c-limestone">Your home, your lease and your requests, in one place.</p>
+    <h1 class="serif">{{ _("Welcome Home.") }}</h1>
+    <p class="muted u-mt-12px u-maxw-34ch u-c-limestone">{{ _("Your home, your lease and your requests, in one place.") }}</p>
   </section>
   <section class="signin-form">
     {% include "_flash.html" %}
     <form method="post" action="/sign-in" class="stack-lg" novalidate>
       <div>
-        <h2>{% if step == 'code' %}One More Step{% else %}Sign In{% endif %}</h2>
-        {% if step == 'code' %}<p class="muted u-mt-6px">Enter your password again with the six-digit code from your authenticator app, or one of your recovery codes.</p>{% endif %}
+        <h2>{% if step == 'code' %}{{ _('One More Step') }}{% else %}{{ _('Sign In') }}{% endif %}</h2>
+        {% if step == 'code' %}<p class="muted u-mt-6px">{{ _("Enter your password again with the six-digit code from your authenticator app, or one of your recovery codes.") }}</p>{% endif %}
       </div>
       {% if problem == 'denied' %}
-      <p class="note guidance" role="alert">That didn't match what we have on file. Please check and try again, or ask the community office to help.</p>
+      <p class="note guidance" role="alert">{{ _("That didn't match what we have on file. Please check and try again, or ask the community office to help.") }}</p>
       {% endif %}
       <div>
-        <label class="field"><span class="label">Email</span>
+        <label class="field"><span class="label">{{ _("Email") }}</span>
           <input class="input" type="email" name="login" value="{{ login or '' }}" autocomplete="username" required {% if step != 'code' %}autofocus{% endif %}></label>
-        <label class="field"><span class="label">Password</span>
+        <label class="field"><span class="label">{{ _("Password") }}</span>
           <input class="input" type="password" name="password" autocomplete="current-password" required {% if step == 'code' %}autofocus{% endif %}></label>
         {% if step == 'code' %}
-        <label class="field"><span class="label">Six-digit code or recovery code</span>
+        <label class="field"><span class="label">{{ _("Six-digit code or recovery code") }}</span>
           <input class="input num" type="text" name="code" autocomplete="one-time-code" maxlength="16" required></label>
         {% endif %}
       </div>
-      <button class="btn block" type="submit">Continue</button>
+      <button class="btn block" type="submit">{{ _("Continue") }}</button>
     </form>
     {% if step != 'code' %}
     <div class="stack u-mt-12px">
-      <button class="btn quiet block" type="button" data-passkey-sign-in hidden>Sign In With a Passkey</button>
+      <button class="btn quiet block" type="button" data-passkey-sign-in hidden>{{ _("Sign In With a Passkey") }}</button>
       <p class="note guidance" role="alert" data-passkey-note hidden></p>
     </div>
     <script src="/static/passkey.js" defer></script>
+    {% endif %}
+    {% if languages and languages|length > 1 %}
+    <nav class="langs" aria-label="{{ _('Language') }}">{% for l in languages %}<form method="post" action="/language"><input type="hidden" name="language" value="{{ l.tag }}"><input type="hidden" name="back" value="/sign-in"><button class="linkbtn small" type="submit" lang="{{ l.tag }}"{% if l.tag == current_lang() %} aria-current="true"{% endif %}>{{ l.native_name }}</button></form>{% endfor %}</nav>
     {% endif %}
     {% include "_eho.html" %}
   </section>

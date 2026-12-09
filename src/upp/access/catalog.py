@@ -522,6 +522,19 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/signatures",
     ),
+    # Languages (decision 0068): View coverage and drafts, Add = import a translator's file,
+    # Edit = approve a draft (never one's own), Delete = retire a translation.
+    _f(
+        "comms.translations",
+        "Communications",
+        "Translations",
+        T,
+        "F01.07",
+        "live",
+        "VAED",
+        "retires a translation; readers see the English until another is approved",
+        "/team/translations",
+    ),
     _f(
         "comms.broadcasts",
         "Communications",
@@ -658,6 +671,18 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "reopens a locked month, with the reason",
         "/team/close",
+    ),
+    # Currencies (decision 0068): View rates, foreign accounts and the translated trial
+    # balance, Add = record a rate, Edit = post a revaluation.
+    _f(
+        "acct.currency",
+        "Accounting",
+        "Currency",
+        T,
+        "F05.01",
+        "live",
+        "VAE",
+        route="/team/currency",
     ),
     _f(
         "acct.close_certify",
@@ -1090,6 +1115,8 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/payables/vendors", "acct.vendor_banking"),
     (r"^/team/payables", "acct.payables"),
     (r"^/team/close", "acct.close"),
+    (r"^/team/currency", "acct.currency"),
+    (r"^/team/translations", "comms.translations"),
     (r"^/team/digest", "comms.digest"),
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),
