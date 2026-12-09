@@ -8,7 +8,7 @@
     <h1 class="serif">{{ t.subject }}</h1>
     <p class="facts-line"><span><span class="pill {{ 'attn' if t.status == 'open' else ('ok' if t.status == 'closed' else '') }}">{{ statuses[t.status] }}</span></span><span>{% if t.person %}{{ t.person }} · {{ kinds[t.record_kind] }}{% else %}<span class="pill attn">Not filed</span>{% endif %}</span><span><b>{{ t.messages }}</b> message{{ '' if t.messages == 1 else 's' }}</span><span>{{ 'Assigned to ' ~ t.assignee_name if t.assignee_name else 'Not assigned' }}</span></p>
   </div>
-  <div class="actions">{% if t.agreement_id %}<a class="btn small quiet" href="/team/residents/{{ t.agreement_id }}">Household</a>{% endif %}<a class="btn small quiet" href="#reply">Reply</a></div>
+  <div class="actions">{% if t.agreement_id %}<a class="btn small quiet" href="/team/residents/{{ t.agreement_id }}">Household</a>{% endif %}{% if me.can('compliance.intake') %}<a class="btn small quiet" href="/team/fair-housing/requests/new?channel=email{% if t.agreement_id %}&amp;household={{ t.agreement_id }}{% elif t.person %}&amp;name={{ t.person|urlencode }}{% endif %}" title="A request about a disability, written down with this email">Accommodation Request</a>{% endif %}<a class="btn small quiet" href="#reply">Reply</a></div>
 </header>
 <div class="cols c-main-rail">
   <div class="colstack">

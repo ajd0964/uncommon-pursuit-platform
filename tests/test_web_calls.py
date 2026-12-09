@@ -344,3 +344,37 @@ def test_withhold_keeps_phone_and_site_numbers():
     words = withhold("Card 4111-1111-1111-1111, SSN 123 45 6789, site 042, call 313 555 0101.")
     assert "[card number withheld]" in words and "[number withheld]" in words
     assert "site 042" in words and "313 555 0101" in words
+
+
+def test_an_accommodation_asked_on_a_call_is_written_down_from_the_call(world):
+    c = client(world)
+    call = one(
+        world, "SELECT id FROM comms.call_log WHERE agreement_id IS NOT NULL ORDER BY created_at"
+    )
+    agreement = one(world, "SELECT agreement_id FROM comms.call_log WHERE id = :i", i=call)
+    page = c.get(f"/team/calls/{call}").text
+    link = re.search(r'href="(/team/fair-housing/requests/new\?[^"]+)"', page).group(1)
+    form = c.get(link.replace("&amp;", "&")).text
+    assert f'value="{agreement}" selected' in form
+    assert 'value="phone" selected' in form
+    r = c.post(
+        "/team/fair-housing/requests/new",
+        data={
+            "csrf": csrf(form),
+            "household": str(agreement),
+            "kind": "accommodation",
+            "channel": "phone",
+            "asked": "Could the office call instead of sending letters? My eyesight is poor.",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert (
+        one(
+            world,
+            "SELECT channel FROM fairhousing.request WHERE agreement_id = :a AND asked LIKE "
+            "'%eyesight%'",
+            a=agreement,
+        )
+        == "phone"
+    )
