@@ -1,4 +1,4 @@
-# 0063. Vendor portal: vendors set up direct deposit themselves
+# 0066. Vendor portal: vendors set up direct deposit themselves
 
 Date: 2026-12-09
 Status: Accepted (rulings held for the owner's veto)

@@ -1,4 +1,4 @@
-"""The vendor door (decision 0063): a vendor's own people see where each invoice stands and
+"""The vendor door (decision 0066): a vendor's own people see where each invoice stands and
 set up direct deposit, so no check is written. Every read goes through the payables.portal_*
 functions, which return only the signed-in contact's own vendor; the bank account goes into
 the vault and then waits for our call-back and the 72-hour hold (decision 0050)."""

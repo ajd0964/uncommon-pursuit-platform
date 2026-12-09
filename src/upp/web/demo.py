@@ -2208,7 +2208,7 @@ def _maintenance(s: Session, prop, today: date) -> None:
 
 
 CONTROLLER = "morgan@kingsbrook.example"
-# People who act for vendors in the vendor portal (decision 0063). Invented.
+# People who act for vendors in the vendor portal (decision 0066). Invented.
 VENDOR_LOGINS = (
     ("Demo Heating & Cooling", "Sam", "Ortiz", "sam@heatcool.example"),
     ("Demo Electric LLC", "Riley", "Chen", "riley@demoelectric.example"),
@@ -2271,7 +2271,7 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
         company_id="9000000001",
         company_name="KINGSBROOK EST",
     )
-    # Treasury timing (decision 0064), invented figures: the operating cash earns 4% and one
+    # Treasury timing (decision 0067), invented figures: the operating cash earns 4% and one
     # vendor offers 2/10 net 30, worth about 37% a year, so that discount is taken.
     ap.set_treasury(ledger, prop, cash_yield_pct=Decimal("4.000"), card_reward_pct=Decimal("1.500"))
     ap.set_terms(
@@ -2331,7 +2331,7 @@ def _payables(plain: Engine, ledger: Engine, prop, jordan, morgan, now: datetime
         return b
 
     # A payment already made and cleared, and one waiting for approval.
-    # Each is paid on its last fee-free bank day (decision 0064): due three days ago.
+    # Each is paid on its last fee-free bank day (decision 0067): due three days ago.
     entered("Demo Plumbing Co.", "DP-2211", "385.00", 33, "Main line repair, site 14")
     entered(
         "Demo Heating & Cooling",

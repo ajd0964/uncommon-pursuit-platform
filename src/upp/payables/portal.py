@@ -1,4 +1,4 @@
-"""The vendor portal (decision 0063): a vendor's own people set up electronic payment.
+"""The vendor portal (decision 0066): a vendor's own people set up electronic payment.
 
 The team invites a person who acts for a vendor. The invitation link lets them set a
 password and an authenticator, once. Signed in to the vendor door, a contact who manages

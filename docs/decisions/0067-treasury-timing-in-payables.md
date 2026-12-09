@@ -1,4 +1,4 @@
-# 0064. Treasury timing in payables: pay on the last fee-free day, by the method that earns
+# 0067. Treasury timing in payables: pay on the last fee-free day, by the method that earns
 
 Date: 2026-12-09
 Status: Accepted (rulings held for the owner's veto)
