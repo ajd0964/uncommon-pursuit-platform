@@ -1,0 +1,53 @@
+{% extends "team/base.html" %}
+{% block title %}Accommodation Request · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/community">{{ prop.name }}</a><span>/</span><a href="/team/fair-housing">Fair Housing</a><span>/</span><span aria-current="page">{{ r.person }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Reasonable Accommodation · {{ fh.KIND_WORDS[r.kind] }}</p>
+    <h1 class="serif">{{ r.person }}</h1>
+    <p class="facts-line"><span>Received {{ r.received_at|day('long') }} by {{ fh.CHANNEL_WORDS[r.channel]|lower }}</span>{% if r.site %}<span>Site <b>{{ r.site }}</b></span>{% endif %}<span>Respond by <b>{{ r.due_on|day('long') }}</b>{% if r.overdue %} <span class="pill urgent">Past due</span>{% endif %}</span><span>{{ fh.STATUS_WORDS[r.status] }}</span></p>
+  </div>
+</header>
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+<div class="cols c-main-rail">
+<div class="colstack">
+<section class="pcard flat">
+  <header><h2>What Was Asked</h2><span class="mini">As received; never changed</span></header>
+  <p class="pbody">{{ r.asked }}</p>
+  {% if r.status != 'open' %}<div class="pbody rules"><p><b>{{ fh.STATUS_WORDS[r.status] }}</b> {{ r.decided_at|day('long') }} by {{ r.decided_by }}.{% if r.denial_ground %} Ground: {{ fh.DENIAL_WORDS[r.denial_ground] }}.{% endif %}</p>{% if r.decision %}<p>{{ r.decision }}</p>{% endif %}</div>{% endif %}
+</section>
+<section class="pcard flat">
+  <header><h2>History</h2></header>
+  <ol class="shiftlog">{% for e in events %}<li><p class="mini"><span class="pill">{{ fh.STEP_WORDS.get(e.kind, e.kind|replace('_', ' ')|capitalize) }}</span> {{ e.at|day('short') }} · {{ e.by_actor or '' }}</p>{% if e.body %}<p>{{ e.body }}</p>{% endif %}</li>{% endfor %}</ol>
+</section>
+</div>
+<div class="colstack">
+{% if r.status == 'open' %}
+<section class="pcard">
+  <header><h2>Record a Step</h2></header>
+  <form class="pbody" method="post" action="/team/fair-housing/requests/{{ r.id }}/step">{% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Step</span><select class="select" name="step">{% for k, l in fh.STEPS %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">On</span><input class="input" type="date" name="on" value="{{ today.isoformat() }}"></label>
+    <label class="field"><span class="label">Note</span><textarea class="textarea" name="body" rows="3" maxlength="2000"></textarea><span class="hint">Never a diagnosis. Verification records only that the need was confirmed.</span></label>
+    <div class="field"><button class="btn small quiet" type="submit">Record</button></div>
+  </form>
+  <div class="pbody rules"><p class="mini">Principal and counsel told: {{ r.counsel_told_on|day('short') if r.counsel_told_on else 'not yet' }} · Talked it through: {{ r.interactive_on|day('short') if r.interactive_on else 'not yet' }} · Counsel reviewed: {{ r.counsel_reviewed_on|day('short') if r.counsel_reviewed_on else 'not yet' }}</p></div>
+</section>
+{% if decides %}
+<section class="pcard">
+  <header><h2>Decision</h2><span class="mini">The Principal's, with counsel</span></header>
+  <form class="pbody" method="post" action="/team/fair-housing/requests/{{ r.id }}/decide">{% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Decision</span><select class="select" name="status"><option value="granted">Granted</option><option value="granted_alternative">Granted another way, agreed with the person</option><option value="denied">Denied</option><option value="withdrawn">Withdrawn by the person</option></select></label>
+    <label class="field"><span class="label">Ground, for a denial only</span><select class="select" name="ground"><option value="">None</option>{% for k, l in fh.DENIAL_GROUNDS %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">As the person will read it</span><textarea class="textarea" name="decision" rows="4" maxlength="2000"></textarea><span class="hint">A denial follows the talk with the person and counsel's review, and explains itself in full.</span></label>
+    <div class="field"><button class="btn small" type="submit">Record the decision</button></div>
+  </form>
+</section>
+{% else %}
+<section class="pcard"><header><h2>Decision</h2></header><p class="pbody mini">The Principal decides with counsel. Record each step here so the decision is made on the full record and on time.</p></section>
+{% endif %}
+{% endif %}
+</div>
+</div>
+{% endblock %}

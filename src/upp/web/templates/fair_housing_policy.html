@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Fair Housing{% endblock %}
+{% block door %}portal{% endblock %}
+{% block body %}
+<header class="topbar"><a class="mark" href="/"><b>The Uncommon Pursuit</b><span>Fair Housing</span></a></header>
+<div class="shell">
+<main id="main" class="page">
+  <h1>Fair Housing</h1>
+  <p class="u-mt-12px">Every person, without condition. We do not screen, select, serve, market or lease on the basis of race, color, religion, national origin, sex, sexual orientation, gender identity or expression, familial status, disability, age, marital status, source of income, or any other characteristic protected by federal, state or local law.</p>
+  <h2 class="u-mt-24px">Asking for an Accommodation</h2>
+  <p class="u-mt-6px">If you have a disability and a rule, a policy, a practice or something about your home or our shared spaces makes it harder for you, you may ask us to change it. You can ask in person, by phone, by text, by email, by letter or in the resident portal, in any words. We never ask for your diagnosis, and we never charge a fee or deposit for an accommodation or an assistance animal. We answer every request within 10 days.</p>
+  <h2 class="u-mt-24px">Assistance Animals</h2>
+  <p class="u-mt-6px">Service animals and assistance animals are welcome everywhere a resident or visitor is welcome. No pet fee, pet rent, pet deposit, breed or size rule applies to them.</p>
+  <h2 class="u-mt-24px">Screening</h2>
+  <p class="u-mt-6px">Every applicant is held to the same written criteria. Income from every lawful source counts, including vouchers and other assistance. An arrest is never a reason to deny.</p>
+  <h2 class="u-mt-24px">If You Believe You Were Treated Unfairly</h2>
+  <p class="u-mt-6px">Tell the community office or write to us, and we will answer. You may also file a complaint with the U.S. Department of Housing and Urban Development at hud.gov/fairhousing or 1-800-669-9777, or, in Michigan, with the Michigan Department of Civil Rights.</p>
+  {% include "_eho.html" %}
+</main>
+</div>
+{% endblock %}

@@ -90,7 +90,7 @@
       <p class="eyebrow">Coming In</p>
       {% if acc %}<p class="u-mt-6px"><span class="pill {{ acc.tone }}">{{ acc.entry_short }}</span> <span class="small">{{ acc.entry_words }}</span></p>
       {% if acc.window_words %}<p class="small u-mt-6px">{{ acc.window_words|join('; ') }}</p>{% endif %}
-      {% if acc.pets %}<p class="small u-mt-6px">Pets: {{ acc.pets }}</p>{% endif %}
+      {% if acc.pets %}<p class="small u-mt-6px">Animals: {{ acc.pets }}</p>{% endif %}
       {% if acc.note %}<p class="small u-mt-6px">“{{ acc.note }}”</p>{% endif %}
       <p class="muted small u-mt-6px">From the resident, {{ acc.created_at|clock(tz) }}.</p>
       {% else %}<p class="muted small u-mt-6px">The resident gave no entry permission. Call before you go.</p>{% endif %}
