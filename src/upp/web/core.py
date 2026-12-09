@@ -209,7 +209,7 @@ def transaction(
     engine: Engine, role: str, token: str | None = None, channel: str = "browser"
 ) -> Iterator[Session]:
     """One transaction as `role`, carrying the sign-in token and the channel it arrived on
-    (decision 0063: a session resolves only on its own channel). Commits on success."""
+    (decision 0065: a session resolves only on its own channel). Commits on success."""
     with engine.connect() as conn, conn.begin():
         conn.execute(text(f"SET LOCAL ROLE {role}"))
         conn.execute(
@@ -403,6 +403,16 @@ FLASHES: dict[str, tuple[str, str]] = {
     "parts_returned": ("ok", "The parts are back in stock."),
     "parts_short": ("guidance", "There are not that many on hand. Nothing was taken."),
     "parts_return_refused": ("guidance", "No more can come back than went out to this request."),
+    "sign_in_released": ("ok", "The sign-in lock is released. They can sign in now."),
+    "second_step_reset": (
+        "ok",
+        "Their second step is reset. They set it up again the next time they sign in.",
+    ),
+    "setup_expired": ("guidance", "Setting up took longer than ten minutes. Please sign in again."),
+    "passkey_added": ("ok", "Your passkey is added. Next time, sign in with one touch."),
+    "passkey_removed": ("ok", "That passkey is removed and can no longer sign you in."),
+    "codes_issued": ("ok", "New recovery codes are ready. The old ones no longer work."),
+    "sessions_ended": ("ok", "You are signed out everywhere else."),
     "pm_generated": ("ok", "Preventive work that has come due is open in the Service queue."),
     "pm_none_due": ("ok", "Nothing new has come due. Open work stays where it is."),
     "pm_template_added": ("ok", "Template saved. Apply it from any piece of that kind."),

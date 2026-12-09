@@ -1,1 +1,1 @@
-"""API resources, one module per area of the platform (decision 0063)."""
+"""API resources, one module per area of the platform (decision 0065)."""

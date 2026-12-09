@@ -12,12 +12,10 @@
     <form method="post" action="/sign-in" class="stack-lg" novalidate>
       <div>
         <h2>{% if step == 'code' %}One More Step{% else %}Sign In{% endif %}</h2>
-        {% if step == 'code' %}<p class="muted u-mt-6px">Enter your password again with the six-digit code from your authenticator app.</p>{% endif %}
+        {% if step == 'code' %}<p class="muted u-mt-6px">Enter your password again with the six-digit code from your authenticator app, or one of your recovery codes.</p>{% endif %}
       </div>
       {% if problem == 'denied' %}
       <p class="note guidance" role="alert">That didn't match what we have on file. Please check and try again, or ask the community office to help.</p>
-      {% elif problem == 'enrol' %}
-      <p class="note guidance" role="alert">Your account needs a second sign-in step set up first. The community office will set it up with you in a minute.</p>
       {% endif %}
       <div>
         <label class="field"><span class="label">Email</span>
@@ -25,12 +23,19 @@
         <label class="field"><span class="label">Password</span>
           <input class="input" type="password" name="password" autocomplete="current-password" required {% if step == 'code' %}autofocus{% endif %}></label>
         {% if step == 'code' %}
-        <label class="field"><span class="label">Six-digit code</span>
-          <input class="input num" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label class="field"><span class="label">Six-digit code or recovery code</span>
+          <input class="input num" type="text" name="code" autocomplete="one-time-code" maxlength="16" required></label>
         {% endif %}
       </div>
       <button class="btn block" type="submit">Continue</button>
     </form>
+    {% if step != 'code' %}
+    <div class="stack u-mt-12px">
+      <button class="btn quiet block" type="button" data-passkey-sign-in hidden>Sign In With a Passkey</button>
+      <p class="note guidance" role="alert" data-passkey-note hidden></p>
+    </div>
+    <script src="/static/passkey.js" defer></script>
+    {% endif %}
     {% include "_eho.html" %}
   </section>
 </main>

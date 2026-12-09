@@ -1,4 +1,4 @@
-"""The platform's own API (decision 0063): bearer tokens that carry the holder's role grants,
+"""The platform's own API (decision 0065): bearer tokens that carry the holder's role grants,
 an append-only record of every call, per-token rate limits and idempotent writes.
 
 1. Channels. identity.app_session gains `kind` ('browser' or 'api'). governance.actor_party()
@@ -21,15 +21,15 @@ an append-only record of every call, per-token rate limits and idempotent writes
    address). api.idempotency keeps the outcome of a write under its Idempotency-Key so a
    retried write is applied once.
 
-Revision ID: 0058
-Revises: 0057
+Revision ID: 0060
+Revises: 0059
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0058"
-down_revision = "0057"
+revision = "0060"
+down_revision = "0059"
 branch_labels = None
 depends_on = None
 

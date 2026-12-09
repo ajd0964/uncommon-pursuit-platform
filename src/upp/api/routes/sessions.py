@@ -1,4 +1,4 @@
-"""App sessions: how the platform's own apps sign a person in to the API (decision 0063).
+"""App sessions: how the platform's own apps sign a person in to the API (decision 0065).
 
 A sign-in here is the same sign-in as the screens (password, roles in force, second factor
 where required) and opens an API-channel session for eight hours that carries every right

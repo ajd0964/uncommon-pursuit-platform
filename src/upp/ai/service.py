@@ -47,6 +47,7 @@ SURFACES = (
     "community",
     "criteria",
     "report",  # close commentary read by owners and investors (decision 0060)
+    "service",  # service intake proposals (decision 0063)
 )
 
 
@@ -368,6 +369,7 @@ SELECT x.id, x.feature_code, f.name AS feature, f.level, x.property_id, x.subjec
        x.created_by
   FROM ai.action x JOIN ai.feature f ON f.code = x.feature_code
  WHERE x.property_id = ANY(:p) AND x.status = 'drafted'
+   AND coalesce(x.subject_kind, '') <> 'intake'  -- decided on the intake screen
    AND NOT EXISTS (SELECT 1 FROM ai.review r WHERE r.action_id = x.id)
  ORDER BY x.created_at
 """
@@ -395,7 +397,8 @@ def ledger(session: Session, props: list[uuid.UUID], limit: int = 50) -> list[di
 def figures(session: Session, props: list[uuid.UUID]) -> dict:
     row = session.execute(
         text(
-            "SELECT count(*) FILTER (WHERE x.status = 'drafted' AND r.id IS NULL) AS waiting, "
+            "SELECT count(*) FILTER (WHERE x.status = 'drafted' AND r.id IS NULL "
+            "AND coalesce(x.subject_kind, '') <> 'intake') AS waiting, "
             "count(*) FILTER (WHERE x.status = 'escalated') AS escalated, "
             "count(*) FILTER (WHERE x.status = 'refused') AS held, "
             "count(r.id) FILTER (WHERE r.decision = 'approved') AS approved, "

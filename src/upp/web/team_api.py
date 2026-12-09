@@ -1,4 +1,4 @@
-"""API Access (decision 0063): issue, see and revoke the tokens that open the platform's own
+"""API Access (decision 0065): issue, see and revoke the tokens that open the platform's own
 API, and read the record of every call made with them.
 
 A token is issued here only, by a signed-in person for themselves. It is shown once and
