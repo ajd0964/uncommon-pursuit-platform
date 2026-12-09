@@ -1,4 +1,4 @@
-"""AI in the console (decision 0052): the drafts waiting for a person, the AI ledger, and
+"""AI in the console (decision 0053): the drafts waiting for a person, the AI ledger, and
 the kill switches over the AI Strategy Register.
 
 Every draft an AI feature writes lands here first. The team member approves it as written,

@@ -1,4 +1,4 @@
-"""The Register diagnostic (decision 0052): marks in a draft that read as system-generated
+"""The Register diagnostic (decision 0053): marks in a draft that read as system-generated
 language, which D16 §03 Rule 5 does not allow in front of a resident, guest or partner.
 A finding is shown to the reviewer beside the draft; it does not stop the draft, because
 the person deciding is the one who fixes it."""

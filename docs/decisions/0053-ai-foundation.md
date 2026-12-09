@@ -1,4 +1,4 @@
-# 0052. The AI foundation: one gateway, a person on every draft, a chained AI ledger and kill switches
+# 0053. The AI foundation: one gateway, a person on every draft, a chained AI ledger and kill switches
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: D16 v80 §03 Question 1 (technology gives the team better information and
 
 ## Decision
 
-1. **`ai` schema** (migration 0047).
+1. **`ai` schema** (migration 0048).
    - `ai.feature`: the register, 55 rows seeded from `upp.ai.register` with level (L0 Insight 20, L1 Draft 24, L2 Bounded Action 6, Prohibited 5), register functions, canon trace and the PR that builds each.
    - `ai.switch`: the kill switch, append-only. One row turns a feature on or off at one property or at every property; a row with no feature stops all AI (and lifting that stop turns nothing on). `ai.is_on(feature, property)` is on only when all AI is not stopped, the feature is not off at every property, and it is on here or at every property. **Every feature starts off.** A Prohibited feature is refused by a trigger, not only by the screen.
    - `ai.prompt`: the prompt registry, append-only and versioned; every prompt names the canon section it applies. A changed prompt is a new version.

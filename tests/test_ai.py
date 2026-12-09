@@ -1,4 +1,4 @@
-"""The AI foundation (decision 0052): one gateway, pseudonymized calls, sensitive moments to
+"""The AI foundation (decision 0053): one gateway, pseudonymized calls, sensitive moments to
 a person, a chained append-only ledger, a person's decision on every draft, and kill
 switches that start off. Synthetic community and the demonstration engine only; no call
 leaves the test."""

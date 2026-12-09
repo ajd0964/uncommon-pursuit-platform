@@ -691,7 +691,7 @@ FEATURES: tuple[Feature, ...] = (
         "V",
         route="/team/activity",
     ),
-    # AI (decision 0052): every AI draft waits here for a named person; nothing is sent,
+    # AI (decision 0053): every AI draft waits here for a named person; nothing is sent,
     # posted, paid or recorded on AI's word (D16 §03 Question 1, D24 §11).
     _f(
         "ai.review",
@@ -726,7 +726,7 @@ FEATURES: tuple[Feature, ...] = (
         "ends the assignment on a date",
         "/team/admin/people",
     ),
-    # The AI kill switches and the AI Strategy Register (decision 0052). Add switches a
+    # The AI kill switches and the AI Strategy Register (decision 0053). Add switches a
     # feature on or lifts a stop (the Principal authorizes AI, D16 §11); Edit switches a
     # feature off or stops all AI, which a manager may do at once.
     _f(
