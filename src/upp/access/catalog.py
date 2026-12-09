@@ -54,7 +54,7 @@ T, R, G, OW, IN, V = DOORS
 FEATURES: tuple[Feature, ...] = (
     # The Uncommon Pursuit -------------------------------------------------------------------
     # The primary mission is the delivery of the experience (owner, 2026-12-09). The page
-    # shows the canon's own words and the features that deliver each (decision 0063).
+    # shows the canon's own words and the features that deliver each (decision 0065).
     _f(
         "experience.delivery",
         "The Uncommon Pursuit",
@@ -212,6 +212,17 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "withdraws the promise with its reason",
     ),
+    # Decision 0063: release a sign-in lock or reset a lost second step for a household
+    # member, after confirming who is asking.
+    _f(
+        "residents.sign_in",
+        "Residents And Leasing",
+        "Portal Sign-In Help",
+        T,
+        "F01.05",
+        "live",
+        "VAE",
+    ),
     _f(
         "residents.legal",
         "Residents And Leasing",
@@ -336,6 +347,18 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "cancels the request with its reason",
         "/team/requests",
+    ),
+    # Intake (decision 0065): a need in the person's own words from any channel, filed as a
+    # request by a named team member. AI proposes the category and summary (register A28).
+    _f(
+        "service.intake",
+        "Service And Maintenance",
+        "Service Intake",
+        T,
+        "F01.08 F06.01",
+        "live",
+        "VAE",
+        route="/team/intake",
     ),
     _f(
         "service.recovery",
@@ -1047,6 +1070,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),
     (r"^/team/residents/[^/]+/brief", "ai.copilot"),
+    (r"^/team/residents/[^/]+/sign-in/", "residents.sign_in"),
     (r"^/team/residents/[^/]+/(promise)", "residents.promises"),
     (r"^/team/residents/[^/]+/legal", "residents.legal"),
     (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),
@@ -1059,6 +1083,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/requests/[^/]+/pm-skip", "service.preventive"),
     (r"^/team/requests/[^/]+/parts", "service.parts"),
     (r"^/team/requests", "service.requests"),
+    (r"^/team/intake", "service.intake"),
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
     (r"^/team/broadcasts", "comms.broadcasts"),

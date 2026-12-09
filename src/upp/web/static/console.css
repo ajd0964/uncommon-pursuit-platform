@@ -585,7 +585,7 @@
 .inst .assist-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
 .inst .pbody h3.sub { font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
 
-/* Experience Delivery and the Canon Library (decision 0063) ----------------------------- */
+/* Experience Delivery and the Canon Library (decision 0065) ----------------------------- */
 .inst .canon-words { font-size: 14px; line-height: 1.6; color: var(--noir); border-left: 2px solid var(--plum); padding-left: 12px; }
 .inst .canon-words p + p { margin-top: 8px; }
 .inst .canon-words.small { font-size: 13px; border-left-color: var(--plum-soft); color: #33303A; }

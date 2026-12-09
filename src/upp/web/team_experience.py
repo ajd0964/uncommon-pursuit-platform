@@ -1,4 +1,4 @@
-"""Experience Delivery and the Canon Library (decision 0063).
+"""Experience Delivery and the Canon Library (decision 0065).
 
 The primary mission is the delivery of the experience. This page sets the canon's own words
 (Our Conviction, the Credo, the Seven Standards, the Five Emotional Signatures and the

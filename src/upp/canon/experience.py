@@ -1,4 +1,4 @@
-"""What the Experience Delivery page shows, as locators into the canon (decision 0063).
+"""What the Experience Delivery page shows, as locators into the canon (decision 0065).
 
 Nothing in this module is canon text. Each concept names where its words live (document,
 section, heading) and the page reads them from the loaded current version. If the current

@@ -40,7 +40,7 @@ class Section:
 
 
 TREE: tuple[Section, ...] = (
-    # The primary mission first: the experience the platform exists to deliver (decision 0063).
+    # The primary mission first: the experience the platform exists to deliver (decision 0065).
     Section(
         "pursuit",
         "The Uncommon Pursuit",
@@ -88,7 +88,10 @@ TREE: tuple[Section, ...] = (
                 "requests",
                 "requests",
                 rail_only=False,
-                children=(Entry("walks", "Unit Inspections", "/team/walks", "walks"),),
+                children=(
+                    Entry("intake", "Intake", "/team/intake", "intake", "intake", hide_zero=True),
+                    Entry("walks", "Unit Inspections", "/team/walks", "walks"),
+                ),
             ),
             Entry(
                 "maintenance",
@@ -230,6 +233,7 @@ FEATURES = {
     "assets": "units.equipment",
     "field": "service.field",
     "requests": "service.requests",
+    "intake": "service.intake",
     "walks": "service.inspections",
     "maintenance": "service.preventive",
     "parts": "service.parts",

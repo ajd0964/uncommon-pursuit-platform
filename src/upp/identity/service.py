@@ -273,6 +273,42 @@ def _record_failure(session: Session, acct, at: datetime, client: Client | None,
         _log(session, "locked", acct.id, None, at, client, f"until {locked.isoformat()}")
 
 
+def _open_session(
+    session: Session, account: uuid.UUID, at: datetime, ttl: timedelta, client: Client | None
+) -> str:
+    """A new session for the account, its idle limit set by whether the person is on a team,
+    the oldest beyond MAX_SESSIONS ended. Returns the token once."""
+    team = _one(session, "SELECT identity.account_is_team(:a, :t)", a=account, t=at)
+    token = token_urlsafe(32)
+    session.execute(
+        text(
+            "INSERT INTO identity.app_session (user_account_id, token_hash, created_at, "
+            "expires_at, last_seen_at, idle_limit) VALUES (:a, sha256(convert_to(:t, 'UTF8')), "
+            ":c, :x, :c, :i)"
+        ),
+        {
+            "a": account,
+            "t": token,
+            "c": at,
+            "x": at + ttl,
+            "i": TEAM_IDLE_LIMIT if team else RESIDENT_IDLE_LIMIT,
+        },
+    )
+    capped = session.execute(
+        text(
+            "UPDATE identity.app_session SET revoked_at = :t WHERE id IN ("
+            " SELECT id FROM identity.app_session WHERE user_account_id = :a"
+            " AND revoked_at IS NULL AND expires_at > :t"
+            " ORDER BY created_at DESC, id DESC OFFSET :m) RETURNING id"
+        ),
+        {"a": account, "t": at, "m": MAX_SESSIONS},
+    ).all()
+    if capped:
+        _log(session, "session_capped", account, None, at, client, f"{len(capped)} ended")
+    _log(session, "signed_in", account, None, at, client)
+    return token
+
+
 def sign_in(
     session: Session,
     login: str,
@@ -329,19 +365,25 @@ def sign_in(
         if code is None:
             _log(session, "needs_code", acct.id, None, at, client)
             return SignInResult(SignIn.NEEDS_CODE, acct.id)
-        step = secrets.match_totp(
-            _open_totp(auth.user_account_id, auth.secret),
-            code,
-            at=at.timestamp(),
-            after_step=auth.last_used_step if auth.last_used_step is not None else -1,
-        )
-        if step is None:
+        if code.strip().isdigit():
+            step = secrets.match_totp(
+                _open_totp(auth.user_account_id, auth.secret),
+                code.strip(),
+                at=at.timestamp(),
+                after_step=auth.last_used_step if auth.last_used_step is not None else -1,
+            )
+            if step is None:
+                _record_failure(session, acct, at, client, "denied_code")
+                return SignInResult(SignIn.DENIED)
+            session.execute(
+                text("UPDATE identity.authenticator SET last_used_step = :s WHERE id = :i"),
+                {"s": step, "i": auth.id},
+            )
+        elif _use_recovery_code(session, acct.id, code, at):
+            _log(session, "recovery_code_used", acct.id, None, at, client)
+        else:
             _record_failure(session, acct, at, client, "denied_code")
             return SignInResult(SignIn.DENIED)
-        session.execute(
-            text("UPDATE identity.authenticator SET last_used_step = :s WHERE id = :i"),
-            {"s": step, "i": auth.id},
-        )
 
     rehash = secrets.needs_rehash(acct.password_hash)
     session.execute(
@@ -354,35 +396,173 @@ def sign_in(
     )
     if rehash:
         _log(session, "password_rehashed", acct.id, None, at, client)
-    team = _one(session, "SELECT identity.account_is_team(:a, :t)", a=acct.id, t=at)
-    token = token_urlsafe(32)
+    token = _open_session(session, acct.id, at, session_ttl, client)
+    return SignInResult(SignIn.OK, acct.id, token)
+
+
+# Two-factor enrolment and recovery codes (decision 0065) -------------------------------------
+
+RECOVERY_CODES = 10
+_RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
+_RECOVERY_COST = 100_000  # each code carries 60 random bits; PBKDF2 slows offline guessing
+ENROLMENT_WINDOW = timedelta(minutes=10)
+
+
+def _normal_code(code: str) -> str:
+    return "".join(ch for ch in code.upper() if ch.isalnum())
+
+
+def new_recovery_code() -> str:
+    from secrets import choice
+
+    raw = "".join(choice(_RECOVERY_ALPHABET) for _ in range(12))
+    return f"{raw[:4]}-{raw[4:8]}-{raw[8:]}"
+
+
+def issue_recovery_codes(
+    session: Session, account: uuid.UUID, *, client: Client | None = None, cost: int | None = None
+) -> list[str]:
+    """Retire any unused codes and issue a fresh set, returned once. Run as upp_auth."""
     session.execute(
         text(
-            "INSERT INTO identity.app_session (user_account_id, token_hash, created_at, "
-            "expires_at, last_seen_at, idle_limit) VALUES (:a, sha256(convert_to(:t, 'UTF8')), "
-            ":c, :x, :c, :i)"
+            "UPDATE identity.recovery_code SET retired_at = clock_timestamp() "
+            "WHERE user_account_id = :a AND used_at IS NULL AND retired_at IS NULL"
         ),
-        {
-            "a": acct.id,
-            "t": token,
-            "c": at,
-            "x": at + session_ttl,
-            "i": TEAM_IDLE_LIMIT if team else RESIDENT_IDLE_LIMIT,
-        },
+        {"a": account},
     )
-    capped = session.execute(
+    codes = [new_recovery_code() for _ in range(RECOVERY_CODES)]
+    for c in codes:
+        session.execute(
+            text("INSERT INTO identity.recovery_code (user_account_id, code_hash) VALUES (:a, :h)"),
+            {"a": account, "h": secrets.hash_password(_normal_code(c), n=cost or _RECOVERY_COST)},
+        )
+    _log(session, "recovery_codes_issued", account, None, None, client)
+    return codes
+
+
+def _use_recovery_code(session: Session, account: uuid.UUID, code: str, at: datetime) -> bool:
+    norm = _normal_code(code)
+    if len(norm) != 12:
+        return False
+    rows = session.execute(
         text(
-            "UPDATE identity.app_session SET revoked_at = :t WHERE id IN ("
-            " SELECT id FROM identity.app_session WHERE user_account_id = :a"
-            " AND revoked_at IS NULL AND expires_at > :t"
-            " ORDER BY created_at DESC, id DESC OFFSET :m) RETURNING id"
+            "SELECT id, code_hash FROM identity.recovery_code WHERE user_account_id = :a "
+            "AND used_at IS NULL AND retired_at IS NULL FOR UPDATE"
         ),
-        {"a": acct.id, "t": at, "m": MAX_SESSIONS},
+        {"a": account},
     ).all()
-    if capped:
-        _log(session, "session_capped", acct.id, None, at, client, f"{len(capped)} ended")
-    _log(session, "signed_in", acct.id, None, at, client)
-    return SignInResult(SignIn.OK, acct.id, token)
+    for r in rows:
+        if secrets.verify_password(norm, r.code_hash):
+            session.execute(
+                text("UPDATE identity.recovery_code SET used_at = :t WHERE id = :i"),
+                {"t": at, "i": r.id},
+            )
+            return True
+    return False
+
+
+def start_enrolment(session: Session, account: uuid.UUID) -> tuple[uuid.UUID, bytes]:
+    """The authenticator being set up for an account: the one begun in the last ten minutes,
+    or a new one. Run as upp_auth after the password has been checked."""
+    row = session.execute(
+        text(
+            "SELECT id, secret FROM identity.authenticator WHERE user_account_id = :a "
+            "AND confirmed_at IS NULL AND retired_at IS NULL "
+            "AND created_at > clock_timestamp() - :w ORDER BY created_at DESC LIMIT 1"
+        ),
+        {"a": account, "w": ENROLMENT_WINDOW},
+    ).one_or_none()
+    if row is not None:
+        return row.id, _open_totp(account, row.secret)
+    return enroll_totp(session, account)
+
+
+def finish_enrolment(
+    session: Session,
+    account: uuid.UUID,
+    authenticator: uuid.UUID,
+    code: str,
+    *,
+    now: datetime | None = None,
+    session_ttl: timedelta = SESSION_TTL,
+    client: Client | None = None,
+) -> tuple[str, list[str]] | None:
+    """Confirm the new authenticator with a code from it, retire any older one, issue
+    recovery codes and open the session. Returns (token, codes), or None if the code is
+    wrong. Run as upp_auth."""
+    at = now or datetime.now(ZoneInfo("UTC"))
+    acct = session.execute(
+        text(
+            "SELECT id, failed_attempts, last_failed_at, locked_until FROM identity.user_account "
+            "WHERE id = :a FOR UPDATE"
+        ),
+        {"a": account},
+    ).one()
+    if acct.locked_until is not None and acct.locked_until > at:
+        _log(session, "denied_locked", account, None, at, client)
+        return None
+    if not _one(session, "SELECT identity.may_sign_in(:a, :t)", a=account, t=at):
+        _log(session, "denied_role", account, None, at, client)
+        return None
+    owned = session.execute(
+        text(
+            "SELECT 1 FROM identity.authenticator WHERE id = :i AND user_account_id = :a "
+            "AND confirmed_at IS NULL AND retired_at IS NULL"
+        ),
+        {"i": authenticator, "a": account},
+    ).one_or_none()
+    if owned is None or not confirm_totp(session, authenticator, code.strip(), at=at.timestamp()):
+        _record_failure(session, acct, at, client, "denied_code")
+        return None
+    session.execute(
+        text(
+            "UPDATE identity.authenticator SET retired_at = clock_timestamp() "
+            "WHERE user_account_id = :a AND id <> :i AND retired_at IS NULL"
+        ),
+        {"a": account, "i": authenticator},
+    )
+    session.execute(
+        text(
+            "UPDATE identity.user_account SET last_sign_in_at = :t, failed_attempts = 0, "
+            "last_failed_at = NULL, locked_until = NULL WHERE id = :a"
+        ),
+        {"t": at, "a": account},
+    )
+    _log(session, "enrolled", account, None, at, client)
+    codes = issue_recovery_codes(session, account, client=client)
+    return _open_session(session, account, at, session_ttl, client), codes
+
+
+def verify_current_code(session: Session, account: uuid.UUID, code: str) -> bool:
+    """Step-up check before a sensitive change: a fresh code from the person's authenticator.
+    Run as upp_auth."""
+    auth = session.execute(
+        text(
+            "SELECT id, user_account_id, secret, last_used_step FROM identity.authenticator "
+            "WHERE user_account_id = :a AND confirmed_at IS NOT NULL AND retired_at IS NULL "
+            "ORDER BY confirmed_at DESC LIMIT 1 FOR UPDATE"
+        ),
+        {"a": account},
+    ).one_or_none()
+    if auth is None or not code.strip().isdigit():
+        return False
+    step = secrets.match_totp(
+        _open_totp(account, auth.secret),
+        code.strip(),
+        after_step=auth.last_used_step if auth.last_used_step is not None else -1,
+    )
+    if step is None:
+        return False
+    session.execute(
+        text("UPDATE identity.authenticator SET last_used_step = :s WHERE id = :i"),
+        {"s": step, "i": auth.id},
+    )
+    return True
+
+
+def reset_second_factor(session: Session, account: uuid.UUID) -> None:
+    """A team member resets a person's second factor (a lost phone). Run as upp_app."""
+    session.execute(text("SELECT identity.reset_second_factor(:a)"), {"a": account})
 
 
 def sign_out(session: Session, token: str, *, client: Client | None = None) -> None:

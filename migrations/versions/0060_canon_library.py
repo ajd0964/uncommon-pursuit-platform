@@ -1,4 +1,4 @@
-"""The canon library and the Experience Delivery page (decision 0063).
+"""The canon library and the Experience Delivery page (decision 0065).
 
 The governing canon documents, loaded from the Artifacts root as read-only text, word for
 word, each version kept beside the file it came from and that file's SHA-256.
@@ -14,15 +14,15 @@ word, each version kept beside the file it came from and that file's SHA-256.
    Confidential.
 4. Access catalog: `experience.delivery` (every team role reads it) and `admin.canon`.
 
-Revision ID: 0058
-Revises: 0057
+Revision ID: 0060
+Revises: 0059
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0058"
-down_revision = "0057"
+revision = "0060"
+down_revision = "0059"
 branch_labels = None
 depends_on = None
 
@@ -53,7 +53,7 @@ def upgrade() -> None:
     );
     COMMENT ON TABLE canon.document IS
         'One version of one governing canon document, loaded word for word from the Artifacts '
-        'root (decision 0063). Append-only; the highest version of a doc_key is current.';
+        'root (decision 0065). Append-only; the highest version of a doc_key is current.';
     CREATE TRIGGER document_append_only BEFORE UPDATE OR DELETE ON canon.document
         FOR EACH ROW EXECUTE FUNCTION identity.refuse_change();
 

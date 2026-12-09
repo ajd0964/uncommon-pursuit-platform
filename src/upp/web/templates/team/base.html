@@ -44,6 +44,7 @@
   </div>
   {% endfor %}
   <div class="foot">
+    <a class="linkbtn small" href="/security">Sign-In Security</a>
     <form method="post" action="/sign-out"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">Sign out</button></form>
   </div>
 </nav>

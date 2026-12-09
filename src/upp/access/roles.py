@@ -61,7 +61,7 @@ def _match(pattern: str, door: str) -> list[Feature]:
 
 def _r(key, name, door, scope, summary, *grants, focus=()):
     # Every team role reads the Experience Delivery page: the primary mission is the
-    # delivery of the experience (decision 0063). A role can still remove it with "-".
+    # delivery of the experience (decision 0065). A role can still remove it with "-".
     if door == "team":
         grants = (("experience.delivery", "V"), *grants)
     return RoleTemplate(key, name, door, scope, summary, tuple(grants), tuple(focus))
@@ -89,6 +89,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("leasing.*", "V"),
         ("units.*", "V"),
         ("service.requests", "V"),
+        ("service.intake", "V"),
         ("service.amenities", "V"),
         ("comms.broadcasts", "V"),
         ("comms.digest", "V"),
@@ -202,6 +203,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("comms.chat", "VA"),
         ("ai.copilot", "VA"),
         ("service.requests", "VA"),
+        ("service.intake", "VA"),
         ("service.amenities", "VA"),
         ("pay.methods", "V"),
         ("compliance.intake", "VA"),
@@ -221,6 +223,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("units.sites", "V"),
         ("units.sitemap", "V"),
         ("service.requests", "VAE"),
+        ("service.intake", "VAE"),
         ("service.recovery", "VAE"),
         ("service.amenities", "VAE"),
         ("service.frontdesk", "VAED"),
@@ -380,7 +383,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         "portfolio",
         "Roles, people, access and entities. Reads nothing else.",
         ("admin.*", "VAED"),
-        # Which canon the platform holds is the Principal's alone (decision 0063).
+        # Which canon the platform holds is the Principal's alone (decision 0065).
         ("admin.canon", "-"),
         ("insight.activity", "V"),
         focus=("Administration",),
