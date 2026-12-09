@@ -1,0 +1,47 @@
+{% extends "team/base.html" %}
+{% block title %}{{ doc.code }} {{ doc.title|canon_title }} · Canon Library{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/experience">Experience Delivery</a><span>/</span><a href="/team/experience/canon">Canon Library</a><span>/</span><span aria-current="page">{{ doc.code }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ doc.label or doc.code }}</p>
+    <h1 class="serif">{{ doc.title|canon_title }}</h1>
+    {% if doc.tagline %}<p class="tagline">{{ doc.tagline }}</p>{% endif %}
+    <p class="facts-line"><span><b>v{{ doc.version }}</b>, {{ doc.dated|day('long') }}</span><span>{{ doc.source_name }}</span><span>SHA-256 <code>{{ doc.source_sha256[:16] }}</code></span><span>Loaded {{ doc.loaded_at|day('short') }}{% if doc.loaded_by %} by {{ doc.loaded_by }}{% endif %}</span></p>
+  </div>
+</header>
+
+{% if doc.version != latest %}
+<p class="nym-note">This is v{{ doc.version }}, kept for the record. The current version is <a href="/team/experience/canon/{{ doc.doc_key }}">v{{ latest }}</a>.</p>
+{% endif %}
+
+<div class="cols c-main-rail reader-cols">
+  <article class="pcard reader">
+    {% if doc.purpose %}<p class="purpose">{{ doc.purpose }}</p>{% endif %}
+    {% for b in blocks %}
+      {% if b.kind == 'list' %}
+        {% if b.ordered %}<ol>{% else %}<ul>{% endif %}{% for c in b['items'] %}<li id="p{{ c.ordinal }}">{{ c.body }}</li>{% endfor %}{% if b.ordered %}</ol>{% else %}</ul>{% endif %}
+      {% else %}{% set c = b.c %}
+        {% if b.kind == 'heading1' %}<h2 id="p{{ c.ordinal }}">{% if c.section %}<span class="secno">§{{ c.section }}</span>{% endif %}{{ c.body }}</h2>
+        {% elif b.kind == 'heading2' %}<h3 id="p{{ c.ordinal }}">{{ c.body }}</h3>
+        {% elif b.kind == 'heading3' %}<h4 id="p{{ c.ordinal }}">{{ c.body }}</h4>
+        {% elif b.kind == 'heading4' %}<h5 id="p{{ c.ordinal }}">{{ c.body }}</h5>
+        {% elif b.kind == 'table' %}<p class="trow" id="p{{ c.ordinal }}">{{ c.body }}</p>
+        {% elif b.kind == 'meta' %}<p class="meta" id="p{{ c.ordinal }}">{{ c.body }}</p>
+        {% else %}<p id="p{{ c.ordinal }}">{{ c.body }}</p>{% endif %}
+      {% endif %}
+    {% endfor %}
+  </article>
+  <aside>
+    <section class="pcard toc">
+      <header><h2>Sections</h2><span class="mini">{{ sections|length }}</span></header>
+      <ol class="pbody plain">{% for s in sections %}<li><a href="#p{{ s.ordinal }}">{% if s.section %}<b>§{{ s.section }}</b> {% endif %}{{ s.body }}</a></li>{% endfor %}</ol>
+    </section>
+    <section class="pcard">
+      <header><h2>Versions Kept</h2><span class="mini">{{ versions|length }}</span></header>
+      <ul class="pbody plain">{% for v in versions %}<li>{% if v.version == doc.version %}<b>v{{ v.version }}</b>{% else %}<a href="/team/experience/canon/{{ doc.doc_key }}?v={{ v.version }}">v{{ v.version }}</a>{% endif %} <span class="mini">{{ v.dated|day('short') }}{% if v.version == latest %} · current{% endif %}</span></li>{% endfor %}</ul>
+    </section>
+    <p class="mini">Words are exactly as written. Bold and italic are not carried, and a table row is shown with its cells separated by a bar.</p>
+  </aside>
+</div>
+{% endblock %}

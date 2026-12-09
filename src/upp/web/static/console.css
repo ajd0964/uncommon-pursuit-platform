@@ -584,3 +584,52 @@
 .inst .draft-form textarea { width: 100%; font: inherit; }
 .inst .assist-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
 .inst .pbody h3.sub { font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
+
+/* Experience Delivery and the Canon Library (decision 0066) ----------------------------- */
+.inst .canon-words { font-size: 14px; line-height: 1.6; color: var(--noir); border-left: 2px solid var(--plum); padding-left: 12px; }
+.inst .canon-words p + p { margin-top: 8px; }
+.inst .canon-words.small { font-size: 13px; border-left-color: var(--plum-soft); color: #33303A; }
+.inst .cite, .inst a.cite { display: inline-block; margin-top: 6px; font-size: 11px; letter-spacing: .03em; color: var(--label); }
+.inst .cite a { color: var(--label); border-bottom: 1px solid var(--limestone); }
+.inst .canon-missing { font-style: italic; }
+.inst h2.xd-head { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--plum); margin: 20px 0 8px; }
+.inst .xd-grid { display: grid; gap: 12px; margin-bottom: 12px; }
+@media (min-width: 1024px) { .inst .xd-grid { grid-template-columns: 1fr 1fr; } .inst .xd-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.inst .xd-grid .pcard { margin-bottom: 0; }
+.inst .xd-n { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 20px; padding: 0 5px; border-radius: 3px;
+  background: var(--plum); color: #FFFFFF; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+.inst .xd-sub { margin: 14px 0 6px; font-size: 10px; }
+.inst ul.delivered { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.inst ul.delivered li { display: flex; align-items: center; gap: 8px; min-height: 28px; border-bottom: 1px solid var(--rule-2); }
+.inst ul.delivered li:last-child { border-bottom: 0; }
+.inst ul.delivered .fname { flex: 1; min-width: 0; }
+.inst ul.delivered a.fname { color: var(--plum); font-weight: 500; }
+.inst ul.delivered a.why { font-size: 10.5px; color: var(--label); letter-spacing: .04em; white-space: nowrap; }
+.inst ul.govdocs { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.inst ul.govdocs li { padding: 6px 0; border-bottom: 1px solid var(--rule-2); }
+.inst ul.govdocs li:last-child { border-bottom: 0; }
+.inst ul.govdocs a { color: var(--plum); font-weight: 500; }
+.inst ul.govdocs p.mini { margin-top: 2px; line-height: 1.45; }
+.inst .pcard.band-quiet { background: var(--panel); }
+.inst .pbody.reading { max-width: 78ch; }
+.inst ol.hits { list-style: none; margin: 0; padding: 0; }
+.inst ol.hits li { padding: 10px var(--inset); border-top: 1px solid var(--rule-2); font-size: 13px; line-height: 1.55; }
+.inst ol.hits mark { background: #F4ECD8; color: var(--noir); padding: 0 1px; }
+.inst .ph .tagline { font-style: italic; color: var(--slate); margin-top: 4px; font-size: 14px; }
+.inst .reader { padding: 18px 22px 26px; font-size: 14px; line-height: 1.65; color: var(--noir); }
+.inst .reader .purpose { font-style: italic; color: var(--slate); margin-bottom: 14px; }
+.inst .reader h2 { font-family: var(--serif); font-weight: 400; font-size: 22px; color: var(--plum); margin: 28px 0 8px; scroll-margin-top: 64px; }
+.inst .reader h2 .secno { font-family: var(--ui); font-size: 11px; letter-spacing: .08em; color: var(--label); margin-right: 10px; vertical-align: middle; }
+.inst .reader h3 { font-size: 15px; font-weight: 600; margin: 20px 0 6px; scroll-margin-top: 64px; }
+.inst .reader h4 { font-size: 13.5px; font-weight: 600; margin: 14px 0 4px; color: #33303A; scroll-margin-top: 64px; }
+.inst .reader h5 { font-size: 12px; font-weight: 600; letter-spacing: .04em; margin: 12px 0 4px; color: var(--slate); scroll-margin-top: 64px; }
+.inst .reader p { margin: 0 0 10px; max-width: 78ch; scroll-margin-top: 64px; }
+.inst .reader ol, .inst .reader ul { margin: 0 0 10px 20px; max-width: 76ch; }
+.inst .reader li { margin-bottom: 6px; scroll-margin-top: 64px; }
+.inst .reader p.trow { font-size: 12.5px; background: #FAF9F6; border-bottom: 1px solid var(--rule-2); padding: 4px 8px; margin: 0; }
+.inst .reader p.meta { font-size: 11px; color: var(--slate); letter-spacing: .04em; }
+.inst .reader :target { background: #F4ECD8; box-shadow: -8px 0 0 #F4ECD8, 8px 0 0 #F4ECD8; }
+.inst .toc ol.plain { list-style: none; margin: 0; padding: 12px var(--inset); font-size: 12.5px; line-height: 1.5; }
+.inst .toc li { padding: 3px 0; }
+.inst .toc a { color: var(--plum); }
+.inst .toc b { font-weight: 600; color: var(--label); font-size: 11px; margin-right: 4px; }

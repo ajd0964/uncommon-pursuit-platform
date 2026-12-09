@@ -40,6 +40,20 @@ class Section:
 
 
 TREE: tuple[Section, ...] = (
+    # The primary mission first: the experience the platform exists to deliver (decision 0071).
+    Section(
+        "pursuit",
+        "The Uncommon Pursuit",
+        (
+            Entry(
+                "experience",
+                "Experience Delivery",
+                "/team/experience",
+                "experience",
+                children=(Entry("canon", "Canon Library", "/team/experience/canon", "canon"),),
+            ),
+        ),
+    ),
     Section(
         "portfolio",
         "Portfolio",
@@ -211,6 +225,8 @@ TREE = TREE + (
 # The catalog feature whose View shows each entry (decision 0040, upp.access.catalog). An
 # entry not listed here (Today) is shown to every team member.
 FEATURES = {
+    "experience": "experience.delivery",
+    "canon": "experience.delivery",
     "portfolio": "portfolio.overview",
     "properties": "portfolio.properties",
     "owners": "portfolio.owners",

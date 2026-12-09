@@ -44,6 +44,7 @@ from upp.web import (
     team_dashboard,
     team_detail,
     team_digest,
+    team_experience,
     team_fairhousing,
     team_frontdesk,
     team_inbox,
@@ -254,6 +255,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_digest.router)
     app.include_router(team_ai.router)
     app.include_router(team_copilot.router)
+    app.include_router(team_experience.router)
     app.include_router(team_intake.router)
     app.include_router(team_unit_types.router)
     app.include_router(team_amenities.router)
