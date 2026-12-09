@@ -87,6 +87,7 @@
 <section class="pcard flat" id="registry">
   <header><h2>Protected Class Registry</h2><span class="mini">Federal, state and local, each with its source (D17 S-17){% if registry.pending %} · {{ registry.pending }} awaiting counsel's review{% endif %}</span></header>
   {% for g in registry.gaps %}<p class="pbody mini"><span class="pill attn">Open</span> {{ g }}</p>{% endfor %}
+  {% for f in registry.found %}<p class="pbody mini">{{ f }}</p>{% endfor %}
   <div class="tscroll"><table class="t compact">
     <thead><tr><th>Protected class</th><th>Level</th><th>Applies</th><th>Source</th><th>Read</th><th>Status</th></tr></thead>
     <tbody>{% for r in registry.rows %}<tr><td>{{ r.protected_class }}</td><td>{{ r.level|capitalize }}{% if r.level in ('county', 'municipal') %} · {{ r.place.split('/', 1)[1] }}{% endif %}</td><td class="mini">{{ r.applies_when or 'Every home' }}</td>
