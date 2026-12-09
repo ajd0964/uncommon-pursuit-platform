@@ -376,8 +376,9 @@ def c_benchmarks(f: Figures):
     from upp.benchmark import service as bench
     from upp.web.team_portfolio import UNIT_TYPES
 
+    owed = {a["id"]: a["owed"] for a in f.assets()}  # already read for the page
     data = bench.portfolio(f.d.session.connection(), f.ids, today=date.today(),
-                           unit_types=UNIT_TYPES)  # fmt: skip
+                           unit_types=UNIT_TYPES, owed=owed)  # fmt: skip
     return {"rows": data["gaps"][:5], "more": max(len(data["gaps"]) - 5, 0)}
 
 

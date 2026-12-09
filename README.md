@@ -29,6 +29,7 @@ Rent Manager until two month-end closes reconcile to the cent.
 | Conversion: a property stood up from a Rent Manager month-end pull, residents under pseudonyms, opening balances by lease, Rent Manager's own gaps posted and named, then tied out (Kingsbrook MVP+, decision 0010) | Built |
 | Doors: team console (Today with the next actions, residents, service requests, billing), resident portal (home, two-tap pay, service requests, account) and lease signing that activates a lease for the rent run; server-rendered, mobile first, canon palette, row-level security per request (decision 0011) | Built (MVP+, synthetic data) |
 | Peak load: 10,000-lot rent run in 204 s and 2,000-room night audit in 38 s on one worker; near-linear across parallel properties (`bench/ledger_load.py`, decision 0003) | Built |
+| Scale to 100,000 units: a synthetic 445-property portfolio across all four asset classes (`bench/portfolio.py`); the rent run, night audit, close and team console measured over it (`bench/scale.py`); the ledger indexed for every lookup and the hash chain sharded by entity, so posting holds its speed as history grows and a close verifies only its own books; balances kept by account and day and by lease as postings land, portfolio benchmarks computed for every property at once, and row-level security that compares a column instead of calling a function per row (decision 0070) | Built |
 
 ## Principles in the code
 
@@ -58,6 +59,7 @@ uv run pytest                    # builds a fresh upp_test database from the mig
 uv run ruff check . && uv run ruff format --check .
 uv run python -m upp.ledger.verify   # exit 1 if the ledger chain is broken
 uv run python -m bench.ledger_load --lots 10000 --rooms 2000 --workers 4   # disposable DB only
+uv run python -m bench.portfolio --units 100000 && uv run python -m bench.scale   # disposable DB only
 ```
 
 To see the doors on synthetic Kingsbrook data (development only):

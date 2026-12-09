@@ -56,8 +56,14 @@ def test_every_posted_row_is_sealed_into_the_chain(posted):
         links = c.execute(text("SELECT count(*) FROM ledger.chain")).scalar_one()
         assert ledger_rows == links == 4  # two balanced postings, two rows each
         assert verify_chain(c) == []
-        first = c.execute(text("SELECT prev_digest FROM ledger.chain WHERE seq = 1")).scalar()
-        assert first == "GENESIS"
+        # Each entity's chain starts from a genesis that commits to the trunk (decision 0070).
+        first, genesis = c.execute(
+            text(
+                "SELECT prev_digest, ledger.shard_genesis(entity_id) FROM ledger.chain "
+                "WHERE entity_seq = 1"
+            )
+        ).one()
+        assert first == genesis != "GENESIS"
 
 
 def test_the_library_still_reports_its_own_rows_secure(posted):

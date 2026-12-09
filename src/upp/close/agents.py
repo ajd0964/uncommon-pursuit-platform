@@ -626,9 +626,18 @@ def integrity(conn: Connection, s: Scope) -> Paper:
             d=s.after,
         )
     )
-    broken = _val(conn, "SELECT ledger.verify_chain()")
+    # This entity's own chain (decision 0070): a property's close vouches for its books, and
+    # costs the same at one property or a thousand.
+    lent = _val(
+        conn, "SELECT ledger_entity_id FROM ledger.entity_book WHERE entity_id = :e", e=s.entity_id
+    )
+    broken = _val(
+        conn,
+        "SELECT ledger_id FROM ledger.verify_chain(ARRAY[CAST(:l AS integer)]) LIMIT 1",
+        l=lent,
+    )
     head = conn.execute(
-        text("SELECT seq, digest FROM ledger.chain ORDER BY seq DESC LIMIT 1")
+        text("SELECT seq, digest FROM ledger.chain_head(CAST(:l AS integer))"), {"l": lent}
     ).first()
     ex = []
     if net:

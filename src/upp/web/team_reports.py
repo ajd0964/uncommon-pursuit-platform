@@ -105,11 +105,15 @@ def operating_statement_12(d: Door, scope: dict, month: date) -> dict:
     while len(months) < 12:
         months.append(_next(months[-1]))
     data = d.rows(
-        "SELECT acc.name, j.account_type::text AS type, "
-        "date_trunc('month', j.transaction_date)::date AS m, sum(j.signed_amount) AS signed "
-        "FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id "
-        "WHERE j.entity_id = ANY(:p) AND j.transaction_date >= :a AND j.transaction_date < :b "
-        "AND j.account_type::text = ANY(:types) GROUP BY 1, 2, 3",
+        # From the daily totals the database keeps by account (ledger.account_day,
+        # decision 0070), not every journal line of the year.
+        "SELECT acc.name, acc.account_type::text AS type, "
+        "date_trunc('month', m.day)::date AS m, sum(m.amount) AS signed "
+        "FROM ledger.account_day m "
+        "JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id "
+        "JOIN ledger.account acc ON acc.id = m.account_id "
+        "WHERE b.entity_id = ANY(:p) AND m.day >= :a AND m.day < :b "
+        "AND acc.account_type::text = ANY(:types) GROUP BY 1, 2, 3",
         p=d.team_properties,
         a=first,
         b=end,
