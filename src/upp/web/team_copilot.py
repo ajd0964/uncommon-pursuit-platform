@@ -49,3 +49,61 @@ async def brief(request: Request, agreement_id: uuid.UUID):
             got=got,
             tz=prop["time_zone"],
         )
+
+
+ASK_HINT = (
+    "How many households owe a balance? What is waiting for approval? Which requests are late?"
+)
+
+
+def _ask_page(request, d, question="", got=None, code=200):
+    from upp.ai import figures
+
+    prop = _prop_or_404(d)
+    response = page(
+        request,
+        "team/ask.html",
+        d,
+        **_base(d, "ask"),
+        question=question,
+        got=got,
+        on=ai.is_on(d.session, figures.FEATURE, prop["id"]),
+        can_ask=d.can("ai.copilot", "A"),
+        hint=ASK_HINT,
+        tz=prop["time_zone"],
+    )
+    response.status_code = code
+    return response
+
+
+@router.get("/ask")
+def ask(request: Request):
+    with team_door(request) as d:
+        return _ask_page(request, d)
+
+
+@router.post("/ask")
+async def ask_post(request: Request):
+    from upp.ai import figures
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        question = (form.get("question") or "").strip()[:500]
+        if not question:
+            return _ask_page(request, d, code=400)
+        prop = _prop_or_404(d)
+        _as(d)
+        try:
+            got = ai.insight(
+                d.session,
+                figures.FEATURE,
+                prop["id"],
+                question,
+                figures.governed(d),
+                canon_section="D16 §03 Question 1 (better information, freed time)",
+            )
+        except ai.AIOff as e:
+            raise HTTPException(409, str(e)) from e
+        except ai.AIRefused as e:
+            raise HTTPException(400, str(e)) from e
+        return _ask_page(request, d, question, got)

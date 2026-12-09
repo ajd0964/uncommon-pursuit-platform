@@ -1,6 +1,8 @@
 """Month-End Close in the console (decision 0057): every entity's closes, and each close's
 tasks in procedure order, the agents' workpapers, a person's sign-off, the soft close, close
-adjustments, variance explanations, certification and lock, and reopening with a reason."""
+adjustments, variance explanations, certification and lock, and reopening with a reason.
+Proposals (decision 0060): computed bank matches with AI explanations (A25) and AI-drafted
+variance explanations (A27), each accepted, edited or discarded by a person."""
 
 from __future__ import annotations
 
@@ -9,8 +11,9 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
+from sqlalchemy import text
 
-from upp.close import agents
+from upp.close import agents, assist
 from upp.close import service as close
 from upp.close.procedure import (
     BY_CODE,
@@ -40,6 +43,11 @@ FLASHES.update(
         "close_certified": ("ok", "Certified. The month is locked and the package is filed."),
         "close_year": ("ok", "Year certified. The fiscal year is closed in the ledger."),
         "close_reopened": ("ok", "Reopened. The agents prepare their tasks again."),
+        "close_proposed": ("ok", "Proposals are ready. Nothing changes until a person accepts."),
+        "close_none": ("ok", "Nothing new to propose."),
+        "close_accepted": ("ok", "Accepted and recorded as yours."),
+        "close_discarded": ("ok", "Discarded. The record keeps it."),
+        "close_reconciled": ("ok", "Reconciliation completed."),
     }
 )
 
@@ -133,13 +141,21 @@ def close_run(request: Request, run_id: uuid.UUID):
         r = _run_or_404(d, run_id)
         conn = d.session.connection()
         ts = close.tasks(conn, run_id)
-        notes = {}
+        notes, offers, recs = {}, {}, []
+        end = month_end(r["month"]) if r["kind"] == "month" else year_end(r["month"])
         for t in ts:
             t["step"] = BY_CODE.get(t["code"])
             t["agent_name"] = AGENT_NAMES.get(t["agent"] or "", "")
             if t["agent"] in ("flux", "annual_flux") and t["workpaper_id"]:
                 notes[t["id"]] = close.flux_notes(conn, t["id"])
-        end = month_end(r["month"]) if r["kind"] == "month" else year_end(r["month"])
+            if t["agent"] in ("flux", "annual_flux", "bank"):
+                offers[t["id"]] = assist.proposals(conn, t["id"])
+            if t["agent"] == "bank":
+                recs = assist.reconciliations(conn, r["entity_id"], end)
+        ai_on = {
+            f: bool(d.value("SELECT ai.is_on(:f, :p)", f=f, p=r["entity_id"]))
+            for f in ("A25", "A27")
+        }
         done = sum(1 for t in ts if t["state"] in ("signed_off", "not_applicable"))
         chart = sorted(STANDARD_CHART)
         return page(
@@ -150,6 +166,9 @@ def close_run(request: Request, run_id: uuid.UUID):
             r=r,
             tasks=ts,
             notes=notes,
+            offers=offers,
+            recs=recs,
+            ai_on=ai_on,
             end=end,
             done=done,
             waiting=sum(1 for t in ts if t["state"] == "prepared"),
@@ -333,3 +352,78 @@ async def reopen(request: Request, run_id: uuid.UUID):
         return "close_reopened"
 
     return await _act(request, run_id, "acct.close", "D", step)
+
+
+def _proposal_id(form) -> uuid.UUID:
+    try:
+        return uuid.UUID(form.get("proposal_id", ""))
+    except ValueError as e:
+        raise close.Refused("No such proposal.") from e
+
+
+def _agent_in_run(request: Request, run_id, task_id=None, proposal_id=None) -> str | None:
+    """The task (or the proposal's task) belongs to this close; returns its agent."""
+    with _ledger(request).connect() as c:
+        if proposal_id is not None:
+            task_id = c.execute(
+                text("SELECT task_id FROM close.proposal WHERE id = :p"), {"p": proposal_id}
+            ).scalar()
+        row = c.execute(
+            text("SELECT agent FROM close.task WHERE id = :t AND run_id = :r"),
+            {"t": task_id, "r": run_id},
+        ).first()
+    if row is None:
+        raise close.Refused("That is not part of this close.")
+    return row.agent
+
+
+@router.post("/{run_id}/propose")
+async def propose(request: Request, run_id: uuid.UUID):
+    """Bank match proposals on the bank task, or AI explanations on a flux task."""
+
+    def step(form, who):
+        task_id = _task_id(form)
+        if _agent_in_run(request, run_id, task_id) == "bank":
+            made = assist.propose_matches(_ledger(request), task_id, by_party=who["party"])
+        else:
+            made = assist.draft_explanations(_ledger(request), task_id, by_party=who["party"])
+        return "close_proposed" if made else "close_none"
+
+    return await _act(request, run_id, "acct.close", "A", step)
+
+
+@router.post("/{run_id}/proposal")
+async def decide(request: Request, run_id: uuid.UUID):
+    def step(form, who):
+        pid = _proposal_id(form)
+        _agent_in_run(request, run_id, proposal_id=pid)
+        act = form.get("act")
+        if act == "accept":
+            assist.accept_match(_ledger(request), pid, by_party=who["party"])
+        elif act == "use":
+            assist.use_explanation(
+                _ledger(request), pid, by_party=who["party"], final_text=form.get("text")
+            )
+        elif act == "discard":
+            assist.discard(_ledger(request), pid, by_party=who["party"], note=form.get("note"))
+            return "close_discarded"
+        else:
+            raise close.Refused("Accept, use or discard.")
+        return "close_accepted"
+
+    return await _act(request, run_id, "acct.close", "E", step)
+
+
+@router.post("/{run_id}/reconciled")
+async def reconciled(request: Request, run_id: uuid.UUID):
+    def step(form, who):
+        task_id = _task_id(form)
+        _agent_in_run(request, run_id, task_id)
+        try:
+            statement = uuid.UUID(form.get("statement_id", ""))
+        except ValueError as e:
+            raise close.Refused("No such statement.") from e
+        assist.complete_reconciliation(_ledger(request), task_id, statement, by_party=who["party"])
+        return "close_reconciled"
+
+    return await _act(request, run_id, "acct.close", "E", step)
