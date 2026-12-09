@@ -9,6 +9,7 @@ holds and upp.fairhousing.wording for the wording lists.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -834,3 +835,84 @@ def wording_log(conn, property_id, limit: int = 40) -> list[dict]:
             n=limit,
         ).mappings()
     ]
+
+
+# Protected class registry (decision 0055) -----------------------------------------------------
+
+PLACE_LEVELS = ("county", "municipal")
+_PLACE = re.compile(r"^US-[A-Z]{2}/\S.{0,118}$")
+
+
+def places(conn, property_id) -> dict:
+    """The county and municipality the property sits in, as recorded."""
+    rows = conn.execute(
+        text("SELECT level, place FROM fairhousing.property_place WHERE property_id = :p"),
+        {"p": property_id},
+    ).all()
+    return {r.level: r.place for r in rows}
+
+
+def set_place(conn, property_id, level: str, place: str | None) -> None:
+    """Record (or clear) the county or municipality, written as `US-MI/Kent County` or
+    `US-MI/City of Grand Rapids`. The state must be the property's own."""
+    if level not in PLACE_LEVELS:
+        raise FairHousingRefused("Choose county or municipality.")
+    place = (place or "").strip()
+    if not place:
+        conn.execute(
+            text("DELETE FROM fairhousing.property_place WHERE property_id = :p AND level = :l"),
+            {"p": property_id, "l": level},
+        )
+        return
+    state = conn.execute(
+        text("SELECT jurisdiction FROM inventory.property_profile WHERE entity_id = :p"),
+        {"p": property_id},
+    ).scalar()
+    if not _PLACE.match(place) or not state or not place.startswith(state + "/"):
+        raise FairHousingRefused(
+            f"Write the place as {state or 'US-MI'}/ followed by its name, such as "
+            f"{state or 'US-MI'}/City of Grand Rapids."
+        )
+    conn.execute(
+        text(
+            "INSERT INTO fairhousing.property_place (property_id, level, place) "
+            "VALUES (:p, :l, :pl) ON CONFLICT (property_id, level) DO UPDATE "
+            "SET place = EXCLUDED.place, recorded_at = clock_timestamp(), "
+            "recorded_by = governance.current_actor()"
+        ),
+        {"p": property_id, "l": level, "pl": place},
+    )
+
+
+def protections(conn, property_id, today: date) -> dict:
+    """The property's Protected Class Registry (D17 S-17): the federal baseline, its state's
+    additions and any county or municipal ordinance, each with its source. `gaps` names
+    what is missing: an unrecorded county or municipality, or a place with nothing
+    researched yet."""
+    state = conn.execute(
+        text("SELECT jurisdiction FROM inventory.property_profile WHERE entity_id = :p"),
+        {"p": property_id},
+    ).scalar()
+    where = places(conn, property_id)
+    wanted = ["US"] + ([state] if state else []) + [where[k] for k in PLACE_LEVELS if k in where]
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                "SELECT place, level, protected_class, applies_when, source_citation, "
+                "source_url, verified_on, confidence, counsel_review "
+                "FROM fairhousing.protected_class WHERE place = ANY(:w) AND effective @> :d "
+                "ORDER BY array_position(ARRAY['federal','state','county','municipal'], level), "
+                "protected_class"
+            ),
+            {"w": wanted, "d": today},
+        ).mappings()
+    ]
+    gaps = []
+    for level, label in (("county", "county"), ("municipal", "city, village or township")):
+        if level not in where:
+            gaps.append(f"The {label} is not recorded, so any local ordinance is not applied.")
+        elif not any(r["place"] == where[level] for r in rows):
+            gaps.append(f"No ordinance is on file for {where[level].split('/', 1)[1]} yet.")
+    return {"rows": rows, "places": where, "state": state, "gaps": gaps,
+            "pending": sum(1 for r in rows if r["counsel_review"] == "pending")}  # fmt: skip
