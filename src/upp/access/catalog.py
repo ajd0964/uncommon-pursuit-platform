@@ -797,7 +797,17 @@ FEATURES: tuple[Feature, ...] = (
     # The team copilot (decision 0058): the brief before an interaction, read from the
     # household's own record (D04 §03). Add asks for a brief; it is read, never kept on the
     # household (D24 §11).
-    _f("ai.copilot", "Insight", "Team Copilot", T, "F02.02 F03.10", "live", "VA"),
+    # Ask (decision 0059) answers from governed figures only (register A49).
+    _f(
+        "ai.copilot",
+        "Insight",
+        "Team Copilot",
+        T,
+        "F02.02 F03.10 F11.07",
+        "live",
+        "VA",
+        route="/team/ask",
+    ),
     # The AI kill switches and the AI Strategy Register (decision 0054). Add switches a
     # feature on or lifts a stop (the Principal authorizes AI, D16 §11); Edit switches a
     # feature off or stops all AI, which a manager may do at once.
@@ -1033,6 +1043,7 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
 # records behind them stay under row-level security.
 GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/admin/roles", "admin.roles"),
+    (r"^/team/ask", "ai.copilot"),
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),
     (r"^/team/residents/[^/]+/brief", "ai.copilot"),

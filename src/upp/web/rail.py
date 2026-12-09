@@ -187,6 +187,7 @@ TREE: tuple[Section, ...] = (
             Entry("benchmarks", "Benchmarks", "/team/benchmarks", "benchmarks"),
             Entry("surveys", "Surveys", "/team/surveys", "surveys", "follow_ups", hide_zero=True),
             Entry("polls", "Polls", "/team/polls", "polls", "polls", hide_zero=True),
+            Entry("ask", "Ask", "/team/ask", "ask"),
             Entry("ai", "AI Drafts", "/team/ai", "ai", "ai_drafts", hide_zero=True),
         ),
     ),
@@ -248,6 +249,7 @@ FEATURES = {
     "surveys": "insight.surveys",
     "polls": "insight.polls",
     "roles": "admin.roles",
+    "ask": "ai.copilot",
     "ai": "ai.review",
     "ai_controls": "admin.ai",
 }
