@@ -691,6 +691,18 @@ FEATURES: tuple[Feature, ...] = (
         "V",
         route="/team/activity",
     ),
+    # AI (decision 0054): every AI draft waits here for a named person; nothing is sent,
+    # posted, paid or recorded on AI's word (D16 §03 Question 1, D24 §11).
+    _f(
+        "ai.review",
+        "Insight",
+        "AI Drafts For Review",
+        T,
+        "F01.13 F01.15",
+        "live",
+        "VAE",
+        route="/team/ai",
+    ),
     # Administration -----------------------------------------------------------------------
     _f(
         "admin.roles",
@@ -713,6 +725,19 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "ends the assignment on a date",
         "/team/admin/people",
+    ),
+    # The AI kill switches and the AI Strategy Register (decision 0054). Add switches a
+    # feature on or lifts a stop (the Principal authorizes AI, D16 §11); Edit switches a
+    # feature off or stops all AI, which a manager may do at once.
+    _f(
+        "admin.ai",
+        "Administration",
+        "AI Controls And Register",
+        T,
+        "F01.15",
+        "live",
+        "VAE",
+        route="/team/ai/controls",
     ),
     _f(
         "admin.entities", "Administration", "Entities And Shortcodes", T, "F01.02", "partial", "VAE"
@@ -936,6 +961,8 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
 # records behind them stay under row-level security.
 GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/admin/roles", "admin.roles"),
+    (r"^/team/ai/controls", "admin.ai"),
+    (r"^/team/ai", "ai.review"),
     (r"^/team/residents/[^/]+/(promise)", "residents.promises"),
     (r"^/team/residents/[^/]+/legal", "residents.legal"),
     (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),
