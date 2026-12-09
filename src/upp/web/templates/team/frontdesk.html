@@ -4,7 +4,7 @@
 <span class="reach inline" role="group" aria-label="Reach the household">
 {%- if r and r.phone %}<a class="btn quiet xsmall" href="/team/calls/dial?to={{ r.phone|dial }}">Call</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No phone number on file">Call</span>{% endif -%}
 {%- if r and r.mobile %}<a class="btn quiet xsmall" href="sms:{{ r.mobile|dial }}">Text</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif -%}
-{%- if r and r.email %}<a class="btn quiet xsmall" href="mailto:{{ r.email }}">Email</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No email on file">Email</span>{% endif -%}
+{%- if r and r.email %}<a class="btn quiet xsmall" href="/team/inbox/new?to={{ r.email|urlencode }}">Email</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No email on file">Email</span>{% endif -%}
 </span>
 {%- endmacro %}
 {% macro age(td) -%}{% set m = (td.total_seconds() // 60)|int %}{% if m < 60 %}{{ m }} min{% elif m < 2880 %}{{ m // 60 }} h{% else %}{{ m // 1440 }} days{% endif %}{%- endmacro %}

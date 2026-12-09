@@ -9,7 +9,7 @@
     <h1 class="serif">{{ v.name }}</h1>
     <p class="facts-line"><span>Net <b>{{ v.net_days }}</b></span><span>W-9 <b>{{ 'on file' if v.w9_on_file else 'missing' }}</b></span><span class="pill {{ bpill[state] }}">{{ {'ready': 'Bank verified', 'cooling': 'Bank verified, waiting period', 'unverified': 'Bank not yet verified', 'none': 'No bank on file'}[state] }}</span>{% if v.network_enrolled %}<span>On the payables network</span>{% endif %}</p>
   </div>
-  <div class="actions">{% if v.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="mailto:{{ v.email }}">Email</a>{% endif %}</div>
+  <div class="actions">{% if v.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="/team/inbox/new?to={{ v.email|urlencode }}">Email</a>{% endif %}</div>
 </header>
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'same' %}Someone other than the person who entered the account verifies it.{% elif problem == 'verify' %}Say who confirmed the account on the call. The vendor register needs a phone number from a source you already trust.{% elif problem == 'bank' %}The routing number is nine digits with a valid check digit; the account number is 4 to 17 digits; give the name on the account and how the details arrived.{% else %}Terms run from 0 to 90 days.{% endif %}</p>{% endif %}
 <div class="cols c-main-rail">

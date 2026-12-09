@@ -190,7 +190,7 @@ def test_the_equipment_page_carries_lifecycle_meter_and_the_vendor_to_call(world
     assert (
         "Preferred Vendor" in page and 'href="/team/calls/dial?to=' in page and 'href="sms:' in page
     )
-    assert "mailto:" in page and "$15,000" in page and "15 years" in page
+    assert "/team/inbox/new?to=" in page and "$15,000" in page and "15 years" in page
 
 
 def test_a_checklist_is_worked_on_the_phone_and_completes_the_work(world):

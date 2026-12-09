@@ -864,6 +864,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _equipment(s, prop, now.date())
         _vendors(s, prop, now)
         _calls(s, prop, now)
+        _email(s, prop, jordan)
         _maintenance(s, prop, now.date())
         _site_plan(s, prop)
         _comps(s, prop, now.date())
@@ -2705,6 +2706,114 @@ def _calls(s: Session, prop, now) -> None:
         47.0,
         "Hi, I saw a three bedroom home listed on your site and wanted to know if it's still "
         "available, and whether you allow two dogs. You can reach me at this number.",
+    )
+
+
+def _email(s: Session, prop, jordan) -> None:
+    """An invented shared mailbox (decision 0055): a portfolio signature, a resident's email
+    with a photo and the office's reply, a note to a vendor, and an inquiry from someone we do
+    not know yet. Addresses are at .example."""
+    from upp.comms import email as E
+    from upp.comms.providers import Sender
+
+    s.execute(
+        text(
+            "INSERT INTO comms.mailbox (property_id, address, label) "
+            "VALUES (:p, 'office@kingsbrook.example', 'Community Office')"
+        ),
+        {"p": prop},
+    )
+    E.publish_signature(
+        s,
+        None,
+        name="Portfolio Signature",
+        body="{name}\n{title}\n{community}\n{phone} · {email}",
+        disclaimer="This message and its attachments are for the people it is addressed to.",
+        by="demo",
+    )
+    E.set_details(s, jordan, title="Community Manager", phone="(313) 555-0111")
+    resident = s.execute(
+        text(
+            "SELECT ap.party_id, a.id, cp.value FROM agreement.agreement a "
+            "JOIN agreement.agreement_party ap ON ap.agreement_id = a.id AND ap.role = 'lessee' "
+            "JOIN identity.contact_point cp ON cp.party_id = ap.party_id AND cp.channel = "
+            "'email' WHERE a.property_id = :p AND a.status NOT IN ('ended', 'cancelled') "
+            "ORDER BY a.reference "
+            "OFFSET 5 LIMIT 1"
+        ),
+        {"p": prop},
+    ).first()
+    if resident is not None:
+        mid = s.execute(
+            text(
+                "SELECT comms.receive_email(:f, NULL, ARRAY['office@kingsbrook.example'], "
+                "ARRAY[]::text[], 'Fence panel down after the storm', :t, "
+                "'<storm-1@resident.example>', NULL, ARRAY[]::text[], false)"
+            ),
+            {
+                "f": resident.value,
+                "t": "Good morning. The wind last night knocked down the fence panel between "
+                "our home and the walking path. A photo is attached. It is leaning onto the "
+                "path, so someone could trip on it. Thank you.",
+            },
+        ).scalar_one()
+        s.execute(
+            text(
+                "INSERT INTO comms.email_attachment (message_id, filename, media_type, content) "
+                "VALUES (:m, 'fence-panel.png', 'image/png', :c)"
+            ),
+            {"m": mid, "c": _demo_photo()},
+        )
+        tid = s.execute(
+            text("SELECT thread_id FROM comms.email WHERE message_id = :m"), {"m": mid}
+        ).scalar_one()
+        E.note(
+            s,
+            tid,
+            "Grounds crew can set it back this afternoon; ask them to check the "
+            "posts on both sides.",
+            jordan,
+        )
+        E.send(
+            s,
+            Sender(),
+            property_id=prop,
+            by_party=jordan,
+            subject="Re: Fence panel down after the storm",
+            body="Thank you for letting us know, and for the photo. Our grounds team will have "
+            "the panel back up by 4 PM today and will check the posts on either side. I will "
+            "write once it is done.",
+            thread_id=tid,
+        )
+    vendor = s.execute(
+        text(
+            "SELECT party_id FROM service.vendor WHERE home_property_id = :p AND email IS NOT "
+            "NULL ORDER BY trade LIMIT 1"
+        ),
+        {"p": prop},
+    ).scalar()
+    if vendor is not None:
+        E.send(
+            s,
+            Sender(),
+            property_id=prop,
+            by_party=jordan,
+            subject="Certificate of insurance for 2027",
+            body="Your certificate of insurance on file ends next month. Please send the "
+            "renewed certificate, naming the community as additional insured, before your "
+            "next visit.",
+            party_id=vendor,
+        )
+    s.execute(
+        text(
+            "SELECT comms.receive_email('jamie.okafor@mail.example', 'Jamie Okafor', "
+            "ARRAY['office@kingsbrook.example'], ARRAY[]::text[], 'Homes for sale?', :t, "
+            "'<inquiry-1@mail.example>', NULL, ARRAY[]::text[], true)"
+        ),
+        {
+            "t": "Hello, do you have any three bedroom homes for sale this spring, and what is "
+            "the monthly site rent? We would like to visit on a Saturday."
+        },
     )
 
 

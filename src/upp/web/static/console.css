@@ -253,6 +253,7 @@
 /* Forms inside console cards keep the console's scale (decision 0025): 16px text on phones
    so iOS does not zoom, 13px on the desk, one inset, room between fields. */
 .inst .pcard .field + .field { margin-top: 12px; }
+.inst .pcard .cols > .field + .field { margin-top: 0; }
 .inst .pcard .label { font-size: 12px; margin-bottom: 5px; }
 .inst .pcard .hint { font-size: 11.5px; line-height: 1.45; margin-top: 4px; }
 .inst .pcard .input, .inst .pcard .select, .inst .pcard .textarea { font-size: 16px; min-height: 40px; padding: 8px 12px; background: #FFFFFF; }
@@ -559,6 +560,14 @@
 .inst .actions-row form { display: flex; gap: 8px; align-items: center; }
 @media (max-width: 760px) { .inst ol.stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .inst form.grid-form.one { grid-template-columns: 1fr; } }
+
+/* Email (decision 0055): bodies as sent, in the interface face, wrapped. */
+.inst pre.mail-body, .inst pre.sig { font: inherit; white-space: pre-wrap; word-break: break-word; margin: 0; }
+.inst pre.sig { color: var(--muted, #6b6b6b); font-size: 13px; margin-top: 8px; }
+.inst .pcard.mail.out { border-left: 3px solid var(--plum, #3b1f4f); }
+.inst .pcard.note-card { background: #fbf8ef; }
+.inst ul.files { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
 /* Fair housing (decision 0053): three fields across in a panel form; one column on a phone.
    Criteria read as prose, not a key-value table. */
 .inst .pcard .row3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
