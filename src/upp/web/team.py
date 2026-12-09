@@ -46,7 +46,7 @@ from upp.receivables.methods import PREFERRED as PAY_PREFERRED
 from upp.receivables.service import record_payment, run_rent
 from upp.service import field as fs
 from upp.service.access import photos as issue_photos
-from upp.service.service import next_standard_of_the_day, report_issue, resolve, respond
+from upp.service.service import next_standard_of_the_day, report_issue, respond
 from upp.service.voice import VoiceRefused, add_voice, seconds_of, type_transcript
 from upp.service.voice import notes as voice_notes
 from upp.survey.poll import mine as polls_for
@@ -205,7 +205,11 @@ SELECT
   (SELECT count(*) FROM close.task t JOIN close.run r ON r.id = t.run_id
     WHERE r.entity_id = ANY(:p) AND r.state = 'in_progress'
       AND t.state = 'prepared') AS close_waiting,
+  (SELECT count(*) FROM service.intake n WHERE n.property_id = ANY(:p)
+      AND NOT EXISTS (SELECT 1 FROM service.intake_outcome o WHERE o.intake_id = n.id))
+      AS intake,
   (SELECT count(*) FROM ai.action x WHERE x.property_id = ANY(:p) AND x.status = 'drafted'
+      AND coalesce(x.subject_kind, '') <> 'intake'
       AND NOT EXISTS (SELECT 1 FROM ai.review r WHERE r.action_id = x.id)) AS ai_drafts,
   (SELECT count(*) FROM fairhousing.request r WHERE r.property_id = ANY(:p)
       AND r.status = 'open') AS accommodations
@@ -419,6 +423,17 @@ def _copilot(d: Door, property_id: uuid.UUID, agreement_id: uuid.UUID) -> dict:
     }
 
 
+def _languages_card(d: Door, people: list[dict]) -> dict:
+    """Primary and secondary language selectors on the People card (decision 0068)."""
+    from upp.web.team_locale import household_languages, known_languages
+
+    conn = d.session.connection()
+    return {
+        "langs": household_languages(conn, [p["id"] for p in people]),
+        "known_langs": known_languages(conn),
+    }
+
+
 def _agreement_or_404(d: Door, agreement_id: uuid.UUID) -> dict:
     a = d.row(RESIDENTS_SQL + " AND a.id = :a", props=d.team_properties, a=agreement_id)
     if a is None:
@@ -493,6 +508,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             tz=prop["time_zone"],
             version=version,
             signers=signers,
+            sign_in_access=sign_in_access_for(d, [s["id"] for s in signers]),
             charges=charges,
             monthly=sum((c["amount"] for c in charges), Decimal(0)),
             recent=list(reversed(lines))[:14],
@@ -511,6 +527,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
                 p=d.party_id,
             ),
             prefs=comm_preferences(d.session, [p["id"] for p in people]),
+            **_languages_card(d, people),
             comm_channels=COMM_CHANNELS,
             comm_channel_words=dict(COMM_CHANNELS),
             comm_purposes=COMM_PURPOSES,
@@ -980,18 +997,16 @@ async def request_act(request: Request, issue_id: uuid.UUID, act: str):
         if not note:
             return go(f"/team/requests/{issue_id}")
         from upp.service import pm
+        from upp.service.actions import resolve_request
 
-        pmo = pm.occurrence_for_issue(d.session, issue_id) if act == "resolve" else None
-        if pmo and pmo["completed_at"] is None and pmo["skipped_at"] is None:
+        if act == "resolve":
             # Preventive work is resolved by finishing its checklist (decision 0043).
             try:
-                pm.complete(d.session, pmo["id"], by_party=d.party_id, words=note)
+                resolve_request(d.session, issue_id, note=note, by_party=d.party_id)
             except pm.ChecklistOpen:
                 return go(f"/team/requests/{issue_id}?problem=checklist")
             return go(f"/team/requests/{issue_id}", "resolved")
-        (respond if act == "respond" else resolve)(
-            d.session, issue_id, note=note, by_party=d.party_id
-        )
+        respond(d.session, issue_id, note=note, by_party=d.party_id)
     return go(f"/team/requests/{issue_id}", "responded" if act == "respond" else "resolved")
 
 
@@ -1056,3 +1071,53 @@ async def billing_run(request: Request):
     for prop in scope:
         run_rent(request.app.state.ledger, prop, chosen)
     return go(f"/team/billing?month={chosen.isoformat()}", "billed")
+
+
+# Portal sign-in help (decision 0063) ----------------------------------------------------------
+
+
+def sign_in_access_for(d: Door, parties: list) -> list[dict]:
+    """The portal accounts of the people on a lease: whether each can sign in or is locked."""
+    if not parties:
+        return []
+    return [
+        dict(r)
+        for r in d.rows(
+            "SELECT ua.id, concat_ws(' ', p.given_name, p.family_name) AS name, ua.disabled_at, "
+            "coalesce(ua.locked_until > now(), false) AS locked FROM identity.user_account ua "
+            "JOIN identity.party p ON p.id = ua.party_id WHERE ua.party_id = ANY(:ps) "
+            "ORDER BY p.family_name, p.given_name",
+            ps=list(parties),
+        )
+    ]
+
+
+@router.post("/residents/{agreement_id}/sign-in/{action}")
+async def resident_sign_in_help(request: Request, agreement_id: uuid.UUID, action: str):
+    from upp.identity.service import release_lockout, reset_second_factor
+
+    if action not in ("release", "reset"):
+        raise HTTPException(404)
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _agreement_or_404(d, agreement_id)
+        try:
+            account = uuid.UUID(form.get("account", ""))
+        except ValueError as exc:
+            raise HTTPException(400) from exc
+        allowed = d.value(
+            "SELECT 1 FROM identity.user_account ua JOIN agreement.agreement_party ap "
+            "ON ap.party_id = ua.party_id WHERE ua.id = :u AND ap.agreement_id = :a",
+            u=account,
+            a=agreement_id,
+        )
+        if not allowed:
+            raise HTTPException(404)
+        if action == "release":
+            release_lockout(d.session, account)
+        else:
+            reset_second_factor(d.session, account)
+    return go(
+        f"/team/residents/{agreement_id}",
+        "sign_in_released" if action == "release" else "second_step_reset",
+    )

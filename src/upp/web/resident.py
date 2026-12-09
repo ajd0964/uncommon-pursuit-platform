@@ -25,6 +25,8 @@ from upp.agreement.signing import (
 from upp.comms.service import CHANNELS as COMM_CHANNELS
 from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
+from upp.locale import catalog
+from upp.locale import preference as language_choice
 from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
 from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
@@ -84,6 +86,9 @@ class resident_door:
         if d.is_team:
             self.cm.__exit__(None, None, None)
             raise HTTPException(303, headers={"Location": "/team"})
+        if not my_home(d) and d.value("SELECT count(*) FROM payables.my_vendors()"):
+            self.cm.__exit__(None, None, None)
+            raise HTTPException(303, headers={"Location": "/vendor"})
         return d
 
     def __exit__(self, *exc):
@@ -130,6 +135,8 @@ def home(request: Request):
         if d.is_team:
             return go("/team")
         ctx = _ctx(d, "home")
+        if not ctx["home"] and d.value("SELECT count(*) FROM payables.my_vendors()"):
+            return go("/vendor")
         due = next_due(d, ctx["home"]["agreement_id"]) if ctx["home"] else None
         return page(
             request,
@@ -582,7 +589,39 @@ def account(request: Request):
             carried=carried,
             reach=reach,
             reach_channels=COMM_CHANNELS,
+            languages=language_choice.offered(d.session.connection()),
+            known_langs=language_choice.known(d.session.connection()),
+            my_langs=language_choice.languages(d.session.connection(), d.party_id),
         )
+
+
+@router.post("/account/language")
+async def account_language(request: Request):
+    """The resident chooses the language of their door and their messages (decision 0068).
+    Their own choice, recorded as theirs; nothing else reads it."""
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        tag = form.get("language", "")
+        if tag in {lang["tag"] for lang in language_choice.offered(d.session.connection())}:
+            language_choice.choose(d.session.connection(), d.party_id, tag, "self")
+            catalog.current.set(tag)
+    return go("/account#language", "language_saved")
+
+
+@router.post("/account/languages")
+async def account_languages(request: Request):
+    """The resident records a primary and a second language (decision 0068). Either may be a
+    language not yet offered; the door uses the first of the two that is."""
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        conn = d.session.connection()
+        tags = {lang["tag"] for lang in language_choice.known(conn)}
+        primary = form.get("primary", "")
+        secondary = form.get("secondary", "") or None
+        if primary in tags and (secondary is None or secondary in tags):
+            language_choice.choose(conn, d.party_id, primary, "self", secondary)
+            catalog.current.set(language_choice.chosen(conn, d.party_id) or catalog.SOURCE_LANGUAGE)
+    return go("/account#language", "language_saved")
 
 
 @router.post("/account/reach")

@@ -1,0 +1,79 @@
+{% extends "team/base.html" %}
+{% block title %}Translations{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/broadcasts">Communications</a><span>/</span><span aria-current="page">Translations</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Communications · Languages</p>
+    <h1 class="serif">Translations</h1>
+    <p class="facts-line"><span>Drafts reach no one until a fluent reviewer other than the drafter approves them (D16 Rule 5)</span><span>The same languages are offered at every property</span></p>
+  </div>
+</header>
+
+<section class="pcard flat">
+  <header><h2>Coverage</h2><span class="mini">Resident door strings with an approved translation · the rest show in English</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Language</th><th data-sort="text">Offered</th><th class="r" data-sort="num">Approved</th><th class="r" data-sort="num">Of</th><th class="r" data-sort="num">Coverage</th><th></th></tr></thead>
+    <tbody>
+    {% for k in doors %}
+      <tr><td><a class="n" href="/team/translations?language={{ k.tag }}">{{ k.english_name }}</a> <span class="muted" lang="{{ k.tag }}" dir="{{ k.direction }}">{{ k.native_name }}</span></td>
+        <td>{% if k.offered %}<span class="pill ok">Offered</span>{% endif %}</td>
+        <td class="r num">{{ k.resident.approved }}</td><td class="r num">{{ k.resident.total }}</td>
+        <td class="r num" data-v="{{ k.resident.share }}">{{ '%.0f'|format(k.resident.share * 100) }}%</td>
+        <td>{% if me.can('comms.translations', 'V') %}<a class="link small" href="/team/translations/{{ k.tag }}.po">Export .po</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% if lang %}
+<nav class="rtabs" aria-label="Language">{% for k in known %}<a href="/team/translations?language={{ k.tag }}" {% if k.tag == lang %}aria-current="page"{% endif %}>{{ k.english_name }}</a>{% endfor %}</nav>
+
+<section class="pcard flat">
+  <header><h2>Waiting For Review</h2><span class="mini">{{ drafts|length }} draft{{ '' if drafts|length == 1 else 's' }}{% if misses %} · shown in English {{ misses }} time{{ '' if misses == 1 else 's' }} since the last restart for want of one{% endif %}</span></header>
+  {% if drafts %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">English</th><th data-sort="text">Draft</th><th data-sort="text">From</th><th></th></tr></thead>
+    <tbody>
+    {% for m in drafts %}
+      <tr><td>{{ m.msgid }}{% if m.canon_text %} <span class="pill">Canon wording · courtesy translation</span>{% endif %}{% if m.current %}<br><span class="mini muted">Now: {{ m.current }}</span>{% endif %}</td>
+        <td lang="{{ lang }}">{{ m.msgstr }}</td>
+        <td class="mini">{{ {'machine': 'Machine draft', 'translator': 'Translator', 'team': 'Team member'}[m.source] }}</td>
+        <td class="nowrap">{% if me.can('comms.translations', 'E') and m.drafted_by != me_actor %}<form method="post" action="/team/translations/{{ m.id }}/approve" class="inline">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Approve</button></form>{% endif %}
+          {% if me.can('comms.translations', 'D') %}<form method="post" action="/team/translations/{{ m.id }}/retire" class="inline">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Retire</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">Nothing waiting.</p>{% endif %}
+</section>
+
+{% if missing %}
+<section class="pcard flat">
+  <header><h2>Not Yet Translated</h2><span class="mini">{{ missing|length }} resident door string{{ '' if missing|length == 1 else 's' }} without an approved translation</span></header>
+  <ul class="pbody list flush mini">{% for m in missing[:60] %}<li class="item">{{ m }}</li>{% endfor %}{% if missing|length > 60 %}<li class="item muted">and {{ missing|length - 60 }} more in the .po export</li>{% endif %}</ul>
+</section>
+{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Glossary</h2><span class="mini">Words approval refuses in this language (D15 Vocabulary Standard)</span></header>
+  {% if glossary %}<ul class="pbody list flush">{% for g in glossary %}<li class="item"><span class="what"><span class="title" lang="{{ lang }}">{{ g.term }}</span><span class="meta">Use “{{ g.instead }}” · {{ g.source }}</span></span></li>{% endfor %}</ul>
+  {% else %}<p class="pbody mini">No glossary for this language yet. Add one before approving its strings.</p>{% endif %}
+</section>
+
+{% if me.can('comms.translations', 'A') %}
+<section class="pcard">
+  <header><h2>Import From A Translator</h2><span class="mini">A .po file · every string arrives as a draft</span></header>
+  <form class="pbody grid-form" method="post" action="/team/translations/import" enctype="multipart/form-data">
+    {% include "team/_csrf.html" %}
+    <input type="hidden" name="language" value="{{ lang }}">
+    <label class="field"><span class="label">File</span><input class="input" type="file" name="po" accept=".po" required></label>
+    <div class="field span"><button class="btn small" type="submit">Import As Drafts</button></div>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

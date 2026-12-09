@@ -257,7 +257,7 @@
       <ul class="msgs">{% for m in messages %}<li>
         <p class="mini"><b>{{ comm_channel_words[m.channel] }}</b> {{ 'to' if m.direction == 'out' else 'from' }} {{ m.person or (m.from_value if m.direction == 'in' else m.to_value) or 'unknown' }} · {{ m.created_at|clock(tz) }}{% if m.broadcast_id %} · <a class="link" href="/team/broadcasts/{{ m.broadcast_id }}">Broadcast</a>{% endif %} <span class="pill {{ 'ok' if m.status in ('sent', 'delivered', 'received') else ('attn' if m.status in ('suppressed', 'failed') else '') }}">{{ comm_label(m) }}</span></p>
         {% if m.channel == 'voice' and (m.recording_id or m.through_platform) %}<p class="msg-body">{% if m.heard %}“{{ m.heard|truncate(160) }}”{% elif m.recording_id %}<span class="mini">Recorded · waiting for its transcript</span>{% else %}<span class="mini">Recorded call</span>{% endif %} · <a class="link" href="/team/calls/{{ m.id }}">Listen And Read</a></p>
-        {% else %}<p class="msg-body">{% if m.subject %}<b>{{ m.subject }}</b> · {% endif %}{{ m.body|truncate(160) }}{% if m.thread_id %} · <a class="link" href="/team/inbox/{{ m.thread_id }}">Open Conversation</a>{% endif %}</p>{% endif %}
+        {% else %}<p class="msg-body">{% if m.subject %}<b>{{ m.subject }}</b> · {% endif %}{{ m.body|truncate(160) }}{% if m.thread_id %} · <a class="link" href="/team/inbox/{{ m.thread_id }}">Open Conversation</a>{% endif %}{% if m.direction == 'in' and me.can('service.intake', 'A') %} · <a class="link" href="/team/intake/new?message={{ m.id }}">Service Request</a>{% endif %}</p>{% endif %}
         {% if m.status in ('suppressed', 'failed') and m.status_reason %}<p class="mini">{{ m.status_reason }}</p>{% endif %}
       </li>{% endfor %}</ul>
       <p class="pbody mini"><a class="link" href="/team/residents/{{ a.id }}/activity?show=communication">All communications</a></p>
@@ -303,6 +303,15 @@
       <header><h2>People</h2><span class="mini">Household</span></header>
       {% if people %}
       <dl class="kv wide">{% for p in people %}<div><dt>{{ p.name }}{% if p.preferred_name %} ({{ p.preferred_name }}){% endif %} <span class="mini">· {{ 'on lease' if p.role == 'lessee' else p.role|replace('_', ' ') }}</span></dt><dd>{% set seen = namespace(v=[]) %}{% for c in p.contacts if c.channel in ('voice', 'sms', 'email') and c.value not in seen.v %}{% set seen.v = seen.v + [c.value] %}<span class="u-d-block">{% if c.channel != 'email' %}<span class="mini">{{ 'Mobile' if p.contacts|selectattr('channel', 'equalto', 'sms')|selectattr('value', 'equalto', c.value)|list else 'Phone' }}</span> {% endif %}{{ c.value }}</span>{% else %}<span class="mini">No phone or email</span>{% endfor %}
+        {% set lg = langs.get(p.id, (none, none)) %}{% set names = namespace(m={}) %}{% for l in known_langs %}{% set _ = names.m.update({l.tag: l}) %}{% endfor %}
+        <details class="prefs langs"{% if request.query_params.get('done', '').startswith('languages_') %} open{% endif %}><summary class="link small">Languages · {% if lg[0] %}{{ names.m[lg[0]].english_name }}{% if lg[1] %}, then {{ names.m[lg[1]].english_name }}{% endif %}{% else %}not chosen{% endif %}</summary>
+          <form class="lang-pick u-mt-6px" method="post" action="/team/residents/{{ a.id }}/language">{% include "team/_csrf.html" %}<input type="hidden" name="person" value="{{ p.id }}">
+            <label class="field"><span class="label">Primary Language</span><select class="select" name="primary" required>{% if not lg[0] %}<option value="" selected disabled>Choose</option>{% endif %}<optgroup label="Offered at every door">{% for l in known_langs if l.offered %}<option value="{{ l.tag }}"{{ ' selected' if l.tag == lg[0] }}>{{ l.english_name }}{% if l.native_name != l.english_name %} · {{ l.native_name }}{% endif %}</option>{% endfor %}</optgroup><optgroup label="Recorded, not yet offered">{% for l in known_langs if not l.offered %}<option value="{{ l.tag }}"{{ ' selected' if l.tag == lg[0] }}>{{ l.english_name }}{% if l.native_name != l.english_name %} · {{ l.native_name }}{% endif %}</option>{% endfor %}</optgroup></select></label>
+            <label class="field"><span class="label">Secondary Language</span><select class="select" name="secondary"><option value=""{{ ' selected' if not lg[1] }}>None</option><optgroup label="Offered at every door">{% for l in known_langs if l.offered %}<option value="{{ l.tag }}"{{ ' selected' if l.tag == lg[1] }}>{{ l.english_name }}{% if l.native_name != l.english_name %} · {{ l.native_name }}{% endif %}</option>{% endfor %}</optgroup><optgroup label="Recorded, not yet offered">{% for l in known_langs if not l.offered %}<option value="{{ l.tag }}"{{ ' selected' if l.tag == lg[1] }}>{{ l.english_name }}{% if l.native_name != l.english_name %} · {{ l.native_name }}{% endif %}</option>{% endfor %}</optgroup></select></label>
+            <div class="field"><button class="btn small" type="submit">Save Languages</button></div>
+          </form>
+          <p class="mini u-mt-6px">Record only what the resident asks for. Their home and messages use the first of the two we offer, else English. Language never enters a leasing, screening or pricing decision.</p>
+        </details>
         {% set pr = prefs.get(p.id) %}{% if pr %}
         <details class="prefs"><summary class="link small">Contact preferences{% if pr.stopped %} · replied STOP{% endif %}{% set off = pr.grid.values()|reject|list|length %}{% if off %} · {{ off }} opted out{% endif %}</summary>
           <table class="t compact u-mt-6px"><thead><tr><th></th>{% for k, l in comm_channels %}<th class="c">{{ l }}</th>{% endfor %}</tr></thead><tbody>
@@ -312,6 +321,17 @@
         </details>{% endif %}</dd></div>{% endfor %}</dl>
       {% else %}<p class="pbody mini">No one is named on this lease.</p>{% endif %}
     </section>
+    {% if sign_in_access %}
+    <section class="pcard" id="sign-in">
+      <header><h2>Portal Sign-In</h2><span class="mini">Two-step sign-in</span></header>
+      <dl class="kv wide">{% for x in sign_in_access %}<div><dt>{{ x.name }}</dt><dd>
+        <span class="u-d-block">{% if x.disabled_at %}Turned off{% elif x.locked %}Locked after failed attempts{% else %}Can sign in{% endif %}</span>
+        {% if x.locked and not x.disabled_at %}<form method="post" action="/team/residents/{{ a.id }}/sign-in/release">{% include "team/_csrf.html" %}<input type="hidden" name="account" value="{{ x.id }}"><button class="linkbtn small" type="submit">Release Lock</button></form>{% endif %}
+        <form method="post" action="/team/residents/{{ a.id }}/sign-in/reset">{% include "team/_csrf.html" %}<input type="hidden" name="account" value="{{ x.id }}"><button class="linkbtn small" type="submit" title="For a lost phone: they set up the second step again at their next sign-in">Reset Second Step</button></form>
+      </dd></div>{% endfor %}</dl>
+      <p class="mini u-mt-6px">Reset only after confirming who you are speaking with in person or on a call you placed to the number on file.</p>
+    </section>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}

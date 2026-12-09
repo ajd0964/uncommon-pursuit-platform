@@ -52,6 +52,13 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     # Purchase orders (decision 0049): goods received before the vendor's invoice. A matched
     # invoice is credited to Vendor payables, the one payables control account.
     "Received not invoiced": Account.AccountType.CURRENT_LIABILITY,
+    # Foreign currency (decision 0068): restatement of foreign-currency monetary accounts at
+    # the closing rate (ASC 830-20-35-2). A credit balance is a gain, a debit a loss.
+    "Foreign exchange gain or loss": Account.AccountType.NON_OPERATING_REVENUE,
+    # Treasury timing (decision 0067): early-pay discounts taken, kept below NOI; and any late
+    # fee, interest or finance charge a vendor bills, coded where it shows (target: none).
+    "Purchase discounts": Account.AccountType.NON_OPERATING_REVENUE,
+    "Late fees and finance charges": Account.AccountType.OTHER_EXPENSE,
 }
 
 

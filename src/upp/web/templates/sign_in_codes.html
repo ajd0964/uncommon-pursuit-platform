@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Save Your Recovery Codes{% endblock %}
+{% block body %}
+<main id="main" class="signin">
+  <section class="signin-band">
+    <p class="eyebrow">The Uncommon Pursuit</p>
+    <h1 class="serif">You're Set.</h1>
+    <p class="muted u-mt-12px u-maxw-34ch u-c-limestone">Your second step is on.</p>
+  </section>
+  <section class="signin-form">
+    <div class="stack-lg">
+      <div>
+        <h2>Save Your Recovery Codes</h2>
+        <p class="muted u-mt-6px">If you lose your phone, each code below signs you in once in place of the six-digit code. Keep them somewhere safe, such as a password manager or a printed copy at home. We show them only now.</p>
+      </div>
+      <ol class="list flush num" aria-label="Recovery codes">
+        {% for c in codes %}<li class="item"><strong>{{ c }}</strong></li>{% endfor %}
+      </ol>
+      <a class="btn block" href="{{ next_url }}">I've Saved Them</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

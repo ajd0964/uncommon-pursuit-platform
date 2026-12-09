@@ -1,0 +1,95 @@
+{% extends "team/base.html" %}
+{% block title %}Currency{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/ledger">Accounting</a><span>/</span><span aria-current="page">Currency</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Accounting · Currency</p>
+    <h1 class="serif">Currency</h1>
+    {% if chosen %}<p class="facts-line"><span><b>{{ chosen.name }}</b></span><span>Functional <b>{{ functional }}</b></span><span>Reporting <b>{{ reporting }}</b></span><span>As of <b>{{ on|day }}</b></span></p>{% endif %}
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+{% if chosen and props|length > 1 %}
+<nav class="rtabs" aria-label="Entity">{% for p in props %}<a href="/team/currency?entity={{ p.id }}" {% if p.id == chosen.id %}aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}</nav>
+{% endif %}
+
+{% if chosen %}
+<section class="pcard flat">
+  <header><h2>Foreign-Currency Accounts</h2><span class="mini">Restated at the closing rate on {{ on|day('short') }} (ASC 830-20-35-2); non-monetary accounts keep their historical rate</span></header>
+  {% if preview %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Account</th><th data-sort="text">Currency</th><th class="r" data-sort="num">Foreign Balance</th><th class="r" data-sort="num">Closing Rate</th><th class="r" data-sort="num">Carrying</th><th class="r" data-sort="num">Restated</th><th class="r" data-sort="num">Gain Or Loss</th></tr></thead>
+    <tbody>
+    {% for x in preview %}
+      <tr><td>{{ x.name }}</td><td>{{ x.currency }}</td>
+        <td class="r num" data-v="{{ x.foreign_balance }}">{{ x.foreign_balance|money(x.currency) }}</td>
+        <td class="r num">{{ '%.6f'|format(x.rate) }}</td>
+        <td class="r num" data-v="{{ x.carrying }}">{{ x.carrying|money(functional) }}</td>
+        <td class="r num" data-v="{{ x.restated }}">{{ x.restated|money(functional) }}</td>
+        <td class="r num" data-v="{{ x.difference }}">{{ x.difference|money(functional) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if me.can('acct.currency', 'E') %}
+  <form class="pbody grid-form" method="post" action="/team/currency/revalue">
+    {% include "team/_csrf.html" %}
+    <input type="hidden" name="entity_id" value="{{ chosen.id }}">
+    <label class="field"><span class="label">As Of</span><input class="input" type="date" name="as_of" value="{{ on.isoformat() }}" required></label>
+    <div class="field span"><button class="btn small" type="submit">Post Revaluation</button><span class="hint">Each difference posts to Foreign exchange gain or loss. Nothing reverses the next day; the next run posts the change from this one.</span></div>
+  </form>
+  {% endif %}
+  {% else %}<p class="pbody mini">No account of {{ chosen.name }} is held in a foreign currency.</p>{% endif %}
+</section>
+
+{% if translated %}
+<section class="pcard flat">
+  <header><h2>Trial Balance In {{ translated.reporting }}</h2><span class="mini">Assets and liabilities at closing, income and expense at the year's average, equity at historical rates (ASC 830-30-45-3)</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Account</th><th class="r" data-sort="num">{{ translated.functional }}</th><th data-sort="text">Basis</th><th class="r" data-sort="num">Rate</th><th class="r" data-sort="num">{{ translated.reporting }}</th></tr></thead>
+    <tbody>
+    {% for r in translated.rows %}
+      <tr><td>{{ r.name }}</td><td class="r num" data-v="{{ r.functional_amount }}">{{ r.functional_amount|money(translated.functional) }}</td><td>{{ r.basis|capitalize }}</td><td class="r num">{{ '%.6f'|format(r.rate) if r.rate is not none else '' }}</td><td class="r num" data-v="{{ r.reporting_amount }}">{{ r.reporting_amount|money(translated.reporting) }}</td></tr>
+    {% endfor %}
+    <tr><td><b>Cumulative translation adjustment (other comprehensive income)</b></td><td></td><td></td><td></td><td class="r num"><b>{{ translated.cta|money(translated.reporting) }}</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Rates</h2><span class="mini">One unit of the base buys the rate in the quote · append-only · the latest recorded for a day stands · a rate older than seven days is refused</span></header>
+  {% if rates %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Date</th><th data-sort="text">Pair</th><th data-sort="text">Kind</th><th class="r" data-sort="num">Rate</th><th data-sort="text">Source</th><th data-sort="text">Recorded</th></tr></thead>
+    <tbody>
+    {% for r in rates %}
+      <tr><td data-v="{{ r.as_of }}">{{ r.as_of|day('short') }}</td><td>{{ r.base }} → {{ r.quote }}</td><td>{{ r.kind|capitalize }}</td><td class="r num">{{ '%.6f'|format(r.rate) }}</td><td>{{ r.source }}{% if r.source_ref %} · {{ r.source_ref }}{% endif %}</td><td>{{ r.recorded_at|day('short') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No rate recorded yet.</p>{% endif %}
+  {% if me.can('acct.currency', 'A') %}
+  <form class="pbody grid-form" method="post" action="/team/currency/rates">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Base</span><select class="input" name="base">{% for c in currencies %}<option value="{{ c.code }}"{% if c.code == 'CAD' %} selected{% endif %}>{{ c.code }} · {{ c.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Quote</span><select class="input" name="quote">{% for c in currencies %}<option value="{{ c.code }}"{% if c.code == functional %} selected{% endif %}>{{ c.code }} · {{ c.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Kind</span><select class="input" name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k|capitalize }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Date</span><input class="input" type="date" name="as_of" value="{{ on.isoformat() }}" required></label>
+    <label class="field"><span class="label">Rate</span><input class="input num" name="rate" inputmode="decimal" required></label>
+    <label class="field"><span class="label">Source</span><input class="input" name="source" placeholder="Federal Reserve H.10" required></label>
+    <label class="field"><span class="label">Reference</span><input class="input" name="source_ref"></label>
+    <div class="field span"><button class="btn small" type="submit">Record Rate</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
