@@ -1,0 +1,89 @@
+{% extends "team/base.html" %}
+{% block title %}API Access{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><span>Administration</span><span>/</span><span aria-current="page">API Access</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration · API Access</p>
+    <h1 class="serif">API Access</h1>
+    <p class="facts-line"><span><b>{{ tokens|selectattr('live')|list|length }}</b> live tokens</span><span>Version <b>v1</b> at <b>/api/v1</b></span><span>A token never carries more than its holder's roles allow, and ends within 90 days</span></p>
+  </div>
+</header>
+{% if secret %}
+<section class="pcard banner ok" role="status">
+  <header><h2>Your New Token: {{ issued_name }}</h2><span class="mini">Shown once. Copy it now; it cannot be shown again.</span></header>
+  <div class="pbody"><code class="secret" aria-label="API token">{{ secret }}</code>
+  <p class="mini">Send it as <code>Authorization: Bearer</code> followed by the token. Keep it out of email, chat and code.</p></div>
+</section>
+{% endif %}
+{% if problem == 'incomplete' %}<p class="flash guidance" role="alert">A token needs a name of up to 80 characters, what it may do, and a life of 1 to 90 days.</p>{% endif %}
+{% if problem == 'no_rights' %}<p class="flash guidance" role="alert">Choose at least one right for the token.</p>{% endif %}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard">
+      <header><h2>Tokens</h2><span class="mini">Yours{% if me.can('admin.api', 'D') %}, and everyone's you administer{% endif %}</span></header>
+      <div class="tscroll"><table class="t compact">
+        <thead><tr><th>Name</th><th>Holder</th><th>Kind</th><th>Rights</th><th>Ends</th><th>Last Used</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for t in tokens %}
+        <tr{% if not t.live %} class="retired"{% endif %}>
+          <td>{{ t.name }} <span class="mini">…{{ t.hint }}</span></td>
+          <td>{{ t.holder }}</td>
+          <td>{{ 'Personal' if t.kind == 'personal' else 'App Sign-In' }}</td>
+          <td class="mini">{% if t.scopes.get('*') == 'VAED' %}All Rights{% elif t.scopes.get('*') == 'V' %}View Only{% else %}{{ t.scopes|length }} {{ 'Feature' if t.scopes|length == 1 else 'Features' }}{% endif %}</td>
+          <td>{{ t.expires_at|day('short') }}</td>
+          <td>{{ t.last_used_at|day('short') if t.last_used_at else 'Never' }}</td>
+          <td>{% if t.revoked_at %}<span class="pill">Revoked · {{ t.revoked_why }}</span>{% elif not t.live %}<span class="pill">Ended</span>{% else %}<span class="pill ok">Live</span>{% endif %}</td>
+          <td>{% if t.live and (t.party_id == me.party_id or me.can('admin.api', 'D')) %}
+            <form method="post" action="/team/admin/api/{{ t.id }}/revoke">{% include "team/_csrf.html" %}<input type="hidden" name="reason" value="Revoked at the console"><button class="btn small ghost" type="submit">Revoke</button></form>
+          {% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="8" class="mini">No tokens yet. Issue one beside this list.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    <section class="pcard">
+      <header><h2>Recent Calls</h2><span class="mini">Every call is recorded: who, which token, what it needed and how it ended. Never what was sent.</span></header>
+      <div class="tscroll"><table class="t compact">
+        <thead><tr><th>When</th><th>Token</th><th>Call</th><th>Needed</th><th class="r">Status</th><th class="r">Time</th></tr></thead>
+        <tbody>
+        {% for c in calls %}
+        <tr><td>{{ c.at|clock }}</td><td>{{ c.token or '—' }}</td><td><code>{{ c.method }} {{ c.route }}</code></td><td class="mini">{{ c.feature_key or '' }}</td><td class="r">{{ c.status }}{% if c.outcome not in ('ok', 'error') %} <span class="mini">{{ c.outcome|replace('_', ' ') }}</span>{% endif %}</td><td class="r">{{ c.duration_ms }} ms</td></tr>
+        {% else %}<tr><td colspan="6" class="mini">No calls yet.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+  <aside class="colstack">
+    {% if me.can('admin.api', 'A') %}
+    <section class="pcard">
+      <header><h2>Issue A Token</h2><span class="mini">For your own use: a script, a report, one of our apps</span></header>
+      <form class="pbody" method="post" action="/team/admin/api">
+        {% include "team/_csrf.html" %}
+        <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="80" required autocomplete="off" placeholder="Month-end export"></label>
+        <label class="field"><span class="label">Ends after</span><select class="select" name="days">{% for n in lifetimes %}<option value="{{ n }}" {% if n == 30 %}selected{% endif %}>{{ n }} days</option>{% endfor %}</select></label>
+        <fieldset class="choices"><legend class="label">What it may do</legend>
+          {% for k, (title, words) in presets.items() %}<label class="choice"><input type="radio" name="preset" value="{{ k }}" {% if k == 'read' %}checked{% endif %}><span><b>{{ title }}</b><small>{{ words }}</small></span></label>{% endfor %}
+        </fieldset>
+        <details><summary class="mini">Choose rights feature by feature</summary>
+          <table class="t compact perm"><thead><tr><th>Feature</th>{% for x in 'VAED' %}<th class="c">{{ x }}</th>{% endfor %}</tr></thead><tbody>
+          {% for f in held %}{% set mine = me.held.rights.get(f.key, '') %}
+            <tr><td class="wrap">{{ f.name }}</td>{% for x in 'VAED' %}<td class="c">{% if x in mine %}<input type="checkbox" name="{{ x }}:{{ f.key }}" aria-label="{{ x }} {{ f.name }}">{% else %}<span class="na">—</span>{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+          </tbody></table>
+        </details>
+        <div class="field"><button class="btn small" type="submit">Issue Token</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="pcard">
+      <header><h2>How It Works</h2></header>
+      <div class="pbody mini">
+        <p>The API offers what the screens offer, under the same roles and the same row-level security. A call that needs a right the token or the holder lacks is refused and recorded.</p>
+        <p>600 calls a minute per token. Writes accept an Idempotency-Key, so a retry is applied once.</p>
+        <p>The full description is at <code>/api/v1/openapi.json</code>, for any valid token.</p>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

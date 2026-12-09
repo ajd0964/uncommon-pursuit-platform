@@ -13,10 +13,12 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.engine import Engine
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from upp.api.app import create_api
 from upp.config import check_fips, is_production
 from upp.db import make_engine
 from upp.identity.service import Client, SignIn, sign_in, sign_out
 from upp.ledger import ledger_engine
+from upp.locale import catalog
 from upp.web import (
     field,
     resident,
@@ -31,6 +33,7 @@ from upp.web import (
     team_access,
     team_ai,
     team_amenities,
+    team_api,
     team_assets,
     team_benchmarks,
     team_calls,
@@ -48,6 +51,7 @@ from upp.web import (
     team_intake,
     team_ledger,
     team_legal,
+    team_locale,
     team_maintenance,
     team_market,
     team_orders,
@@ -68,11 +72,14 @@ from upp.web import (
 from upp.web.core import (
     COOKIE,
     HERE,
+    LANG_COOKIE,
     SignInRequired,
     door,
     form_of,
     go,
+    offered_tags,
     page,
+    request_language,
     transaction,
     web_secret,
 )
@@ -105,6 +112,24 @@ class SecurityHeaders(BaseHTTPMiddleware):
         return response
 
 
+def _languages(request: Request) -> list[dict]:
+    from upp.locale.preference import offered
+
+    with request.app.state.engine.connect() as c:
+        return offered(c)
+
+
+class Language(BaseHTTPMiddleware):
+    """Each request starts in the language chosen on this device or offered by the browser;
+    a signed-in person's own recorded choice then governs (decision 0068)."""
+
+    async def dispatch(self, request, call_next):
+        if request.url.path.startswith("/static/"):
+            return await call_next(request)
+        catalog.current.set(request_language(request))
+        return await call_next(request)
+
+
 def client_of(request: Request) -> Client:
     """The caller's address and browser, for the sign-in audit trail only. Behind the load
     balancer (E06) the address comes from its forwarded header, configured there."""
@@ -118,8 +143,12 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.engine = engine or make_engine()
     app.state.ledger = ledger or ledger_engine()
+    catalog.bind(app.state.engine)
+    app.add_middleware(Language)
     app.add_middleware(SecurityHeaders)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    # The platform's own API (decision 0069), on the same engines and the same security.
+    app.mount("/api/v1", create_api(app.state.engine, app.state.ledger), name="api")
 
     @app.exception_handler(SignInRequired)
     async def _sign_in_first(request: Request, exc: SignInRequired):
@@ -129,7 +158,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
 
     @app.get("/sign-in")
     def sign_in_page(request: Request):
-        return page(request, "sign_in.html", step="password")
+        return page(request, "sign_in.html", step="password", languages=_languages(request))
 
     @app.post("/sign-in")
     async def sign_in_submit(request: Request):
@@ -171,12 +200,33 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         response.delete_cookie(COOKIE, path="/")
         return response
 
+    @app.post("/language")
+    async def choose_language(request: Request):
+        """The language for this device before sign-in. One tap, kept for a year."""
+        form = await form_of(request)
+        tag = form.get("language", "")
+        back = form.get("back") or "/sign-in"
+        if not back.startswith("/") or back.startswith("//"):
+            back = "/sign-in"
+        response = go(back)
+        if tag in offered_tags(request.app.state.engine):
+            response.set_cookie(
+                LANG_COOKIE,
+                tag,
+                max_age=31536000,
+                secure=is_production(),
+                samesite="lax",
+                path="/",
+            )
+        return response
+
     @app.get("/healthz")
     def healthz():
         return {"ok": True}
 
     app.include_router(security_pages.router)
     app.include_router(team_access.router)
+    app.include_router(team_api.router)
     app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)
     app.include_router(team_assets.router)
@@ -184,6 +234,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(vendor_door.router)
     app.include_router(team_payables.router)
     app.include_router(team_close.router)
+    app.include_router(team_locale.router)
     app.include_router(team_maintenance.router)
     app.include_router(team_parts.router)
     app.include_router(team_orders.router)

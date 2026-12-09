@@ -59,53 +59,71 @@ UNIT_WORDS = {
 }
 
 
+# Each figure is one grouped pass for every property in view, joined back by property,
+# never a subquery run property by property (decision 0070).
 ASSETS_SQL = """
+WITH sp AS (
+  SELECT s.property_id, count(*) AS units,
+         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM inventory.occupancy_claim oc
+             WHERE oc.space_id = s.id AND oc.released_at IS NULL AND oc.during @> now()))
+             AS occupied
+    FROM inventory.space s
+   WHERE s.property_id = ANY(:p) AND s.space_type::text = ANY(:units) AND s.retired_at IS NULL
+   GROUP BY s.property_id
+), ch AS (
+  SELECT a.property_id, sum(cs.amount) AS monthly_charges
+    FROM agreement.charge_schedule cs JOIN agreement.agreement a ON a.id = cs.agreement_id
+   WHERE a.property_id = ANY(:p) AND a.status NOT IN ('ended', 'cancelled')
+     AND cs.frequency = 'monthly' AND cs.code NOT LIKE 'amenity\\_%'
+     AND cs.effective @> current_date
+   GROUP BY a.property_id
+), ag AS (
+  SELECT a.property_id,
+         count(*) FILTER (WHERE a.status IN ('draft', 'pending_signature')) AS unsigned,
+         count(*) FILTER (WHERE a.status = 'active') AS signed
+    FROM agreement.agreement a WHERE a.property_id = ANY(:p)
+   GROUP BY a.property_id
+)
 SELECT e.id, e.shortcode, coalesce(e.display_name, e.legal_name) AS name,
        pp.primary_asset_class AS asset_class, pp.locality, pp.region, pp.time_zone,
-       (SELECT count(*) FROM inventory.space s WHERE s.property_id = e.id
-           AND s.space_type::text = ANY(:units) AND s.retired_at IS NULL)
-           AS units,
-       (SELECT count(*) FROM inventory.space s WHERE s.property_id = e.id
-           AND s.space_type::text = ANY(:units) AND s.retired_at IS NULL
-           AND EXISTS (SELECT 1 FROM inventory.occupancy_claim oc WHERE oc.space_id = s.id
-               AND oc.released_at IS NULL AND oc.during @> now())) AS occupied,
-       (SELECT coalesce(sum(cs.amount), 0) FROM agreement.charge_schedule cs
-           JOIN agreement.agreement a ON a.id = cs.agreement_id WHERE a.property_id = e.id
-           AND a.status NOT IN ('ended', 'cancelled') AND cs.frequency = 'monthly'
-           AND cs.code NOT LIKE 'amenity\\_%'
-           AND cs.effective @> current_date) AS monthly_charges,
-       (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = e.id
-           AND a.status IN ('draft', 'pending_signature')) AS unsigned,
-       (SELECT count(*) FROM agreement.agreement a WHERE a.property_id = e.id
-           AND a.status = 'active') AS signed
+       coalesce(sp.units, 0) AS units, coalesce(sp.occupied, 0) AS occupied,
+       coalesce(ch.monthly_charges, 0) AS monthly_charges,
+       coalesce(ag.unsigned, 0) AS unsigned, coalesce(ag.signed, 0) AS signed
   FROM entity.entity e JOIN inventory.property_profile pp ON pp.entity_id = e.id
+  LEFT JOIN sp ON sp.property_id = e.id
+  LEFT JOIN ch ON ch.property_id = e.id
+  LEFT JOIN ag ON ag.property_id = e.id
  WHERE e.id = ANY(:p)
 """
 
+# Balances come from the account-by-day totals the database keeps on every posting
+# (ledger.account_day, decision 0070), not from summing every journal line in view.
 BOOKS_SQL = """
-SELECT j.entity_id AS id,
-       coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type = 'RECEIVABLE'), 0)
+SELECT b.entity_id AS id,
+       coalesce(sum(m.amount) FILTER (WHERE acc.account_type = 'RECEIVABLE'), 0)
            AS receivable,
-       coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type = 'BANK'), 0) AS cash,
-       -coalesce(sum(j.signed_amount) FILTER (WHERE lower(acc.name) = 'security deposits held'),
+       coalesce(sum(m.amount) FILTER (WHERE acc.account_type = 'BANK'), 0) AS cash,
+       -coalesce(sum(m.amount) FILTER (WHERE lower(acc.name) = 'security deposits held'),
            0) AS deposits,
-       -coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type::text IN
-           ('OPERATING_REVENUE', 'NON_OPERATING_REVENUE') AND j.transaction_date >= :y), 0)
+       -coalesce(sum(m.amount) FILTER (WHERE acc.account_type::text IN
+           ('OPERATING_REVENUE', 'NON_OPERATING_REVENUE') AND m.day >= :y), 0)
            AS income,
-       coalesce(sum(j.signed_amount) FILTER (WHERE j.account_type::text IN
+       coalesce(sum(m.amount) FILTER (WHERE acc.account_type::text IN
            ('OPERATING_EXPENSE', 'DIRECT_EXPENSE', 'OVERHEAD_EXPENSE', 'OTHER_EXPENSE')
-           AND j.transaction_date >= :y), 0) AS expense
-  FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id
- WHERE j.entity_id = ANY(:p)
- GROUP BY j.entity_id
+           AND m.day >= :y), 0) AS expense
+  FROM ledger.account_day m
+  JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id
+  JOIN ledger.account acc ON acc.id = m.account_id
+ WHERE b.entity_id = ANY(:p)
+ GROUP BY b.entity_id
 """
 
+# What households owe, from each lease's receivable balance the database keeps as postings
+# land (ledger.agreement_receivable, decision 0070).
 OWING_SQL = """
 SELECT property_id AS id, count(*) AS households, sum(balance) AS owed
-  FROM (SELECT property_id, agreement_id, sum(signed_amount) AS balance FROM ledger.journal_line
-         WHERE account_type = 'RECEIVABLE' AND property_id = ANY(:p)
-           AND agreement_id IS NOT NULL
-         GROUP BY property_id, agreement_id HAVING sum(signed_amount) > 0) x
+  FROM ledger.agreement_receivable
+ WHERE property_id = ANY(:p) AND balance > 0
  GROUP BY property_id
 """
 
@@ -128,16 +146,23 @@ SELECT i.property_id AS id,
 # Month-end receivable balances, one row per month from the first posting: the trend behind
 # the open balance figure.
 TREND_SQL = """
-WITH months AS (
-  SELECT generate_series(date_trunc('month', min(transaction_date)),
-                         date_trunc('month', current_date), interval '1 month')::date AS m
-    FROM ledger.journal_line WHERE entity_id = ANY(:p)
+WITH books AS (
+  SELECT date_trunc('month', m.day)::date AS month, m.amount, acc.account_type
+    FROM ledger.account_day m
+    JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id
+    JOIN ledger.account acc ON acc.id = m.account_id
+   WHERE b.entity_id = ANY(:p)
+), months AS (
+  SELECT generate_series(min(month), date_trunc('month', current_date), interval '1 month')::date
+         AS m
+    FROM books
 )
-SELECT m,
-       (SELECT coalesce(sum(j.signed_amount), 0) FROM ledger.journal_line j
-         WHERE j.entity_id = ANY(:p) AND j.account_type = 'RECEIVABLE'
-           AND j.transaction_date < (m + interval '1 month')) AS receivable
-  FROM months ORDER BY m
+SELECT months.m,
+       sum(coalesce(r.amount, 0)) OVER (ORDER BY months.m) AS receivable
+  FROM months
+  LEFT JOIN (SELECT month, sum(amount) AS amount FROM books
+              WHERE account_type = 'RECEIVABLE' GROUP BY month) r ON r.month = months.m
+ ORDER BY months.m
 """
 
 
@@ -313,18 +338,20 @@ def spark(values: list, width: int = 56, height: int = 18) -> dict | None:
 def _market_lines(d: Door, data: dict) -> dict:
     """The market comparison for every asset in view, from each one's own comps."""
     conn, today = d.session.connection(), date.today()
-    assets = []
-    for g in data["groups"]:
-        for a in g["assets"]:
-            subj = market.subject(conn, a["id"], UNIT_TYPES)
-            assets.append(
-                {
-                    "units": a["units"],
-                    "occupied": a["occupied"],
-                    "subject": subj,
-                    "market": market.market_of(market.comps(conn, a["id"], today)),
-                }
-            )
+    every = [a for g in data["groups"] for a in g["assets"]]
+    ids = [a["id"] for a in every]
+    # One grouped query each for all assets, not two per asset (decision 0070).
+    subjects = market.subjects(conn, ids, UNIT_TYPES) if ids else {}
+    comps = market.comps_many(conn, ids, today) if ids else {}
+    assets = [
+        {
+            "units": a["units"],
+            "occupied": a["occupied"],
+            "subject": subjects[a["id"]],
+            "market": market.market_of(comps.get(a["id"], [])),
+        }
+        for a in every
+    ]
     return compare.market_lines(assets)
 
 
@@ -338,7 +365,11 @@ def portfolio_page(request: Request, vs: str | None = None):
 
         today = data["as_of"].date() if data["as_of"] else date.today()
         bench_gaps = bench.portfolio(
-            d.session.connection(), d.all_properties, today=today, unit_types=UNIT_TYPES
+            d.session.connection(),
+            d.all_properties,
+            today=today,
+            unit_types=UNIT_TYPES,
+            owed={a["id"]: a["owed"] for g in data["groups"] for a in g["assets"]},
         )["gaps"]
         series = [r["receivable"] for r in data["trend"]]
         first = data["trend"][0]["m"] if data["trend"] else None  # the first month held

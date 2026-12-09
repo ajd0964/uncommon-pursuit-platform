@@ -258,6 +258,29 @@ def platform_ratings(conn, property_id: uuid.UUID, today: date) -> list[dict]:
     return out
 
 
+def online_many(conn, property_ids: list[uuid.UUID], today: date) -> dict:
+    """Each property's online rating: the review-weighted average of each site's latest
+    fresh reading, with the review count and number of sites it rests on, for every property
+    named in one query (decision 0070)."""
+    cutoff = today - timedelta(days=FRESH_DAYS)
+    sites: dict[uuid.UUID, list] = {pid: [] for pid in property_ids}
+    for r in _q(
+        conn,
+        "SELECT DISTINCT ON (property_id, platform) property_id, rating, review_count, "
+        "observed_on FROM reputation.platform_rating WHERE property_id = ANY(:p) "
+        "ORDER BY property_id, platform, observed_on DESC, entered_at DESC",
+        p=list(property_ids),
+    ):
+        if r.observed_on >= cutoff:
+            sites.setdefault(r.property_id, []).append(r)
+    out = {}
+    for pid, rows in sites.items():
+        count = sum(x.review_count for x in rows)
+        online = sum(x.rating * x.review_count for x in rows) / count if count else None
+        out[pid] = (online, count, len(rows))
+    return out
+
+
 def summary(conn, property_id: uuid.UUID, today: date) -> dict:
     year_ago = today - timedelta(days=365)
     r = (
@@ -285,15 +308,13 @@ def summary(conn, property_id: uuid.UUID, today: date) -> dict:
             p=property_id,
         )
     }
-    sites = [x for x in platform_ratings(conn, property_id, today) if x["fresh"]]
-    count = sum(x["review_count"] for x in sites)
-    online = sum(x["rating"] * x["review_count"] for x in sites) / count if count else None
+    online, count, n_sites = online_many(conn, [property_id], today)[property_id]
     return {
         "resident_n": r["res_n"],
         "resident_avg": r["res_avg"] if r["res_n"] >= MIN_REVIEWS else None,
         "online": online,
         "online_count": count,
-        "online_sites": len(sites),
+        "online_sites": n_sites,
         "waiting": r["waiting"],
         "waiting_low": r["waiting_low"],
         "last_90": r["last_90"],

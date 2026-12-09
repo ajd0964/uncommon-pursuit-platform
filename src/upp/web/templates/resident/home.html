@@ -1,39 +1,39 @@
 {% extends "resident/base.html" %}
-{% block title %}Home{% endblock %}
+{% block title %}{{ _('Home') }}{% endblock %}
 {% block main %}
 <header class="u-mb-28px">
   {% if home %}<p class="eyebrow">{{ home.community }}</p>{% endif %}
   <h1 class="serif u-mt-8px">{{ greeting(tz) }}, {{ me.given_name }}.</h1>
-  {% if home and home.home_site %}<p class="muted u-mt-4px">Home site {{ home.home_site }}</p>{% endif %}
+  {% if home and home.home_site %}<p class="muted u-mt-4px">{{ _("Home site %(site)s", site=home.home_site) }}</p>{% endif %}
 </header>
 
 {% if not home %}
-<div class="card quiet"><p>We don't see a home on your account yet. The community office will set it up with you.</p></div>
+<div class="card quiet"><p>{{ _("We don't see a home on your account yet. The community office will set it up with you.") }}</p></div>
 {% else %}
 <div class="stack">
   {% if home.awaiting_my_signature %}
   <div class="card band stack">
-    <p class="eyebrow">Your lease is ready</p>
-    <p class="u-fs-19px u-lh-1-4">Review your lease and sign it here. It takes about two minutes.</p>
-    <a class="btn block" href="/lease">Review and sign</a>
+    <p class="eyebrow">{{ _("Your lease is ready") }}</p>
+    <p class="u-fs-19px u-lh-1-4">{{ _("Review your lease and sign it here. It takes about two minutes.") }}</p>
+    <a class="btn block" href="/lease">{{ _("Review and sign") }}</a>
   </div>
   {% elif home.status == 'pending_signature' %}
-  <div class="card quiet"><p class="title u-fw-500">Thank you for signing.</p><p class="muted small u-mt-4px">Your lease takes effect when everyone on it has signed.</p></div>
+  <div class="card quiet"><p class="title u-fw-500">{{ _("Thank you for signing.") }}</p><p class="muted small u-mt-4px">{{ _("Your lease takes effect when everyone on it has signed.") }}</p></div>
   {% endif %}
 
   <div class="card">
-    <p class="eyebrow">{{ 'Balance' if home.balance >= 0 else 'Credit' }}</p>
+    <p class="eyebrow">{{ _('Balance') if home.balance >= 0 else _('Credit') }}</p>
     <p class="figure num u-mt-8px">{{ (home.balance if home.balance >= 0 else -home.balance)|money }}</p>
     <div class="row u-mt-8px">
-      <span class="muted small">{% if home.balance > 0 and due %}Due {{ due.due_on|day('short') }}{% elif home.balance > 0 %}Open balance{% elif home.balance < 0 %}Applied to your next charges{% else %}You're all paid up.{% endif %}</span>
-      {% if home.balance > 0 %}{% if home.awaiting_my_signature %}<a class="link" href="/pay">Pay</a>{% else %}<a class="btn small" href="/pay">Pay {{ home.balance|money }}</a>{% endif %}{% endif %}
+      <span class="muted small">{% if home.balance > 0 and due %}{{ _('Due %(date)s', date=due.due_on|day('short')) }}{% elif home.balance > 0 %}{{ _('Open balance') }}{% elif home.balance < 0 %}{{ _('Applied to your next charges') }}{% else %}{{ _("You're all paid up.") }}{% endif %}</span>
+      {% if home.balance > 0 %}{% if home.awaiting_my_signature %}<a class="link" href="/pay">{{ _('Pay') }}</a>{% else %}<a class="btn small" href="/pay">{{ _('Pay %(amount)s', amount=home.balance|money) }}</a>{% endif %}{% endif %}
     </div>
   </div>
 
   {% for sv in surveys %}
   <a class="card item u-p-18px-20px" href="/surveys/{{ sv.id }}">
-    <span class="what"><span class="eyebrow">{{ "One question, a poll" if sv.kind == "poll" else "Two minutes, when you have them" }}</span><span class="title u-mt-4px">{{ sv.name }}</span>
-      <span class="meta">Open until {{ sv.expires_on|day('short') }}</span></span>
+    <span class="what"><span class="eyebrow">{{ _("One question, a poll") if sv.kind == "poll" else _("Two minutes, when you have them") }}</span><span class="title u-mt-4px">{{ sv.name }}</span>
+      <span class="meta">{{ _('Open until %(date)s', date=sv.expires_on|day('short')) }}</span></span>
     <span class="end"><span class="chev"></span></span>
   </a>
   {% endfor %}
@@ -41,13 +41,13 @@
   {% for r in requests %}
   <a class="card item u-p-18px-20px" href="/requests/{{ r.id }}">
     <span class="what"><span class="title">{{ r.summary }}</span>
-      <span class="meta">{% if r.status == 'open' and r.response_due %}We'll be in touch by {{ r.response_due|clock(tz) }}{% elif r.latest %}{{ r.latest }}{% else %}In progress{% endif %}</span></span>
+      <span class="meta">{% if r.status == 'open' and r.response_due %}{{ _("We'll be in touch by %(when)s", when=r.response_due|clock(tz)) }}{% elif r.latest %}{{ r.latest }}{% else %}{{ _('In progress') }}{% endif %}</span></span>
     <span class="end"><span class="chev"></span></span>
   </a>
   {% endfor %}
 
   <a class="card item u-p-18px-20px" href="/requests/new">
-    <span class="what"><span class="title">Request service</span><span class="meta">We respond within four hours, any day</span></span>
+    <span class="what"><span class="title">{{ _("Request service") }}</span><span class="meta">{{ _("We respond within four hours, any day") }}</span></span>
     <span class="end"><span class="chev"></span></span>
   </a>
 </div>

@@ -123,6 +123,7 @@ TREE: tuple[Section, ...] = (
             ),
             Entry("calls", "Calls", "/team/calls", "calls"),
             Entry("broadcasts", "Broadcasts", "/team/broadcasts", "broadcasts"),
+            Entry("translations", "Translations", "/team/translations", "translations"),
             Entry("billing", "Billing", "/team/billing", "billing"),
         ),
     ),
@@ -185,6 +186,7 @@ TREE: tuple[Section, ...] = (
             Entry(
                 "close", "Month-End Close", "/team/close", "close", "close_waiting", hide_zero=True
             ),  # fmt: skip
+            Entry("currency", "Currency", "/team/currency", "currency"),
             Entry(
                 "card_payments",
                 "Card Payments",
@@ -215,6 +217,7 @@ TREE = TREE + (
         (
             Entry("roles", "Roles And Permissions", "/team/admin/roles", "roles"),
             Entry("ai_controls", "AI Controls", "/team/ai/controls", "ai_controls"),
+            Entry("api", "API Access", "/team/admin/api", "api"),
         ),
     ),
 )
@@ -258,6 +261,8 @@ FEATURES = {
     "payables": "acct.payables",
     "payment_requests": "acct.vendor_payments",
     "close": "acct.close",
+    "currency": "acct.currency",
+    "translations": "comms.translations",
     "card_payments": "pay.card",
     "onboarding": "pay.merchant",
     "reports": "insight.reports",
@@ -268,6 +273,7 @@ FEATURES = {
     "ask": "ai.copilot",
     "ai": "ai.review",
     "ai_controls": "admin.ai",
+    "api": "admin.api",
 }
 
 SECTION_KEYS = frozenset(s.key for s in TREE)

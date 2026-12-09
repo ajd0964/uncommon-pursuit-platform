@@ -535,6 +535,19 @@ FEATURES: tuple[Feature, ...] = (
         "VA",
         route="/team/signatures",
     ),
+    # Languages (decision 0068): View coverage and drafts, Add = import a translator's file,
+    # Edit = approve a draft (never one's own), Delete = retire a translation.
+    _f(
+        "comms.translations",
+        "Communications",
+        "Translations",
+        T,
+        "F01.07",
+        "live",
+        "VAED",
+        "retires a translation; readers see the English until another is approved",
+        "/team/translations",
+    ),
     _f(
         "comms.broadcasts",
         "Communications",
@@ -671,6 +684,18 @@ FEATURES: tuple[Feature, ...] = (
         "VAED",
         "reopens a locked month, with the reason",
         "/team/close",
+    ),
+    # Currencies (decision 0068): View rates, foreign accounts and the translated trial
+    # balance, Add = record a rate, Edit = post a revaluation.
+    _f(
+        "acct.currency",
+        "Accounting",
+        "Currency",
+        T,
+        "F05.01",
+        "live",
+        "VAE",
+        route="/team/currency",
     ),
     _f(
         "acct.close_certify",
@@ -831,6 +856,20 @@ FEATURES: tuple[Feature, ...] = (
         "live",
         "VAE",
         route="/team/ai/controls",
+    ),
+    # The platform's own API (decision 0069): personal tokens that carry the holder's grants.
+    # View lists tokens, Add issues one, Delete revokes one. Every holder may revoke their
+    # own token at any time; Delete revokes anyone's.
+    _f(
+        "admin.api",
+        "Administration",
+        "API Access",
+        T,
+        "F01.14",
+        "live",
+        "VAD",
+        "revokes the token at once; its calls stay on the record",
+        "/team/admin/api",
     ),
     _f(
         "admin.canon",
@@ -1085,6 +1124,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/experience/canon/load", "admin.canon"),
     (r"^/team/experience", "experience.delivery"),
     (r"^/team/admin/roles", "admin.roles"),
+    (r"^/team/admin/api", "admin.api"),
     (r"^/team/ask", "ai.copilot"),
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),
@@ -1115,6 +1155,8 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/payables/vendors", "acct.vendor_banking"),
     (r"^/team/payables", "acct.payables"),
     (r"^/team/close", "acct.close"),
+    (r"^/team/currency", "acct.currency"),
+    (r"^/team/translations", "comms.translations"),
     (r"^/team/digest", "comms.digest"),
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),
@@ -1165,7 +1207,7 @@ def guard_for(path: str, method: str) -> tuple[str, str] | None:
         if re.match(pattern, path):
             if method in ("GET", "HEAD"):
                 return key, "V"
-            if re.search(r"/(retire|remove|withdraw)$", path):
+            if re.search(r"/(retire|remove|withdraw|revoke)$", path):
                 return key, "D"
             return key, "AE"
     return None
