@@ -1,4 +1,4 @@
-# 0065. Experience Delivery and the Canon Library: the canon's own words, never a paraphrase
+# 0066. Experience Delivery and the Canon Library: the canon's own words, never a paraphrase
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -13,7 +13,7 @@ Trace: D01 (Our Conviction, the foundational declaration); D02 §02 (the Credo a
 
 ## Decision
 
-1. **The canon library** (migration 0060, schema `canon`).
+1. **The canon library** (migration 0061, schema `canon`).
    - `canon.document` holds one row per document version: code, version, date, the title block, the source file name and its SHA-256.
    - `canon.passage` holds every paragraph of that version in order, with its section, the headings above it and its style.
    - Both tables are append-only. A new version is a new row, and the current version is the highest one loaded (`canon.current`). Earlier versions stay readable.

@@ -1,4 +1,4 @@
-"""Two-step sign-in on every door (decision 0065): setting up an authenticator app at the
+"""Two-step sign-in on every door (decision 0063): setting up an authenticator app at the
 first sign-in, recovery codes, the Security screen, and the office's reset for a lost
 phone. Service-level checks first, then the doors over HTTP on the synthetic Kingsbrook."""
 

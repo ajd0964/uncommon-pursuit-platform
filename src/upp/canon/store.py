@@ -1,5 +1,5 @@
 """The canon library: load a canon document word for word, read it back, cite it, search it
-(decision 0065).
+(decision 0066).
 
 Every function takes a SQLAlchemy Connection. Reads see only what row-level security lets
 the caller see (team members). Loading never changes a row: a new version of a document is

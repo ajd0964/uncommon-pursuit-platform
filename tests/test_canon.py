@@ -1,4 +1,4 @@
-"""The canon library and the Experience Delivery page (decision 0065).
+"""The canon library and the Experience Delivery page (decision 0066).
 
 Every document here is synthetic: Word files built in the test with the canon's paragraph
 styles and file names, carrying test words, never the canon's text."""

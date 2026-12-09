@@ -54,7 +54,7 @@ T, R, G, OW, IN, V = DOORS
 FEATURES: tuple[Feature, ...] = (
     # The Uncommon Pursuit -------------------------------------------------------------------
     # The primary mission is the delivery of the experience (owner, 2026-12-09). The page
-    # shows the canon's own words and the features that deliver each (decision 0065).
+    # shows the canon's own words and the features that deliver each (decision 0066).
     _f(
         "experience.delivery",
         "The Uncommon Pursuit",

@@ -1,5 +1,5 @@
 {# The canon's own words for one locator, or a plain statement that the loaded version does
-   not carry them. Never a paraphrase (decision 0065). Pass `ws` (citations) and `missing`. #}
+   not carry them. Never a paraphrase (decision 0066). Pass `ws` (citations) and `missing`. #}
 {% if ws %}
 <div class="canon-words">{% for c in ws %}<p>{{ c.body }}</p>{% endfor %}</div>
 <p class="cite"><a href="{{ ws[0].href }}">{{ ws[0].where }}{% if ws[0].heading %} · {{ ws[0].heading }}{% endif %}</a></p>

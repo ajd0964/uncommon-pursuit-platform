@@ -1063,7 +1063,7 @@ async def billing_run(request: Request):
     return go(f"/team/billing?month={chosen.isoformat()}", "billed")
 
 
-# Portal sign-in help (decision 0065) ----------------------------------------------------------
+# Portal sign-in help (decision 0063) ----------------------------------------------------------
 
 
 def sign_in_access_for(d: Door, parties: list) -> list[dict]:

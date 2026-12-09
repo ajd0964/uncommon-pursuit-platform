@@ -1,4 +1,4 @@
-"""Two-step sign-in on every door (decision 0065): setting up an authenticator app at the
+"""Two-step sign-in on every door (decision 0063): setting up an authenticator app at the
 first sign-in, recovery codes, and the Security screen where a person sees their recent
 sign-ins, issues new recovery codes and signs out everywhere else.
 

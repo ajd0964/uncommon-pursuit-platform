@@ -400,7 +400,7 @@ def sign_in(
     return SignInResult(SignIn.OK, acct.id, token)
 
 
-# Two-factor enrolment and recovery codes (decision 0065) -------------------------------------
+# Two-factor enrolment and recovery codes (decision 0063) -------------------------------------
 
 RECOVERY_CODES = 10
 _RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
