@@ -40,7 +40,7 @@ class Section:
 
 
 TREE: tuple[Section, ...] = (
-    # The primary mission first: the experience the platform exists to deliver (decision 0066).
+    # The primary mission first: the experience the platform exists to deliver (decision 0068).
     Section(
         "pursuit",
         "The Uncommon Pursuit",
