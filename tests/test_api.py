@@ -1,4 +1,4 @@
-"""The platform's own API (decision 0060) end to end on the synthetic Kingsbrook: tokens
+"""The platform's own API (decision 0063) end to end on the synthetic Kingsbrook: tokens
 issued at the console, sign-in for apps, rights narrowed by role and by token, row-level
 security, limits, idempotent writes, the call record, and the coverage plan."""
 
@@ -342,3 +342,13 @@ def test_every_feature_is_covered_or_planned(world):
     stale = served & set(PENDING)
     assert not stale, f"served but still listed as pending: {sorted(stale)}"
     assert set(PENDING) <= {f.key for f in FEATURES}
+
+
+def test_signing_in_again_never_ends_a_personal_token(world):
+    """The cap on open sessions (decision 0062) counts each channel apart and leaves
+    personal API tokens alone."""
+    token = issue(world, name="Survives sign-ins")
+    for _ in range(5):
+        console(world)
+        api(world).post("/api/v1/sessions", json={"login": TEAM, "password": PASSWORD})
+    assert api(world, token).get("/api/v1/me").status_code == 200

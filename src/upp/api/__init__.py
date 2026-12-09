@@ -1,1 +1,1 @@
-"""The platform's own versioned API (decision 0060)."""
+"""The platform's own versioned API (decision 0063)."""

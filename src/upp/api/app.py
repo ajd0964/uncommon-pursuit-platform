@@ -1,4 +1,4 @@
-"""The platform's own API, version 1 (decision 0060), mounted at /api/v1.
+"""The platform's own API, version 1 (decision 0063), mounted at /api/v1.
 
 JSON over HTTPS, resource-oriented, described by an OpenAPI 3.1 document at
 /api/v1/openapi.json (served to authenticated callers only). Errors are RFC 9457 problems.

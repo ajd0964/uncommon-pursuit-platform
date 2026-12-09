@@ -14,9 +14,9 @@ from sqlalchemy.engine import Engine
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from upp.api.app import create_api
-from upp.config import is_production
+from upp.config import check_fips, is_production
 from upp.db import make_engine
-from upp.identity.service import SignIn, sign_in, sign_out
+from upp.identity.service import Client, SignIn, sign_in, sign_out
 from upp.ledger import ledger_engine
 from upp.web import (
     field,
@@ -102,14 +102,22 @@ class SecurityHeaders(BaseHTTPMiddleware):
         return response
 
 
+def client_of(request: Request) -> Client:
+    """The caller's address and browser, for the sign-in audit trail only. Behind the load
+    balancer (E06) the address comes from its forwarded header, configured there."""
+    host = request.client.host if request.client else None
+    return Client(ip=host, agent=(request.headers.get("user-agent") or "")[:200] or None)
+
+
 def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> FastAPI:
     web_secret()  # fail closed at start-up, not on the first form
+    check_fips()  # production runs on a FIPS 140-3 module or does not start (decision 0062)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.engine = engine or make_engine()
     app.state.ledger = ledger or ledger_engine()
     app.add_middleware(SecurityHeaders)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    # The platform's own API (decision 0060), on the same engines and the same security.
+    # The platform's own API (decision 0063), on the same engines and the same security.
     app.mount("/api/v1", create_api(app.state.engine, app.state.ledger), name="api")
 
     @app.exception_handler(SignInRequired)
@@ -129,7 +137,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         password = form.get("password") or ""
         code = (form.get("code") or "").strip() or None
         with transaction(request.app.state.engine, "upp_auth") as s:
-            result = sign_in(s, login, password, code)
+            result = sign_in(s, login, password, code, client=client_of(request))
         if result.outcome is SignIn.NEEDS_CODE:
             return page(request, "sign_in.html", step="code", login=login)
         if result.outcome is SignIn.NEEDS_ENROLMENT:
@@ -157,7 +165,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     async def sign_out_submit(request: Request):
         with door(request) as d:
             await form_of(request, d)
-            sign_out(d.session, d.token)
+            sign_out(d.session, d.token, client=client_of(request))
         response = go("/sign-in", "signed_out")
         response.delete_cookie(COOKIE, path="/")
         return response

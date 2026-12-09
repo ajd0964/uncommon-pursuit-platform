@@ -209,7 +209,7 @@ def transaction(
     engine: Engine, role: str, token: str | None = None, channel: str = "browser"
 ) -> Iterator[Session]:
     """One transaction as `role`, carrying the sign-in token and the channel it arrived on
-    (decision 0060: a session resolves only on its own channel). Commits on success."""
+    (decision 0063: a session resolves only on its own channel). Commits on success."""
     with engine.connect() as conn, conn.begin():
         conn.execute(text(f"SET LOCAL ROLE {role}"))
         conn.execute(
@@ -244,6 +244,7 @@ def door(request: Request) -> Iterator[Door]:
         )
         if me is None:
             raise SignInRequired
+        s.execute(text("SELECT identity.touch_session()"))  # idle limit (decision 0062)
         given = me["preferred_name"] or me["given_name"] or ""
         yield Door(
             session=s,

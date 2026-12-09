@@ -1,4 +1,4 @@
-# 0060. The platform's own API, version 1: tokens, rights, limits, the record and coverage
+# 0063. The platform's own API, version 1: tokens, rights, limits, the record and coverage
 
 Date: 2026-12-09
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -11,7 +11,7 @@ Trace: register F01.14 (Open API; parity: PM INT01 offered by 13 of 14, hospital
 
 ## Decision
 
-1. **Channels** (migration 0055). `identity.app_session.kind` is `browser` or `api`. `governance.actor_party()` resolves a session only on the channel named by `upp.channel` (unset is browser), so an API token opens nothing at the screens and a browser cookie opens nothing at the API. Every row-level security policy is unchanged.
+1. **Channels** (migration 0058). `identity.app_session.kind` is `browser` or `api`. `governance.actor_party()` resolves a session only on the channel named by `upp.channel` (unset is browser), so an API token opens nothing at the screens and a browser cookie opens nothing at the API. Every row-level security policy is unchanged.
 2. **Tokens.** `api.token` names the holder, the rights the token is limited to (`scopes`, feature to VAED), its life (at most 90 days, enforced by a constraint) and its revocation. The secret begins `upp_`, is shown once and is kept only as a SHA-256 digest. Personal tokens are issued only at the console (`/team/admin/api`), by the signed-in holder for themselves, through `api.issue_token`, which checks Add on `admin.api` in the database. Apps sign in at `POST /api/v1/sessions` (password, roles, second factor) for an eight-hour app token carrying every right the person's roles grant.
 3. **Rights.** A call carries the intersection of the holder's role grants at that moment and the token's scopes. Each operation declares its feature and right once (`upp.api.door.op`); the door checks it and the OpenAPI document shows it. A role ending ends the token's reach on the next call.
 4. **Limits.** 600 calls a minute per token by default (1 to 3,000 per token), counted in Postgres so every worker shares one count. A refused call returns 429 with `Retry-After` and is not counted. Sign-in is limited to 10 attempts a minute per sign-in name and 60 per address.

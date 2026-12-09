@@ -1,11 +1,12 @@
-"""The platform's own API (decision 0060): bearer tokens that carry the holder's role grants,
+"""The platform's own API (decision 0063): bearer tokens that carry the holder's role grants,
 an append-only record of every call, per-token rate limits and idempotent writes.
 
 1. Channels. identity.app_session gains `kind` ('browser' or 'api'). governance.actor_party()
    resolves a session only on its own channel, named by the transaction setting
    upp.channel (unset means browser). A token issued for the API therefore opens nothing
    at the cookie doors, and a stolen browser cookie opens nothing at the API. Every
-   policy that reads actor_party() is unchanged.
+   policy that reads actor_party() is unchanged, and the idle check of decision 0062
+   stays (API sessions carry no idle limit).
 2. Tokens. api.token is the API's view of an api-kind session: whose it is, its name, the
    rights it is limited to (scopes), when it ends and who revoked it. A token never holds
    more than its holder: the API grants the intersection of the token's scopes and the
@@ -20,15 +21,15 @@ an append-only record of every call, per-token rate limits and idempotent writes
    address). api.idempotency keeps the outcome of a write under its Idempotency-Key so a
    retried write is applied once.
 
-Revision ID: 0055
-Revises: 0054
+Revision ID: 0058
+Revises: 0057
 Create Date: 2026-12-09
 """
 
 from alembic import op
 
-revision = "0055"
-down_revision = "0054"
+revision = "0058"
+down_revision = "0057"
 branch_labels = None
 depends_on = None
 
@@ -55,6 +56,7 @@ def upgrade() -> None:
            AND s.kind = coalesce(nullif(current_setting('upp.channel', true), ''), 'browser')
            AND s.revoked_at IS NULL
            AND s.expires_at > now()
+           AND (s.idle_limit IS NULL OR s.last_seen_at + s.idle_limit > now())
            AND ua.disabled_at IS NULL
            AND p.merged_into IS NULL
            AND EXISTS (SELECT 1 FROM identity.party_role r
@@ -115,8 +117,9 @@ def upgrade() -> None:
         END IF;
         SELECT id INTO v_account FROM identity.user_account
          WHERE party_id = v_party AND disabled_at IS NULL;
-        INSERT INTO identity.app_session (user_account_id, token_hash, expires_at, kind)
-             VALUES (v_account, sha256(convert_to(p_secret, 'UTF8')), p_expires, 'api')
+        INSERT INTO identity.app_session (user_account_id, token_hash, expires_at, kind,
+                                          idle_limit)
+             VALUES (v_account, sha256(convert_to(p_secret, 'UTF8')), p_expires, 'api', NULL)
           RETURNING id INTO v_session;
         INSERT INTO api.token (session_id, party_id, kind, name, scopes, hint, expires_at,
                                rate_per_minute)

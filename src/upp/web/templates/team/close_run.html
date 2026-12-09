@@ -62,10 +62,44 @@
     <table class="t"><thead><tr><th>Exception</th>{% if t.agent in ('flux', 'annual_flux') %}<th>Explanation</th>{% endif %}</tr></thead><tbody>
       {% for x in t.exceptions %}<tr><td>{{ x.what }}</td>
         {% if t.agent in ('flux', 'annual_flux') %}<td>{% set n = notes.get(t.id, {}).get(x.ref|int) %}{% if n %}{{ n.explanation }} <span class="mini">· {{ n.who }}</span>{% endif %}
-          {% if t.state == 'prepared' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}
+          {% set dr = (offers.get(t.id, [])|selectattr('kind', 'equalto', 'explanation')|selectattr('account_id', 'equalto', x.ref|int)|rejectattr('decision')|list) %}
+          {% if dr and t.state == 'prepared' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}{% set p = dr[0] %}
+          <form class="draft-form" method="post" action="/team/close/{{ r.id }}/proposal">{% include "team/_csrf.html" %}<input type="hidden" name="proposal_id" value="{{ p.id }}">
+            <span class="label">AI Draft · {{ 'Demonstration' if p.engine == 'demonstration' else p.model }} · yours once you use it</span>
+            <textarea class="input" name="text" rows="4" minlength="10" required>{{ p.ai_final or p.ai_text }}</textarea>
+            {% for f in p.register_findings or [] %}<span class="hint">{{ f }}</span>{% endfor %}
+            <span><button class="btn small" type="submit" name="act" value="use">Use</button> <button class="btn small quiet" type="submit" name="act" value="discard" formnovalidate>Discard</button></span>
+          </form>
+          {% elif t.state == 'prepared' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}
           <form class="inline-form" method="post" action="/team/close/{{ r.id }}/explain">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}"><input type="hidden" name="account_id" value="{{ x.ref }}"><input class="input" name="explanation" placeholder="Why it moved, and what is being done" minlength="10" required><button class="btn small quiet" type="submit">{{ 'Change' if n else 'Explain' }}</button></form>
           {% endif %}</td>{% endif %}</tr>{% endfor %}
     </tbody></table>
+    {% endif %}
+    {% if t.agent in ('flux', 'annual_flux') and t.state == 'prepared' and r.state != 'certified' %}
+    <div class="assist-bar">{% if ai_on.A27 %}{% if me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'A') %}<form method="post" action="/team/close/{{ r.id }}/propose">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}"><button class="btn small quiet" type="submit">Draft Explanations With AI</button></form>{% endif %}<span class="hint">AI drafts each unexplained line from the month's postings; names are replaced before anything leaves the platform. You use, edit or discard each draft (register A27).</span>{% else %}<span class="hint">AI drafting of explanations (register A27) is switched off for this entity. Only the Principal switches it on, in AI Controls.</span>{% endif %}</div>
+    {% endif %}
+    {% if t.agent == 'bank' and t.workpaper_id %}
+    {% set ms = offers.get(t.id, [])|selectattr('kind', 'equalto', 'match')|list %}
+    <h3 class="sub">Proposed Matches</h3>
+    <div class="assist-bar">{% if r.state != 'certified' and t.state not in ('signed_off', 'not_applicable') and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'A') %}<form method="post" action="/team/close/{{ r.id }}/propose">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}"><button class="btn small quiet" type="submit">Propose Matches</button></form>{% endif %}<span class="hint">For each bank line the bank's own matching left open: the same amount within 10 days, nearest first; then a day's postings that add to it; then two or three postings that add to it exactly. Nothing is matched until you accept.{% if ai_on.A25 %} AI explains each proposal (register A25).{% endif %}</span></div>
+    {% if ms %}
+    <div class="tscroll"><table class="t"><thead><tr><th>Bank Line</th><th>Postings</th><th>Why</th><th>Decision</th></tr></thead><tbody>
+    {% for p in ms %}<tr>
+      <td>{{ p.posted_on|day('short') }} · {{ p.description }}<br><b>{{ p.amount|money }}</b> <span class="mini">{{ p.bank_account }} ending {{ p.account_last4 }}</span></td>
+      <td class="mini wrap">{% for x in p.postings or [] %}{{ x.posted_on|day('short') }} · {{ x.narration }} · <b>{{ x.amount|money }}</b><br>{% endfor %}</td>
+      <td class="mini wrap">{{ p.reason }}{% if p.ai_final or p.ai_text %}<br><span class="label">AI · {{ 'Demonstration' if p.engine == 'demonstration' else p.model }}</span> {{ p.ai_final or p.ai_text }}{% endif %}</td>
+      <td>{% if p.decision %}<span class="pill {{ 'ok' if p.decision == 'accepted' else '' }}">{{ p.decision|capitalize }}</span> <span class="mini">{{ p.decided_by }}{% if p.decision_note %} · {{ p.decision_note }}{% endif %}</span>
+        {% elif r.state != 'certified' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}<form class="inline-form" method="post" action="/team/close/{{ r.id }}/proposal">{% include "team/_csrf.html" %}<input type="hidden" name="proposal_id" value="{{ p.id }}"><input class="input" name="note" placeholder="Note (optional)"><button class="btn small" type="submit" name="act" value="accept">Accept</button><button class="btn small quiet" type="submit" name="act" value="discard">Discard</button></form>
+        {% else %}<span class="pill attn">Waiting</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    {% if recs %}
+    <h3 class="sub">Reconciliations</h3>
+    <table class="t"><thead><tr><th>Account</th><th>Through</th><th class="r">Difference</th><th class="r">Unmatched</th><th>State</th></tr></thead><tbody>
+    {% for x in recs %}<tr><td>{{ x.name }} ending {{ x.account_last4 }}</td><td>{{ x.through|day('short') }}</td><td class="r">{{ x.difference|money if x.difference is not none else 'Not computed' }}</td><td class="r">{{ x.unmatched_bank_lines if x.unmatched_bank_lines is not none else '' }}</td>
+      <td>{% if x.completed_at %}<span class="pill ok">Completed</span> <span class="mini">{{ x.completed_at|day('short') }}</span>{% elif r.state != 'certified' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}<form class="inline-form" method="post" action="/team/close/{{ r.id }}/reconciled">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}"><input type="hidden" name="statement_id" value="{{ x.statement_id }}"><button class="btn small quiet" type="submit" {% if x.difference != 0 or x.unmatched_bank_lines %}disabled{% endif %}>Complete Reconciliation</button></form>{% else %}<span class="pill attn">Open</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
     {% endif %}
     {% if t.code in ('M12', 'Y06') and t.figures %}
     <p class="facts-line"><span>Revenue <b>{{ t.figures.revenue|money }}</b></span><span>Expense <b>{{ t.figures.expense|money }}</b></span><span>NOI <b>{{ t.figures.noi|money }}</b></span><span>Collections <b>{{ t.figures.collections|money }}</b></span>{% if t.figures.revenue_per_home %}<span>Revenue per home <b>{{ t.figures.revenue_per_home|money }}</b></span>{% endif %}</p>

@@ -1,4 +1,4 @@
-"""The API's door (decision 0060): who is calling, what they may do, how often, and the
+"""The API's door (decision 0063): who is calling, what they may do, how often, and the
 record of the call.
 
 Every call runs in up to three short transactions:
@@ -170,13 +170,15 @@ def authenticate(engine, token: str, state: dict) -> TokenInfo:
             {"t": token},
         ).one_or_none()
         if row is None:
-            raise Problem(
+            deny = Problem(
                 401,
                 "unauthenticated",
                 "Sign-in required",
                 "This token is unknown, expired or revoked.",
                 headers={"WWW-Authenticate": 'Bearer realm="upp", error="invalid_token"'},
             )
+            state["denied"] = True
+            raise deny
         state["token_id"] = row.id
         state["party_id"] = row.party_id
         conn = s.connection()
@@ -199,6 +201,20 @@ def authenticate(engine, token: str, state: dict) -> TokenInfo:
             row.scopes,
             row.expires_at,
             row.rate_per_minute,
+        )
+
+
+def deny_record(request: Request) -> None:
+    """A refused bearer token goes to the sign-in audit trail too (decision 0062), with the
+    address and agent but never the token."""
+    with transaction(request.app.state.engine, "upp_auth") as s:
+        s.execute(
+            text("SELECT identity.log_auth_event('api_denied', NULL, NULL, NULL, :ip, :ua, :d)"),
+            {
+                "ip": request.client.host if request.client else None,
+                "ua": request.headers.get("user-agent"),
+                "d": f"{request.method} {request.url.path}"[:200],
+            },
         )
 
 
@@ -251,7 +267,12 @@ def api_door(request: Request) -> Iterator[ApiDoor]:
     feature, right = declared(request)
     state["feature"], state["needed"] = feature, right
     token = bearer(request)
-    info = authenticate(request.app.state.engine, token, state)
+    try:
+        info = authenticate(request.app.state.engine, token, state)
+    except Problem:
+        if state.pop("denied", False):
+            deny_record(request)
+        raise
     with transaction(request.app.state.engine, "upp_app", token, channel="api") as s:
         me = (
             s.execute(

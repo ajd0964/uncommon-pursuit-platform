@@ -1,4 +1,4 @@
-"""App sessions: how the platform's own apps sign a person in to the API (decision 0060).
+"""App sessions: how the platform's own apps sign a person in to the API (decision 0063).
 
 A sign-in here is the same sign-in as the screens (password, roles in force, second factor
 where required) and opens an API-channel session for eight hours that carries every right
@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from upp.api.door import Problem, api_door, hit, op
-from upp.identity.service import SignIn, sign_in
+from upp.identity.service import Client, SignIn, sign_in
 from upp.web.core import transaction
 
 router = APIRouter(tags=["Sessions"])
@@ -60,7 +60,12 @@ def open_session(request: Request, body: SignInBody):
             raise
     with transaction(request.app.state.engine, "upp_auth") as s:
         result = sign_in(
-            s, body.login, body.password, (body.code or "").strip() or None, kind="api"
+            s,
+            body.login,
+            body.password,
+            (body.code or "").strip() or None,
+            kind="api",
+            client=Client(ip=ip, agent=(request.headers.get("user-agent") or "")[:200] or None),
         )
         if result.outcome is SignIn.NEEDS_CODE:
             raise Problem(
@@ -74,7 +79,8 @@ def open_session(request: Request, body: SignInBody):
                 403,
                 "enrolment_required",
                 "Second factor not set up",
-                "Set up the authenticator app at the screens first.",
+                "Set up the authenticator app by signing in once in a browser; it is never "
+                "set up over the API.",
             )
         if result.outcome is not SignIn.OK:
             raise Problem(401, "sign_in_denied", "Sign-in denied", "Those details didn't match.")
