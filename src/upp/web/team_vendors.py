@@ -13,6 +13,8 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException, Request
 
+from upp.comms.calls import calls as vendor_calls
+from upp.comms.calls import seconds_words
 from upp.web.core import form_of, go, page
 from upp.web.team import _base, _today, properties, team_door
 
@@ -210,6 +212,9 @@ def vendor_detail(request: Request, vendor_id: uuid.UUID):
             **ctx,
             v=v,
             jobs=jobs,
+            calls=vendor_calls(d.session, party_id=v["party_id"], limit=10),
+            mins=seconds_words,
+            tz=(ctx["prop"] or {}).get("time_zone"),
             today=today,
             problem=request.query_params.get("problem"),
         )

@@ -50,6 +50,33 @@ class Sender:
     def send(self, channel: str, to: str, body: str, subject: str | None = None) -> Outcome:
         return LOGGED
 
+    def place_call(self, to: str, bridge_to: str | None, property_id: str) -> Outcome:
+        """Ring the team member, then the person, recording from the answer (decision 0052).
+        The recorder only writes the call on the record."""
+        return CALL_LOGGED
+
+    def stop_recording(self, call_id: str | None) -> bool:
+        return False
+
+    def fetch_recording(self, url: str) -> bytes | None:
+        return None
+
+
+CALL_LOGGED = Outcome(
+    "logged", reason="Telephony keys are not set, so the call was written on the record only."
+)
+
+
+def _get(url: str, headers: dict) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 (fixed https)
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except (urllib.error.URLError, TimeoutError) as e:
+        return 0, str(e).encode()
+
 
 def _post(url: str, data: bytes, headers: dict) -> tuple[int, dict, bytes]:
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
@@ -76,10 +103,60 @@ class TwilioSendGrid(Sender):
 
     name = "twilio"
 
-    def __init__(self, sid, token, from_number, sg_key, sg_from, public_url, post=_post):
+    def __init__(self, sid, token, from_number, sg_key, sg_from, public_url, post=_post, get=_get):
         self.sid, self.token, self.from_number = sid, token, from_number
         self.sg_key, self.sg_from, self.public_url = sg_key, sg_from, public_url
-        self._post = post
+        self._post, self._get = post, get
+
+    def _auth(self) -> str:
+        return "Basic " + base64.b64encode(f"{self.sid}:{self.token}".encode()).decode()
+
+    def _hook(self, path: str) -> str:
+        return (self.public_url or "").rstrip("/") + path
+
+    def place_call(self, to: str, bridge_to: str | None, property_id: str) -> Outcome:
+        """Twilio rings the team member first; when they answer it dials the person, plays
+        the person the recording notice before they are connected (the Number url), and
+        records both sides from the answer, so the notice itself is on the recording
+        (twilio.com/docs/voice/twiml/dial, read 2026-12-08)."""
+        if not (self.sid and self.token and self.from_number and self.public_url):
+            return CALL_LOGGED
+        if not bridge_to:
+            return Outcome("failed", "twilio", None, "No phone number to ring the team member.")
+        notice = escape(self._hook(f"/hooks/twilio/notice?p={property_id}"), {'"': "&quot;"})
+        rec = escape(self._hook("/hooks/twilio/recording"), {'"': "&quot;"})
+        twiml = (
+            "<Response><Say>Connecting your call. It is recorded and transcribed.</Say>"
+            f'<Dial callerId="{escape(self.from_number)}" record="record-from-answer-dual" '
+            f'recordingStatusCallback="{rec}" recordingStatusCallbackEvent="completed">'
+            f'<Number url="{notice}">{escape(e164(to))}</Number></Dial></Response>'
+        )
+        return self._twilio(
+            "Calls", {"To": e164(bridge_to), "From": self.from_number, "Twiml": twiml}
+        )
+
+    def stop_recording(self, call_id: str | None) -> bool:
+        """Stop the recording of a call in progress (Twilio.CURRENT is the call's live
+        recording)."""
+        if not (call_id and self.sid and self.token):
+            return False
+        code, _h, _raw = self._post(
+            f"https://api.twilio.com/2010-04-01/Accounts/{self.sid}/Calls/{call_id}/"
+            "Recordings/Twilio.CURRENT.json",
+            urllib.parse.urlencode({"Status": "stopped"}).encode(),
+            {"Authorization": self._auth(), "Content-Type": "application/x-www-form-urlencoded"},
+        )
+        return 200 <= code < 300
+
+    def fetch_recording(self, url: str) -> bytes | None:
+        """The recording's audio as MP3. Only Twilio's own API host is fetched."""
+        if not (self.sid and self.token):
+            return None
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != "https" or parts.hostname != "api.twilio.com":
+            return None
+        code, raw = self._get(url + ".mp3", {"Authorization": self._auth()})
+        return raw if 200 <= code < 300 and raw else None
 
     def _twilio(self, resource: str, fields: dict) -> Outcome:
         if not (self.sid and self.token and self.from_number):

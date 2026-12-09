@@ -486,6 +486,12 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             people=people,
             reach=reach(people),
             messages=messages_for(d.session, agreement_id, 5),
+            my_phone=d.value(
+                "SELECT value FROM identity.contact_point WHERE party_id = :p AND channel IN "
+                "('voice', 'sms') AND retired_at IS NULL ORDER BY (channel = 'voice') DESC, "
+                "created_at DESC LIMIT 1",
+                p=d.party_id,
+            ),
             prefs=comm_preferences(d.session, [p["id"] for p in people]),
             comm_channels=COMM_CHANNELS,
             comm_channel_words=dict(COMM_CHANNELS),

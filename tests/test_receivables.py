@@ -305,7 +305,8 @@ def test_the_michigan_rules_carry_their_sources(kb):
     rows = q(
         eng,
         "SELECT topic, source_citation, confidence, counsel_review "
-        "FROM governance.jurisdiction_rule WHERE jurisdiction = 'US-MI' ORDER BY topic",
+        "FROM governance.jurisdiction_rule WHERE jurisdiction = 'US-MI' AND topic LIKE 'deposit.%' "
+        "ORDER BY topic",
     )
     assert [r.topic for r in rows] == [
         "deposit.forwarding_address_days",

@@ -80,7 +80,7 @@ def test_the_parts_page_shows_stock_states_and_the_reorder_list(world):
     assert "Furnace filter 16x25x1" in page and "Truck 1" in page
     assert "Below minimum" in page and "Out" in page and "Reorder List" in page
     assert "Demo Plumbing Co." in page  # flappers short, vendor on the reorder list
-    assert 'href="tel:' in page  # Call, Text, Email on the vendor
+    assert 'href="/team/calls/dial?to=' in page  # Call, Text, Email on the vendor
     assert inventory(world) == stock_value(world)  # the books equal the stockroom
     short = c.get("/team/maintenance/parts?show=short").text.split("Reorder List")[0]
     assert "Toilet flapper" in short and "Wax ring" not in short

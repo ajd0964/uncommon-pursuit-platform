@@ -1,0 +1,50 @@
+{% extends "team/base.html" %}
+{% block title %}Calls{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Calls</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · Every Call On The Record</p>
+    <h1 class="serif">Calls</h1>
+    <p class="facts-line"><span><b>{{ counts.all }}</b> calls</span><span><b>{{ counts.unfiled }}</b> not yet filed</span><span>Recorded and transcribed, with the same notice on every call</span></p>
+  </div>
+</header>
+
+{% if not live %}<p class="note u-mb-20px">Telephony keys are not set yet. Calls placed here are written on the record but nothing rings; a recording made another way can be added to the call.</p>{% endif %}
+
+<section class="kpis k4" aria-label="Call figures">
+  <div class="kpi"><p class="eyebrow">Residents</p><p class="v">{{ counts.resident }}</p><p class="d">On a household's record</p></div>
+  <div class="kpi"><p class="eyebrow">Vendors</p><p class="v">{{ counts.vendor }}</p><p class="d">On a vendor's record</p></div>
+  <div class="kpi"><p class="eyebrow">Prospects</p><p class="v">{{ counts.prospect }}</p><p class="d">On a prospect's record</p></div>
+  <div class="kpi"><p class="eyebrow">Not Yet Filed</p><p class="v">{{ counts.unfiled }}</p><p class="d">From a number we did not know</p></div>
+</section>
+
+<form class="fbar" method="get" action="/team/calls" role="search">
+  <label><span class="k">Show</span><select name="show">{% for k, l in shows %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, number or words said" autocomplete="off"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if q or show != 'all' %}<a class="link small" href="/team/calls">Reset</a>{% endif %}
+</form>
+
+<section class="pcard flat">
+  <header><h2>Call Log</h2><span class="mini">{{ rows|length }} shown · {{ recorded }} recorded · {{ heard }} transcribed · newest first</span></header>
+  {% if rows %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">When</th><th data-sort="text">With</th><th data-sort="text">Record</th><th>Direction</th><th class="r" data-sort="num">Length</th><th>Recording</th><th class="hp">What Was Said</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td data-v="{{ r.created_at.isoformat() }}"><a class="n" href="/team/calls/{{ r.id }}">{{ r.created_at|clock(tz) }}</a></td>
+        <td>{% if r.person %}{{ r.person }}{% else %}<span class="mini">{{ r.from_value if r.direction == 'in' else r.to_value or 'Unknown number' }}</span>{% endif %}{% if r.site %} <span class="code">{{ r.site }}</span>{% endif %}</td>
+        <td>{% if r.record_kind %}{{ kinds[r.record_kind] }}{% else %}<span class="pill attn">Not filed</span>{% endif %}</td>
+        <td>{{ 'They called' if r.direction == 'in' else 'We called' }}</td>
+        <td class="r" data-v="{{ r.seconds or 0 }}">{{ mins(r.seconds) }}</td>
+        <td>{% if r.recording_id %}<span class="pill ok">Recorded</span>{% elif r.status == 'suppressed' %}<span class="pill attn">Not placed</span>{% elif r.through_platform %}<span class="pill">Waiting</span>{% else %}<span class="pill">Noted by hand</span>{% endif %}{% if r.stopped_at %} <span class="mini">stopped on request</span>{% endif %}</td>
+        <td class="hp wrap">{% if r.words %}“{{ r.words|truncate(110) }}”{% elif r.recording_id %}<span class="mini">Waiting for its transcript</span>{% elif not r.through_platform %}{{ r.body|truncate(110) }}{% else %}<span class="mini">—</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">{% if q %}Nothing matches &ldquo;{{ q }}&rdquo;.{% else %}No call matches this view.{% endif %}</p>{% endif %}
+</section>
+{% endblock %}

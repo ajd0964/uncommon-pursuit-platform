@@ -467,6 +467,17 @@ FEATURES: tuple[Feature, ...] = (
         "live",
         "VA",
     ),
+    # Built by the call recording PR (decision 0052).
+    _f(
+        "comms.calls",
+        "Communications",
+        "Calls, Recordings And Transcripts",
+        T,
+        "F01.07 F01.17 F02.15",
+        "live",
+        "VAE",
+        route="/team/calls",
+    ),
     _f(
         "comms.broadcasts",
         "Communications",
@@ -937,6 +948,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/walks", "service.inspections"),
     (r"^/team/vendors", "service.vendors"),
     (r"^/team/broadcasts", "comms.broadcasts"),
+    (r"^/team/calls", "comms.calls"),
     (r"^/team/payables/(requests|settings)", "acct.vendor_payments"),
     (r"^/team/payables/vendors", "acct.vendor_banking"),
     (r"^/team/payables", "acct.payables"),

@@ -13,7 +13,7 @@
   </div>
   <div class="actions no-print">
     <div class="reach" role="group" aria-label="Reach the household">
-      {% for key, label, scheme in [('call', 'Call', 'tel:'), ('text', 'Text', 'sms:'), ('email', 'Email', 'mailto:')] %}{% set r = reach[key] %}
+      {% for key, label, scheme in [('call', 'Call', '/team/calls/dial?to='), ('text', 'Text', 'sms:'), ('email', 'Email', 'mailto:')] %}{% set r = reach[key] %}
       {% if r %}<a class="btn quiet small" href="{{ scheme }}{{ r[1] if key == 'email' else r[1]|dial }}" title="{{ label }} {{ r[0] }} · {{ r[1] }}">{{ label }}</a>
       {% else %}<span class="btn quiet small is-off" aria-disabled="true" title="{{ {'call': 'No phone number on file', 'text': 'No mobile number on file', 'email': 'No email on file'}[key] }}">{{ label }}</span>{% endif %}
       {% endfor %}
@@ -244,7 +244,8 @@
       {% if messages %}
       <ul class="msgs">{% for m in messages %}<li>
         <p class="mini"><b>{{ comm_channel_words[m.channel] }}</b> {{ 'to' if m.direction == 'out' else 'from' }} {{ m.person or (m.from_value if m.direction == 'in' else m.to_value) or 'unknown' }} · {{ m.created_at|clock(tz) }}{% if m.broadcast_id %} · <a class="link" href="/team/broadcasts/{{ m.broadcast_id }}">Broadcast</a>{% endif %} <span class="pill {{ 'ok' if m.status in ('sent', 'delivered', 'received') else ('attn' if m.status in ('suppressed', 'failed') else '') }}">{{ comm_label(m) }}</span></p>
-        <p class="msg-body">{% if m.subject %}<b>{{ m.subject }}</b> · {% endif %}{{ m.body|truncate(160) }}</p>
+        {% if m.channel == 'voice' and (m.recording_id or m.through_platform) %}<p class="msg-body">{% if m.heard %}“{{ m.heard|truncate(160) }}”{% elif m.recording_id %}<span class="mini">Recorded · waiting for its transcript</span>{% else %}<span class="mini">Recorded call</span>{% endif %} · <a class="link" href="/team/calls/{{ m.id }}">Listen And Read</a></p>
+        {% else %}<p class="msg-body">{% if m.subject %}<b>{{ m.subject }}</b> · {% endif %}{{ m.body|truncate(160) }}</p>{% endif %}
         {% if m.status in ('suppressed', 'failed') and m.status_reason %}<p class="mini">{{ m.status_reason }}</p>{% endif %}
       </li>{% endfor %}</ul>
       <p class="pbody mini"><a class="link" href="/team/residents/{{ a.id }}/activity?show=communication">All communications</a></p>
@@ -265,7 +266,16 @@
         </form>
       </details>
       <details class="pbody">
-        <summary class="link small">Note a call</summary>
+        <summary class="link small">Place a recorded call</summary>
+        <form class="u-mt-10px" method="post" action="/team/calls/place">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Call</span><select class="select" name="who">{% for p in lessees %}<option value="{{ p.id }}:{{ a.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="label">Ring Me At</span><input class="input" name="bridge_to" value="{{ my_phone or '' }}" inputmode="tel" autocomplete="tel"><span class="hint">Your phone rings first, then theirs. They hear that the call is recorded and transcribed before they are connected.</span></label>
+          <div class="field"><button class="btn small" type="submit">Place Call</button></div>
+        </form>
+      </details>
+      <details class="pbody">
+        <summary class="link small">Note a call made off the platform</summary>
         <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/call">
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">With</span><select class="select" name="person">{% for p in lessees %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>

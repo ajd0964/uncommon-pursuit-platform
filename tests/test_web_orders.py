@@ -72,7 +72,7 @@ def test_the_manager_approves_within_authority_but_not_the_principals_order(worl
     c = client(world)
     kit = order_with(world, "rebuild kit")
     page = c.get(f"/team/maintenance/orders/{kit}").text
-    assert "General Manager" in page and "Approve" in page and 'href="tel:' in page
+    assert "General Manager" in page and "Approve" in page and 'href="/team/calls/dial?to=' in page
     token = csrf(c, f"/team/maintenance/orders/{kit}")
     r = c.post(
         f"/team/maintenance/orders/{kit}/approve", data={"csrf": token}, follow_redirects=False
