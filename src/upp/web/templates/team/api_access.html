@@ -30,7 +30,7 @@
           <td>{{ t.name }} <span class="mini">…{{ t.hint }}</span></td>
           <td>{{ t.holder }}</td>
           <td>{{ 'Personal' if t.kind == 'personal' else 'App Sign-In' }}</td>
-          <td class="mini wrap">{% if t.scopes.get('*') == 'VAED' %}Everything their roles allow{% elif t.scopes.get('*') == 'V' %}View only{% else %}{{ t.scopes|length }} features{% endif %}</td>
+          <td class="mini">{% if t.scopes.get('*') == 'VAED' %}All Rights{% elif t.scopes.get('*') == 'V' %}View Only{% else %}{{ t.scopes|length }} {{ 'Feature' if t.scopes|length == 1 else 'Features' }}{% endif %}</td>
           <td>{{ t.expires_at|day('short') }}</td>
           <td>{{ t.last_used_at|day('short') if t.last_used_at else 'Never' }}</td>
           <td>{% if t.revoked_at %}<span class="pill">Revoked · {{ t.revoked_why }}</span>{% elif not t.live %}<span class="pill">Ended</span>{% else %}<span class="pill ok">Live</span>{% endif %}</td>
@@ -62,8 +62,8 @@
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="80" required autocomplete="off" placeholder="Month-end export"></label>
         <label class="field"><span class="label">Ends after</span><select class="select" name="days">{% for n in lifetimes %}<option value="{{ n }}" {% if n == 30 %}selected{% endif %}>{{ n }} days</option>{% endfor %}</select></label>
-        <fieldset class="field"><legend class="label">What it may do</legend>
-          {% for k, words in presets.items() %}<label class="choice"><input type="radio" name="preset" value="{{ k }}" {% if k == 'read' %}checked{% endif %}> {{ words }}</label>{% endfor %}
+        <fieldset class="choices"><legend class="label">What it may do</legend>
+          {% for k, (title, words) in presets.items() %}<label class="choice"><input type="radio" name="preset" value="{{ k }}" {% if k == 'read' %}checked{% endif %}><span><b>{{ title }}</b><small>{{ words }}</small></span></label>{% endfor %}
         </fieldset>
         <details><summary class="mini">Choose rights feature by feature</summary>
           <table class="t compact perm"><thead><tr><th>Feature</th>{% for x in 'VAED' %}<th class="c">{{ x }}</th>{% endfor %}</tr></thead><tbody>

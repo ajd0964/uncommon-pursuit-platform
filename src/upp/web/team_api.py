@@ -25,9 +25,9 @@ router = APIRouter(prefix="/team/admin/api")
 LONGEST_DAYS = 90
 LIFETIMES = (7, 30, 90)
 PRESETS = {
-    "read": "View only, on every feature I can see",
-    "all": "Everything my roles allow",
-    "custom": "Only the rights I choose below",
+    "read": ("View Only", "Reads every feature I can see; changes nothing"),
+    "all": ("All Rights", "Everything my roles allow, as they change"),
+    "custom": ("Chosen Rights", "Only the rights I tick feature by feature below"),
 }
 
 
