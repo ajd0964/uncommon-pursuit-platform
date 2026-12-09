@@ -37,7 +37,17 @@ BASE_SYSTEM = (
 
 
 # Where a draft will be read, as the fair housing wording log names it (decision 0053).
-SURFACES = ("message", "broadcast", "digest", "survey", "poll", "amenity", "community", "criteria")
+SURFACES = (
+    "message",
+    "broadcast",
+    "digest",
+    "survey",
+    "poll",
+    "amenity",
+    "community",
+    "criteria",
+    "report",  # close commentary read by owners and investors (decision 0060)
+)
 
 
 class AIOff(RuntimeError):
