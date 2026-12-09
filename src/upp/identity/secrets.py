@@ -1,10 +1,10 @@
 """Password hashing, password policy and time-based one-time passwords (RFC 6238), standard
-library only (decision 0061).
+library only (decision 0062).
 
 Passwords are hashed with PBKDF2-HMAC-SHA256 (NIST SP 800-132), the password-hashing scheme
 with FIPS 140-validated implementations, at 600,000 iterations, the work factor OWASP's
 Password Storage Cheat Sheet gives where FIPS 140 compliance is required. Hashes made before
-decision 0061 used scrypt, which is not a FIPS-approved algorithm; they still verify, and a
+decision 0062 used scrypt, which is not a FIPS-approved algorithm; they still verify, and a
 successful sign-in re-hashes them (`needs_rehash`), so the old scheme leaves the database as
 people sign in.
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 PBKDF2_ITERATIONS = 600_000
 _LEN = 32
-# scrypt parameters of hashes written before decision 0061 (verification only).
+# scrypt parameters of hashes written before decision 0062 (verification only).
 _SCRYPT_R, _SCRYPT_P = 8, 1
 
 MIN_LENGTH = 15
