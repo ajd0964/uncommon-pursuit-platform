@@ -419,6 +419,17 @@ def _copilot(d: Door, property_id: uuid.UUID, agreement_id: uuid.UUID) -> dict:
     }
 
 
+def _languages_card(d: Door, people: list[dict]) -> dict:
+    """Primary and secondary language selectors on the People card (decision 0060)."""
+    from upp.web.team_locale import household_languages, known_languages
+
+    conn = d.session.connection()
+    return {
+        "langs": household_languages(conn, [p["id"] for p in people]),
+        "known_langs": known_languages(conn),
+    }
+
+
 def _agreement_or_404(d: Door, agreement_id: uuid.UUID) -> dict:
     a = d.row(RESIDENTS_SQL + " AND a.id = :a", props=d.team_properties, a=agreement_id)
     if a is None:
@@ -511,6 +522,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
                 p=d.party_id,
             ),
             prefs=comm_preferences(d.session, [p["id"] for p in people]),
+            **_languages_card(d, people),
             comm_channels=COMM_CHANNELS,
             comm_channel_words=dict(COMM_CHANNELS),
             comm_purposes=COMM_PURPOSES,

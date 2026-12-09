@@ -318,7 +318,9 @@ def page(request: Request, name: str, d: Door | None = None, **context):
 
 def go(url: str, done: str | None = None) -> RedirectResponse:
     if done:
-        url += ("&" if "?" in url else "?") + f"done={done}"
+        # The confirmation goes in the query, ahead of any #fragment, so the page can read it.
+        url, hash_, fragment = url.partition("#")
+        url += ("&" if "?" in url else "?") + f"done={done}" + hash_ + fragment
     return RedirectResponse(url, status_code=303)
 
 

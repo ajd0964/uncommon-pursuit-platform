@@ -1,10 +1,12 @@
-"""A person's chosen language (decision 0060).
+"""A person's primary and secondary language (decision 0060).
 
-The language is the person's own choice: set by them, or by a team member at their spoken
+The languages are the person's own choice: set by them, or by a team member at their spoken
 request, and recorded as such. It is never inferred and never taken from the Primary
-Language sealed in the vault (decision 0053). It decides only the language of the person's
-door and of what the platform sends them; no screening, pricing, leasing, marketing
-audience or score reads it (tests/test_locale.py fails the build if one does)."""
+Language sealed in the vault (decision 0053). Either may be a language the platform does not
+offer yet; the door and messages use the first of the two that is offered, else English.
+They decide only the language of the person's door and of what the platform sends them;
+no screening, pricing, leasing, marketing audience or score reads them
+(tests/test_locale.py fails the build if one does)."""
 
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from sqlalchemy import text
 from upp.locale.catalog import SOURCE_LANGUAGE
 
 SET_BY = ("self", "team_at_request")
+KEEP = object()  # choose(): carry the secondary language over unchanged
 
 
 def offered(conn) -> list[dict]:
@@ -28,25 +31,63 @@ def offered(conn) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def chosen(conn, party_id: uuid.UUID) -> str | None:
-    """The person's latest choice, or None if they have made none."""
-    return conn.execute(
+def known(conn) -> list[dict]:
+    """Every language the platform knows, offered or not, English first, then by name."""
+    rows = conn.execute(
         text(
-            "SELECT language FROM locale.preference WHERE party_id = :p "
+            "SELECT tag, english_name, native_name, direction, offered FROM locale.language "
+            "ORDER BY tag <> 'en', english_name"
+        )
+    ).mappings()
+    return [dict(r) for r in rows]
+
+
+def languages(conn, party_id: uuid.UUID) -> tuple[str | None, str | None]:
+    """The person's latest (primary, secondary), or (None, None) if they have chosen none."""
+    row = conn.execute(
+        text(
+            "SELECT language, secondary FROM locale.preference WHERE party_id = :p "
             "ORDER BY recorded_at DESC, id DESC LIMIT 1"
         ),
         {"p": party_id},
-    ).scalar()
+    ).one_or_none()
+    return (row[0], row[1]) if row else (None, None)
 
 
-def choose(conn, party_id: uuid.UUID, language: str, set_by: str = "self") -> None:
+def chosen(conn, party_id: uuid.UUID) -> str | None:
+    """The language of the person's door: the first of their primary and secondary that is
+    offered, or None when neither is (the door then stays in English)."""
+    primary, secondary = languages(conn, party_id)
+    if primary is None:
+        return None
+    tags = {r["tag"] for r in offered(conn)}
+    return next((t for t in (primary, secondary) if t in tags), None)
+
+
+def choose(
+    conn,
+    party_id: uuid.UUID,
+    language: str,
+    set_by: str = "self",
+    secondary: object = KEEP,
+) -> None:
+    """Record a primary language, and a secondary one when given. Left out, the secondary
+    carries over (cleared if it would repeat the primary); None clears it."""
     if set_by not in SET_BY:
         raise ValueError(f"set_by must be one of {SET_BY}")
-    if chosen(conn, party_id) == language:
+    primary_was, secondary_was = languages(conn, party_id)
+    if secondary is KEEP:
+        secondary = secondary_was
+    if secondary == language:
+        secondary = None
+    if (primary_was, secondary_was) == (language, secondary):
         return
     conn.execute(
-        text("INSERT INTO locale.preference (party_id, language, set_by) VALUES (:p, :l, :s)"),
-        {"p": party_id, "l": language, "s": set_by},
+        text(
+            "INSERT INTO locale.preference (party_id, language, secondary, set_by) "
+            "VALUES (:p, :l, :s2, :s)"
+        ),
+        {"p": party_id, "l": language, "s2": secondary, "s": set_by},
     )
 
 

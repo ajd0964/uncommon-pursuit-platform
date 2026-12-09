@@ -93,24 +93,44 @@ def test_a_translation_carries_no_markup_and_its_words_never_change(session):
         session.execute(text("DELETE FROM locale.message WHERE id = :i"), {"i": mid})
 
 
-def test_a_choice_must_be_an_offered_language(session):
+def test_a_person_records_a_primary_and_secondary_language_and_the_door_uses_the_first_offered(
+    session,
+):
+    from upp.locale import preference
+
+    conn = session.connection()
     pid = session.execute(
         text("INSERT INTO identity.party (kind, given_name) VALUES ('person', 'Ana') RETURNING id")
     ).scalar_one()
-    with db_raises(session, DBAPIError, "not offered"):
+    assert preference.chosen(conn, pid) is None
+    # Arabic is not offered yet, so the door falls to the secondary, Spanish.
+    preference.choose(conn, pid, "ar", "team_at_request", "es")
+    assert preference.languages(conn, pid) == ("ar", "es")
+    assert preference.chosen(conn, pid) == "es"
+    # Neither offered: the door stays in English.
+    preference.choose(conn, pid, "pl", "self", "uk")
+    assert preference.chosen(conn, pid) is None
+    # Left out, the secondary carries over; repeating the primary clears it.
+    preference.choose(conn, pid, "es", "self")
+    assert preference.languages(conn, pid) == ("es", "uk")
+    preference.choose(conn, pid, "uk", "self")
+    assert preference.languages(conn, pid) == ("uk", None)
+    with db_raises(session, DBAPIError, "check"):
         session.execute(
             text(
-                "INSERT INTO locale.preference (party_id, language, set_by) "
-                "VALUES (:p, 'ar', 'self')"
+                "INSERT INTO locale.preference (party_id, language, secondary, set_by) "
+                "VALUES (:p, 'es', 'es', 'self')"
             ),
             {"p": pid},
         )
-    session.execute(
-        text(
-            "INSERT INTO locale.preference (party_id, language, set_by) VALUES (:p, 'es', 'self')"
-        ),
-        {"p": pid},
-    )
+    with db_raises(session, DBAPIError, "foreign key"):
+        session.execute(
+            text(
+                "INSERT INTO locale.preference (party_id, language, set_by) "
+                "VALUES (:p, 'xx', 'self')"
+            ),
+            {"p": pid},
+        )
     with db_raises(session, DBAPIError, "append-only"):
         session.execute(text("UPDATE locale.preference SET language = 'en'"))
 
@@ -286,6 +306,59 @@ def test_before_sign_in_the_browser_or_the_device_choice_decides(world):
     c3 = client(world)
     c3.post("/language", data={"language": "ar", "back": "//evil.example"})
     assert "Sign In" in c3.get("/sign-in").text
+
+
+def test_the_resident_card_records_primary_and_secondary_language_at_request(world):
+    c = client(world, TEAM)
+    with world["plain"].connect() as conn:
+        agreement, person = conn.execute(
+            text(
+                "SELECT ap.agreement_id, ap.party_id FROM agreement.agreement_party ap "
+                "WHERE ap.role = 'lessee' ORDER BY ap.id LIMIT 1"
+            )
+        ).one()
+    card = c.get(f"/team/residents/{agreement}")
+    assert card.status_code == 200
+    assert "Primary Language" in card.text and "Secondary Language" in card.text
+    assert "Recorded, not yet offered" in card.text
+    form = csrf(card.text)
+    r = c.post(
+        f"/team/residents/{agreement}/language",
+        data={"csrf": form, "person": str(person), "primary": "ar", "secondary": "es"},
+    )
+    assert r.status_code == 200 and "Languages saved" in r.text
+    assert "Languages · Arabic, then Spanish" in r.text
+    refused = c.post(
+        f"/team/residents/{agreement}/language",
+        data={"csrf": form, "person": str(person), "primary": "es", "secondary": "es"},
+    )
+    assert "cannot repeat the first" in refused.text
+    with world["plain"].connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT language, secondary, set_by FROM locale.preference WHERE party_id = :p "
+                "ORDER BY recorded_at DESC LIMIT 1"
+            ),
+            {"p": person},
+        ).one()
+    assert tuple(row) == ("ar", "es", "team_at_request")
+
+
+def test_a_resident_names_a_second_language_the_door_falls_back_to(world):
+    login, _home = world["logins"][0]
+    c = client(world, login)
+    account = c.get("/account")
+    # The office recorded Arabic, then Spanish, at this resident's request (test above):
+    # Arabic is not offered yet, so the door already speaks Spanish.
+    assert "Idioma principal y segundo idioma" in account.text
+    r = c.post(
+        "/account/languages",
+        data={"csrf": csrf(account.text), "primary": "vi", "secondary": "es"},
+    )
+    # Vietnamese is not offered yet, so the home speaks the second language, Spanish.
+    assert "Cómo nos comunicamos con usted" in r.text
+    c.post("/account/languages", data={"csrf": csrf(r.text), "primary": "en", "secondary": ""})
+    assert "How We Reach You" in c.get("/account").text
 
 
 def test_the_team_reviews_and_exports_translations(world):

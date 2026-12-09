@@ -5,7 +5,9 @@
   (preview, then post), and the trial balance translated to the reporting currency.
 - /team/translations: how much of each door is translated and approved in each offered
   language, every draft waiting for a fluent reviewer, approval (never by the drafter;
-  never with a prohibited glossary word), .po import from a translator and .po export."""
+  never with a prohibited glossary word), .po import from a translator and .po export.
+- /team/residents/{id}/language: the primary and secondary language of a person in the
+  household, recorded at that person's own request (set_by 'team_at_request')."""
 
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ from upp.ledger.books import use_books
 from upp.locale import catalog
 from upp.locale import preference as language_choice
 from upp.web.core import FLASHES, form_of, go, page
-from upp.web.team import _base, _today, properties, team_door
+from upp.web.team import _agreement_or_404, _base, _today, properties, team_door
 
 router = APIRouter(prefix="/team")
 
@@ -51,6 +53,12 @@ FLASHES.update(
             "Retired. Readers see the English until another is approved.",
         ),
         "po_imported": ("ok", "Imported. Every string arrived as a draft for review."),
+        "languages_saved": ("ok", "Languages saved, as the resident asked."),
+        "languages_refused": (
+            "guidance",
+            "Choose a primary language from the list. The second language may be left blank "
+            "and cannot repeat the first.",
+        ),
     }
 )
 
@@ -65,6 +73,48 @@ def _date(raw: str | None) -> date | None:
         return date.fromisoformat(raw or "")
     except ValueError:
         return None
+
+
+# A person's languages, on the resident card -------------------------------------------------
+
+
+def household_languages(conn, party_ids: list[uuid.UUID]) -> dict:
+    """For the People card: each person's (primary, secondary), recorded as they asked."""
+    return {pid: language_choice.languages(conn, pid) for pid in party_ids}
+
+
+def known_languages(conn) -> list[dict]:
+    return language_choice.known(conn)
+
+
+@router.post("/residents/{agreement_id}/language")
+async def resident_languages(request: Request, agreement_id: uuid.UUID):
+    """A team member records the primary and secondary language a resident asked for. The
+    record says it was set at the resident's request and by whom; it changes only the
+    language of that person's door and messages, never a leasing or screening decision."""
+    from upp.web.team_detail import household
+
+    back = f"/team/residents/{agreement_id}#people"
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        _agreement_or_404(d, agreement_id)
+        try:
+            pid = uuid.UUID(form.get("person") or "")
+        except ValueError as e:
+            raise HTTPException(400, "Choose who.") from e
+        if pid not in {p["id"] for p in household(d, agreement_id)}:
+            raise HTTPException(400, "That person is not in this household.")
+        conn = d.session.connection()
+        tags = {lang["tag"] for lang in language_choice.known(conn)}
+        primary = form.get("primary", "")
+        secondary = form.get("secondary", "") or None
+        if primary not in tags or (secondary is not None and secondary not in tags):
+            return go(back, "languages_refused")
+        if secondary == primary:
+            return go(back, "languages_refused")
+        conn.execute(text("SELECT set_config('upp.actor', :n, true)"), {"n": d.name})
+        language_choice.choose(conn, pid, primary, "team_at_request", secondary)
+    return go(back, "languages_saved")
 
 
 # Currency -------------------------------------------------------------------------------------

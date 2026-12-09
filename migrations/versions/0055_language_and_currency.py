@@ -5,9 +5,10 @@ D16 Rule 5, D15 Vocabulary Standard):
 
 - `locale.language`: the languages the platform knows, with direction for right-to-left
   scripts. `offered` languages are offered at every door of every property alike.
-- `locale.preference`: the language a person chose, by their own hand or by a team member
-  at their spoken request. Append-only; the latest stands. Never filled from the sealed
-  Rent Manager Primary Language (decision 0053).
+- `locale.preference`: the primary and secondary language a person chose, by their own hand
+  or by a team member at their spoken request. Either may be a language not yet offered;
+  the door uses the first of the two that is offered, else English. Append-only; the
+  latest stands. Never filled from the sealed Rent Manager Primary Language (decision 0053).
 - `locale.message`: every translated string, keyed by its English source. A machine draft
   reaches no one: only a string approved by a person other than its drafter is shown.
 - `locale.glossary`: each language's prohibited words (D15). Approval refuses them.
@@ -31,7 +32,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0055"
-down_revision = "0053"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 
@@ -66,7 +67,17 @@ def upgrade() -> None:
         ('zh-Hans', 'Chinese (Simplified)', '中文（简体）', 'ltr', false),
         ('vi', 'Vietnamese', 'Tiếng Việt', 'ltr', false),
         ('ko', 'Korean', '한국어', 'ltr', false),
-        ('tl', 'Tagalog', 'Tagalog', 'ltr', false);
+        ('tl', 'Tagalog', 'Tagalog', 'ltr', false),
+        ('fr', 'French', 'Français', 'ltr', false),
+        ('pl', 'Polish', 'Polski', 'ltr', false),
+        ('ru', 'Russian', 'Русский', 'ltr', false),
+        ('uk', 'Ukrainian', 'Українська', 'ltr', false),
+        ('sq', 'Albanian', 'Shqip', 'ltr', false),
+        ('bn', 'Bengali', 'বাংলা', 'ltr', false),
+        ('hi', 'Hindi', 'हिन्दी', 'ltr', false),
+        ('pt', 'Portuguese', 'Português', 'ltr', false),
+        ('hy', 'Armenian', 'Հայերեն', 'ltr', false),
+        ('ase', 'American Sign Language', 'ASL', 'ltr', false);
 
     -- Who is acting: the named actor of a system job, else the signed-in person.
     CREATE FUNCTION locale.who() RETURNS text LANGUAGE sql STABLE AS $$
@@ -77,15 +88,18 @@ def upgrade() -> None:
         id           uuid PRIMARY KEY DEFAULT governance.uuid_v7(),
         party_id     uuid NOT NULL REFERENCES identity.party (id),
         language     text NOT NULL REFERENCES locale.language (tag),
+        secondary    text REFERENCES locale.language (tag),
         set_by       text NOT NULL CHECK (set_by IN ('self', 'team_at_request')),
         recorded_at  timestamptz NOT NULL DEFAULT clock_timestamp(),
-        recorded_by  text DEFAULT governance.current_actor()
+        recorded_by  text DEFAULT governance.current_actor(),
+        CHECK (secondary IS NULL OR secondary <> language)
     );
     CREATE INDEX preference_party ON locale.preference (party_id, recorded_at DESC);
     COMMENT ON TABLE locale.preference IS
-        'The language a person chose for their door and messages. Their own choice, or '
-        'recorded by a team member at their spoken request; never inferred, never taken '
-        'from the sealed vault. Append-only; the latest stands.';
+        'The primary and secondary language a person chose. Their own choice, or recorded '
+        'by a team member at their spoken request; never inferred, never taken from the '
+        'sealed vault. Either may be a language not yet offered: the door and messages use '
+        'the first of the two that is offered, else English. Append-only; the latest stands.';
 
     CREATE FUNCTION locale.append_only() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
@@ -98,17 +112,7 @@ def upgrade() -> None:
         FOR EACH ROW EXECUTE FUNCTION governance.audit_row();
 
     -- A person's own choice is theirs to record; a team member records one only for a
-    -- person their scope reaches, and only as made at that person's request.
-    CREATE FUNCTION locale.preference_check() RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN
-        IF NOT (SELECT offered FROM locale.language WHERE tag = NEW.language) THEN
-            RAISE EXCEPTION 'language % is not offered', NEW.language
-                USING ERRCODE = 'check_violation';
-        END IF;
-        RETURN NEW;
-    END $$;
-    CREATE TRIGGER preference_check BEFORE INSERT ON locale.preference
-        FOR EACH ROW EXECUTE FUNCTION locale.preference_check();
+    -- person their scope reaches, and only as made at that person's request (policy below).
 
     CREATE TABLE locale.message (
         id           uuid PRIMARY KEY DEFAULT governance.uuid_v7(),

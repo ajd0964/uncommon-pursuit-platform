@@ -23,8 +23,8 @@ Cohort, from the specification /mnt/project-files/architecture/localization/Mult
 
 ## Decision
 
-1. **Languages** (`locale.language`): BCP 47 tags with direction. English and Spanish are offered; Arabic, Chinese (Simplified), Vietnamese, Korean and Tagalog are known and offered once their strings are approved. The same languages are offered at every door of every property.
-2. **The person's choice** (`locale.preference`, `upp.locale.preference`): set by the person (`self`) or by a team member at the person's spoken request (`team_at_request`), append-only, latest stands, only for offered languages. Before sign-in, the device's choice (cookie) or the browser's Accept-Language. Never inferred; never filled from the vault.
+1. **Languages** (`locale.language`): BCP 47 tags with direction. English and Spanish are offered; Arabic, Chinese (Simplified), Vietnamese, Korean, Tagalog, French, Polish, Russian, Ukrainian, Albanian, Bengali, Hindi, Portuguese, Armenian and American Sign Language are known, so a person can name them, and are offered once their strings are approved. The same languages are offered at every door of every property.
+2. **The person's choice** (`locale.preference`, `upp.locale.preference`): a primary and an optional secondary language (the owner's direction, 2026-12-09: primary and secondary language selectors on the resident card), set by the person (`self`, on Account) or by a team member at the person's spoken request (`team_at_request`, on the People card of the resident page), append-only, latest stands. Either may be a known language not yet offered; the door and messages use the first of the two that is offered, else English. Before sign-in, the device's choice (cookie) or the browser's Accept-Language. Never inferred; never filled from the vault.
 3. **Reviewed catalog** (`locale.message`, `upp.locale.catalog`): gettext-style strings keyed by English source. A string is shown only when approved, and the database refuses an approval by the drafter or one using a prohibited glossary word (`locale.glossary`, seeded for Spanish from D15). The words of a translation never change; a new draft replaces it. No markup can enter through a translation (`msgstr !~ '[<>]'`). Approved strings load into memory per language and refresh when the catalog changes. Misses fall back to English and are counted.
 4. **Translators' format**: .po import (every string arrives as a draft) and export. Machine drafts for the resident door ship in `upp/locale/po/es.po`; production loads them as drafts (`upp.locale.seed.load_drafts`). The demonstration approves them under a named demonstration reviewer, and that function refuses to run outside development and test.
 5. **Formats** (`upp.locale.formats`): CLDR data via Babel for dates, times, numbers and money in the reader's language; English output is unchanged. Pages carry `lang` and `dir`.
@@ -47,6 +47,7 @@ Cohort, from the specification /mnt/project-files/architecture/localization/Mult
 6. A rate older than seven days is refused.
 7. Revaluation posts the change from the last run and does not reverse the next day.
 8. Paying in a guest's home currency waits on the payment processor's D16 §03 evaluation.
+9. A primary or secondary language may be one the platform does not offer yet; it is recorded as the person said it, and the door uses the first of the two that is offered.
 
 ## Consequences
 

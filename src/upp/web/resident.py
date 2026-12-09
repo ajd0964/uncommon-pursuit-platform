@@ -585,6 +585,8 @@ def account(request: Request):
             reach=reach,
             reach_channels=COMM_CHANNELS,
             languages=language_choice.offered(d.session.connection()),
+            known_langs=language_choice.known(d.session.connection()),
+            my_langs=language_choice.languages(d.session.connection(), d.party_id),
         )
 
 
@@ -598,6 +600,22 @@ async def account_language(request: Request):
         if tag in {lang["tag"] for lang in language_choice.offered(d.session.connection())}:
             language_choice.choose(d.session.connection(), d.party_id, tag, "self")
             catalog.current.set(tag)
+    return go("/account#language", "language_saved")
+
+
+@router.post("/account/languages")
+async def account_languages(request: Request):
+    """The resident records a primary and a second language (decision 0060). Either may be a
+    language not yet offered; the door uses the first of the two that is."""
+    with resident_door(request) as d:
+        form = await form_of(request, d)
+        conn = d.session.connection()
+        tags = {lang["tag"] for lang in language_choice.known(conn)}
+        primary = form.get("primary", "")
+        secondary = form.get("secondary", "") or None
+        if primary in tags and (secondary is None or secondary in tags):
+            language_choice.choose(conn, d.party_id, primary, "self", secondary)
+            catalog.current.set(language_choice.chosen(conn, d.party_id) or catalog.SOURCE_LANGUAGE)
     return go("/account#language", "language_saved")
 
 

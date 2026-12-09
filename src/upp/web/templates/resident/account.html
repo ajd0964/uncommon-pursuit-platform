@@ -25,6 +25,14 @@
     <h2 class="u-mb-6px">{{ _("Language") }}</h2>
     <p class="muted small u-mb-12px">{{ _("Your home, your messages and your notices, in the language you choose. You can change it any time.") }}</p>
     <div class="reach-tog">{% for l in languages %}<form method="post" action="/account/language"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="language" value="{{ l.tag }}"><button class="chip{{ ' on' if l.tag == current_lang() }}" type="submit" lang="{{ l.tag }}" aria-pressed="{{ 'true' if l.tag == current_lang() else 'false' }}">{{ l.native_name }}</button></form>{% endfor %}</div>
+    <details class="u-mt-12px"><summary class="link small">{{ _("Primary and second language") }}</summary>
+      <form class="u-mt-10px" method="post" action="/account/languages"><input type="hidden" name="csrf" value="{{ me.csrf }}">
+        <label class="field"><span class="label">{{ _("Primary language") }}</span><select class="select" name="primary">{% for l in known_langs %}<option value="{{ l.tag }}" lang="{{ l.tag }}"{{ ' selected' if l.tag == (my_langs[0] or current_lang()) }}>{{ l.native_name }}</option>{% endfor %}</select></label>
+        <label class="field"><span class="label">{{ _("Second language") }}</span><select class="select" name="secondary"><option value="">{{ _("None") }}</option>{% for l in known_langs %}<option value="{{ l.tag }}" lang="{{ l.tag }}"{{ ' selected' if l.tag == my_langs[1] }}>{{ l.native_name }}</option>{% endfor %}</select></label>
+        <p class="muted small">{{ _("We use the first of these that we offer. Telling us a language we don't offer yet helps us add it.") }}</p>
+        <div class="field"><button class="btn" type="submit">{{ _("Save") }}</button></div>
+      </form>
+    </details>
   </div>
   <div id="reach">
     <h2 class="u-mb-6px">{{ _("How We Reach You") }}</h2>

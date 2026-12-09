@@ -348,3 +348,21 @@ msgstr "ayer a las {time}"
 
 msgid "{weekday} {time}"
 msgstr "{weekday} a las {time}"
+
+msgid "Primary and second language"
+msgstr "Idioma principal y segundo idioma"
+
+msgid "Primary language"
+msgstr "Idioma principal"
+
+msgid "Second language"
+msgstr "Segundo idioma"
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "We use the first of these that we offer. Telling us a language we don't offer yet helps us add it."
+msgstr "Usamos el primero de estos que ofrecemos. Si nos indica un idioma que aún no ofrecemos, nos ayuda a añadirlo."
+
+msgid "Save"
+msgstr "Guardar"
