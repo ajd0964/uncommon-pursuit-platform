@@ -127,6 +127,14 @@ TREE: tuple[Section, ...] = (
                 ),
             ),
             Entry("amenities", "Amenities", "/team/amenities", "amenities", "amenities"),
+            Entry(
+                "fairhousing",
+                "Fair Housing",
+                "/team/fair-housing",
+                "fairhousing",
+                "accommodations",
+                hide_zero=True,
+            ),  # fmt: skip
             Entry("balances", "Open Balance", "/team/balances", "balances", "owing"),
         ),
     ),
@@ -215,6 +223,7 @@ FEATURES = {
     "market": "portfolio.market",
     "community_benchmarks": "portfolio.benchmarks",
     "amenities": "service.amenities",
+    "fairhousing": "compliance.fair_housing",
     "balances": "residents.collections",
     "ledger": "acct.gl",
     "books": "acct.trial_balance",

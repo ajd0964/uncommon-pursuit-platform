@@ -1,4 +1,4 @@
-"""The email client and central email signatures (decision 0053).
+"""The email client and central email signatures (decision 0054).
 
 The team works email inside the platform: a shared mailbox per community, threads, files,
 assignment, internal notes, and every message filed on the resident's, vendor's or

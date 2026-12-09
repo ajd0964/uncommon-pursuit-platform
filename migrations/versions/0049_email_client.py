@@ -1,4 +1,4 @@
-"""The email client and central email signatures (decision 0053).
+"""The email client and central email signatures (decision 0054).
 
 - `comms.mailbox`: a community's shared mailbox, or a team member's own.
 - `comms.email_thread`: a conversation, with its status (open, waiting, closed), assignee and
@@ -12,15 +12,15 @@
 - `comms.signature_details`: each team member's title and direct line for their signature;
   append-only, the latest stands.
 
-Revision ID: 0048
-Revises: 0047
+Revision ID: 0049
+Revises: 0048
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0048"
-down_revision = "0047"
+revision = "0049"
+down_revision = "0048"
 branch_labels = None
 depends_on = None
 

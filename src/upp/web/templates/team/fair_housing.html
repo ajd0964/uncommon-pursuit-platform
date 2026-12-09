@@ -1,0 +1,190 @@
+{% extends "team/base.html" %}
+{% block title %}Fair Housing · {{ prop.name if prop else '' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/community">{{ prop.name }}</a><span>/</span><span aria-current="page">Fair Housing</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Compliance · Fair Housing Addendum (D17 S-17)</p>
+    <h1 class="serif">Fair Housing</h1>
+    <p class="facts-line"><span>One standard for every person (Founding Charter §07)</span><span>Every request welcomed, in any form</span><span>Decided by the Principal with counsel</span></p>
+  </div>
+  <div class="actions no-print"><a class="btn small" href="/team/fair-housing/requests/new">Record a request</a></div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Fair housing figures">
+  <div class="kpi"><p class="eyebrow">Open Requests</p>{% if log %}<p class="v">{{ open_reqs|length }}</p><p class="d">{% if overdue %}<span class="pill urgent">{{ overdue }} past the response date</span>{% else %}Each answered within 10 days{% endif %}</p>{% else %}<p class="v nym">Restricted</p><p class="d">The log is the General Manager's</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Wording Held · 40 Latest</p><p class="v">{{ held|selectattr('outcome', 'equalto', 'held')|list|length }}</p><p class="d">{{ held|selectattr('outcome', 'equalto', 'flagged')|list|length }} flagged for review</p></div>
+  <div class="kpi"><p class="eyebrow">Training · Last 12 Months</p><p class="v">{{ trained }} <span class="of">/ {{ training|length }}</span></p><p class="d">{% if trained < training|length %}<span class="pill attn">{{ training|length - trained }} due</span>{% else %}Every team member current{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Screening Criteria</p>{% if criteria %}<p class="v">In force</p><p class="d">Since {{ criteria.effective_on|day('short') }}{% if criteria.counsel_reviewed_on %} · counsel {{ criteria.counsel_reviewed_on|day('short') }}{% else %} · <span class="pill attn">counsel review open</span>{% endif %}</p>{% else %}<p class="v nym">Not published</p><p class="d"><span class="pill attn">Needed before the first application</span></p>{% endif %}</div>
+</section>
+
+{% if log %}
+<section class="pcard flat" id="requests">
+  <header><h2>Reasonable Accommodation Log</h2><span class="mini">Oldest response date first · never a diagnosis</span></header>
+  {% if reqs %}
+  <div class="tscroll"><table class="t compact sortable">
+    <thead><tr><th>Received</th><th>Person</th><th>Site</th><th>Asked For</th><th>How</th><th>Respond By</th><th>Status</th></tr></thead>
+    <tbody>{% for r in reqs %}<tr>
+      <td data-v="{{ r.received_at.isoformat() }}">{{ r.received_at|day('short') }}</td>
+      <td><a href="/team/fair-housing/requests/{{ r.id }}">{{ r.person }}</a></td>
+      <td>{{ r.site or '' }}</td>
+      <td>{{ fh.KIND_WORDS[r.kind] }}</td>
+      <td>{{ fh.CHANNEL_WORDS[r.channel] }}</td>
+      <td data-v="{{ r.due_on.isoformat() }}">{{ r.due_on|day('short') }}{% if r.overdue %} <span class="pill urgent">Past due</span>{% elif r.days_left is not none and r.days_left <= 3 %} <span class="pill attn">{{ r.days_left }} day{{ '' if r.days_left == 1 else 's' }}</span>{% endif %}</td>
+      <td>{% if r.status == 'open' %}<span class="pill">Open</span>{% elif r.status == 'denied' %}<span class="pill attn">Denied</span>{% else %}<span class="pill ok">{{ fh.STATUS_WORDS[r.status] }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No request recorded yet. When anyone asks for a change because of a disability, in any words, record it here the same day.</p>{% endif %}
+</section>
+
+<section class="pcard flat" id="animals">
+  <header><h2>Animals in Homes</h2><span class="mini">Assistance animals carry no pet rent, fee, deposit or breed rule (D17; D22)</span></header>
+  {% if animals %}
+  <div class="tscroll"><table class="t compact sortable">
+    <thead><tr><th>Site</th><th>Name</th><th>Animal</th><th>Kind</th><th class="r">Monthly</th><th class="r">Deposit</th><th></th></tr></thead>
+    <tbody>{% for a in animals %}<tr><td>{{ a.site or '' }}</td><td>{{ a.name }}</td><td>{{ a.species }}{% if a.description %} · <span class="mini">{{ a.description }}</span>{% endif %}</td>
+      <td>{% if a.kind == 'assistance' %}<span class="pill ok">Assistance animal</span>{% else %}Pet{% endif %}</td>
+      <td class="r num">{{ a.monthly_fee|money if a.kind == 'pet' and a.monthly_fee else '' }}</td><td class="r num">{{ a.deposit|money if a.kind == 'pet' and a.deposit else '' }}</td>
+      <td>{% if me.can('compliance.accommodations', 'D') %}<form method="post" action="/team/fair-housing/animals/{{ a.id }}/retire">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">No longer here</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No animals registered yet.</p>{% endif %}
+  {% if me.can('compliance.accommodations', 'A') %}
+  <form class="pbody" method="post" action="/team/fair-housing/animals">{% include "team/_csrf.html" %}
+    <div class="row3">
+      <label class="field"><span class="label">Household</span><select class="select" name="household" required><option value="">Choose</option>{% for h in homes %}<option value="{{ h.id }}" {% if form.household == h.id|string %}selected{% endif %}>{{ h.site }} · {{ h.names or 'Household' }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="80" value="{{ form.name or '' }}" required></label>
+      <label class="field"><span class="label">Animal</span><input class="input" name="species" maxlength="60" placeholder="Dog, cat, bird" value="{{ form.species or '' }}" required></label>
+    </div>
+    <div class="row3">
+      <label class="field"><span class="label">Kind</span><select class="select" name="kind"><option value="pet">Pet</option><option value="assistance" {% if form.kind == 'assistance' %}selected{% endif %}>Assistance animal</option></select></label>
+      <label class="field"><span class="label">Granted request</span><select class="select" name="request"><option value="">For an assistance animal</option>{% for r in granted_animals %}<option value="{{ r.id }}">{{ r.person }} · {{ r.decided_at|day('short') }}</option>{% endfor %}</select><span class="hint">An assistance animal stands on its granted request.</span></label>
+      <label class="field"><span class="label">Description</span><input class="input" name="description" maxlength="300" value="{{ form.description or '' }}"></label>
+    </div>
+    <div class="row3">
+      <label class="field"><span class="label">Pet rent, monthly</span><input class="input num" name="monthly_fee" inputmode="decimal" value="{{ form.monthly_fee or '' }}"></label>
+      <label class="field"><span class="label">Pet fee, one time</span><input class="input num" name="one_time_fee" inputmode="decimal" value="{{ form.one_time_fee or '' }}"></label>
+      <label class="field"><span class="label">Pet deposit</span><input class="input num" name="deposit" inputmode="decimal" value="{{ form.deposit or '' }}"><span class="hint">Pets only. Never for an assistance animal.</span></label>
+    </div>
+    <div class="field"><button class="btn small quiet" type="submit">Add to the register</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="pcard flat" id="wording">
+  <header><h2>Wording Held and Flagged</h2><span class="mini">Broadcasts, messages, the Digest, surveys, polls, amenities and the community description</span></header>
+  {% if held %}
+  <div class="tscroll"><table class="t compact">
+    <thead><tr><th>When</th><th>Where</th><th>Outcome</th><th>Words</th><th>Why</th><th>By</th></tr></thead>
+    <tbody>{% for w in held %}<tr><td>{{ w.checked_at|day('short') }}</td><td>{{ w.surface|capitalize }}</td><td>{% if w.outcome == 'held' %}<span class="pill attn">Held</span>{% else %}<span class="pill">Flagged</span>{% endif %}</td>
+      <td class="mini">{{ w.excerpt|truncate(160) }}</td><td class="mini">{% for f in w.findings %}<b>“{{ f.matched }}”</b> {{ f.why }} <i>{{ f.instead }}</i>{% if not loop.last %}<br>{% endif %}{% endfor %}</td><td class="mini">{{ w.checked_by or '' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">Nothing held or flagged. Every published word is read before it goes out.</p>{% endif %}
+</section>
+
+<div class="cols c2">
+<section class="pcard flat" id="criteria">
+  <header><h2>Screening Criteria</h2><span class="mini">The same for every applicant (D02)</span></header>
+  {% if criteria %}
+  <div class="pbody rules">
+    <p><b>In force since</b> {{ criteria.effective_on|day('long') }}.</p>
+    <p><b>Income.</b> {% if criteria.income_multiple %}{{ '%g'|format(criteria.income_multiple) }} times the resident's share of rent, every lawful source counted. {% endif %}{{ criteria.income_rule }}</p>
+    <p><b>Credit.</b> {{ criteria.credit_rule }}</p>
+    <p><b>Rental history.</b> {{ criteria.rental_history_rule }}</p>
+    <p><b>Criminal history.</b> Convictions within {{ criteria.criminal_lookback_years }} years, assessed one person at a time. {{ criteria.criminal_rule }}</p>
+    <p><b>Occupancy.</b> {{ criteria.occupancy_per_bedroom }} people per bedroom.</p>
+    {% if criteria.application_fee is not none %}<p><b>Application fee.</b> {{ criteria.application_fee|money }}.</p>{% endif %}
+  </div>
+  {% endif %}
+  {% if me.can('compliance.fair_housing', 'A') %}
+  <details class="pbody" {% if not criteria %}open{% endif %}><summary>{{ 'Publish a new version' if criteria else 'Publish the criteria' }}</summary>
+  <form method="post" action="/team/fair-housing/criteria">{% include "team/_csrf.html" %}
+    <div class="row3">
+      <label class="field"><span class="label">Takes effect</span><input class="input" type="date" name="effective_on" value="{{ form.effective_on or today.isoformat() }}" required></label>
+      <label class="field"><span class="label">Income multiple</span><input class="input num" name="income_multiple" inputmode="decimal" placeholder="2.5" value="{{ form.income_multiple or '' }}"></label>
+      <label class="field"><span class="label">Counsel reviewed</span><input class="input" type="date" name="counsel_reviewed_on" value="{{ form.counsel_reviewed_on or '' }}"></label>
+    </div>
+    <label class="field"><span class="label">Income</span><textarea class="textarea" name="income_rule" rows="2" required>{{ form.income_rule or 'Every lawful source counts: wages, benefits, support, vouchers and other assistance. A voucher or subsidy reduces the share of rent the test applies to.' }}</textarea></label>
+    <label class="field"><span class="label">Credit</span><textarea class="textarea" name="credit_rule" rows="2" required>{{ form.credit_rule or '' }}</textarea></label>
+    <label class="field"><span class="label">Rental history</span><textarea class="textarea" name="rental_history_rule" rows="2" required>{{ form.rental_history_rule or '' }}</textarea></label>
+    <label class="field"><span class="label">Criminal history</span><textarea class="textarea" name="criminal_rule" rows="2" required>{{ form.criminal_rule or 'Convictions only, never arrests. Each is assessed individually: its nature, how long ago, and evidence of rehabilitation.' }}</textarea></label>
+    <div class="row3">
+      <label class="field"><span class="label">Look-back, years</span><input class="input num" name="criminal_lookback_years" value="{{ form.criminal_lookback_years or fh.LOOKBACK_YEARS }}"></label>
+      <label class="field"><span class="label">People per bedroom</span><input class="input num" name="occupancy_per_bedroom" value="{{ form.occupancy_per_bedroom or 2 }}"><span class="hint">At least two.</span></label>
+      <label class="field"><span class="label">Application fee</span><input class="input num" name="application_fee" inputmode="decimal" value="{{ form.application_fee or '' }}"></label>
+    </div>
+    <div class="field"><button class="btn small" type="submit">Publish</button></div>
+  </form></details>
+  {% endif %}
+  {% if history|length > 1 %}<p class="pbody mini">Earlier versions: {% for h in history[1:] %}{{ h.effective_on|day('short') }}{% if not loop.last %}, {% endif %}{% endfor %}. Every version is kept.</p>{% endif %}
+</section>
+
+<section class="pcard flat" id="age">
+  <header><h2>Housing for Older Persons</h2><span class="mini">24 CFR 100.305 to 100.307</span></header>
+  <div class="pbody">
+    {% if age.claimed or age.verified %}
+    <p>{% if age.qualified %}<span class="pill ok">Verified 55 and over</span>{% else %}<span class="pill attn">Not verified</span>{% endif %} {% if age.share is not none %}<b>{{ '%.0f'|format(age.share) }}%</b> of {{ age.occupied }} occupied homes have a verified occupant 55 or over.{% endif %}</p>
+    {% for g in age.gaps %}<p class="mini">{{ g }}</p>{% endfor %}
+    {% if age.unverified %}<p class="mini">{{ age.unverified }} occupied home{{ '' if age.unverified == 1 else 's' }} not yet verified.</p>{% endif %}
+    {% if age.survey_due %}<p class="mini">Next survey due by {{ age.survey_due|day('long') }}.</p>{% endif %}
+    <p class="mini">Until it is verified, the platform holds any 55-and-over wording before it is published.</p>
+    {% else %}<p class="mini">This community is open to all ages. Age-qualified wording is held before it is published.</p>{% endif %}
+  </div>
+  {% if me.can('compliance.fair_housing', 'A') %}
+  <form class="pbody" method="post" action="/team/fair-housing/age">{% include "team/_csrf.html" %}
+    <div class="row2">
+      <label class="field"><span class="label">Household</span><select class="select" name="household" required><option value="">Choose</option>{% for h in homes %}<option value="{{ h.id }}">{{ h.site }} · {{ h.names or 'Household' }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">Verified on</span><input class="input" type="date" name="verified_on" value="{{ today.isoformat() }}" required></label>
+    </div>
+    <div class="row2">
+      <label class="field"><span class="label">Shown by</span><select class="select" name="method" required>{% for k, l in fh.AGE_METHODS %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">At least one occupant 55 or over</span><select class="select" name="occupant_55_plus"><option value="yes">Yes</option><option value="no">No</option></select><span class="hint">Never a date of birth.</span></label>
+    </div>
+    <div class="field"><button class="btn small quiet" type="submit">Record verification</button></div>
+  </form>
+  {% endif %}
+</section>
+</div>
+
+<div class="cols c2">
+<section class="pcard flat" id="training">
+  <header><h2>Annual Training</h2><span class="mini">At hire, then every year (D02)</span></header>
+  {% if training %}
+  <div class="tscroll"><table class="t compact sortable">
+    <thead><tr><th>Team member</th><th>Last trained</th><th>Due</th></tr></thead>
+    <tbody>{% for t in training %}<tr><td>{{ t.name }}</td><td>{{ t.last_on|day('short') if t.last_on else 'Not on file' }}</td><td>{% if t.current %}{{ t.due_on|day('short') }}{% else %}<span class="pill attn">Due</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pbody mini">No team members on file at this community.</p>{% endif %}
+  {% if me.can('compliance.fair_housing', 'A') and training %}
+  <form class="pbody" method="post" action="/team/fair-housing/training">{% include "team/_csrf.html" %}
+    <div class="row3">
+      <label class="field"><span class="label">Team member</span><select class="select" name="member" required>{% for t in training %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></label>
+      <label class="field"><span class="label">Completed</span><input class="input" type="date" name="completed_on" value="{{ today.isoformat() }}" required></label>
+      <label class="field"><span class="label">Given by</span><input class="input" name="provider" maxlength="120" required></label>
+    </div>
+    <div class="field"><button class="btn small quiet" type="submit">Record training</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="pcard flat" id="policy">
+  <header><h2>Poster and Published Policy</h2><span class="mini">24 CFR part 110; 24 CFR 100.306</span></header>
+  <dl class="kv">
+    <div><dt>Fair housing poster</dt><dd>{% if age.poster_on %}Displayed since {{ age.poster_on|day('long') }}{% else %}<span class="pill attn">Not on file</span> Display HUD's poster where homes are leased.{% endif %}</dd></div>
+    <div><dt>55-and-over policy</dt><dd>{% if age.policy_on %}Published {{ age.policy_on|day('long') }}{% else %}{{ 'Not on file' if age.claimed else 'Not applicable: all ages' }}{% endif %}</dd></div>
+  </dl>
+  {% if me.can('compliance.fair_housing', 'E') %}
+  <form class="pbody" method="post" action="/team/fair-housing/policy">{% include "team/_csrf.html" %}
+    <div class="row2">
+      <label class="field"><span class="label">Poster displayed on</span><input class="input" type="date" name="poster_displayed_on" value="{{ age.poster_on.isoformat() if age.poster_on else '' }}"></label>
+      <label class="field"><span class="label">55-and-over policy published on</span><input class="input" type="date" name="older_persons_policy_on" value="{{ age.policy_on.isoformat() if age.policy_on else '' }}"></label>
+    </div>
+    <label class="field"><span class="label">Where the policy is published</span><input class="input" name="note" maxlength="600"></label>
+    <div class="field"><button class="btn small quiet" type="submit">Save</button></div>
+  </form>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

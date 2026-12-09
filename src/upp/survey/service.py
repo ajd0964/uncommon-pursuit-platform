@@ -51,6 +51,16 @@ REASON_WORDS = {
 }
 
 
+def _floor(*words) -> None:
+    """No question asks or states what fair housing law forbids (decision 0053)."""
+    from upp.fairhousing.service import WordingHeld, floor
+
+    try:
+        floor(*words)
+    except WordingHeld as held:
+        raise SurveyRefused(str(held)) from None
+
+
 class SurveyRefused(ValueError):
     """A change or a response the platform will not record, with the reason."""
 
@@ -202,6 +212,7 @@ def add_question(
         raise SurveyRefused("A question needs its words.")
     if len(prompt) > 300:
         raise SurveyRefused("Please keep a question to 300 characters.")
+    _floor(prompt, hint, choices)
     picks = None
     if kind == "choice":
         picks = [c.strip()[:120] for c in (choices or "").splitlines() if c.strip()]

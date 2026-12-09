@@ -1,4 +1,4 @@
-"""Email (decision 0053): the shared inbox, a thread, a new email, central signatures, and the
+"""Email (decision 0054): the shared inbox, a thread, a new email, central signatures, and the
 provider's inbound parse webhook."""
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from upp.comms import email as E
 from upp.comms.providers import Sender, configured
 from upp.comms.service import Refused
 from upp.config import get_secret
+from upp.fairhousing import service as fh
 from upp.web.core import FLASHES, form_of, go, page, transaction
 from upp.web.team import _base, properties, team_door
 
@@ -42,6 +43,11 @@ FLASHES.update(
         "email_no_mailbox": ("guidance", "This community has no mailbox yet."),
         "email_unknown": ("guidance", "That conversation is not on the record."),
         "email_note_empty": ("guidance", "Please write the note."),
+        "email_fair_housing": (
+            "guidance",
+            "Not sent. Its wording states a preference or limitation fair housing law "
+            "forbids. The words and the reason are on the Fair Housing screen.",
+        ),
         "email_note_saved": ("ok", "Note saved. Only the team sees it."),
         "email_status_saved": ("ok", "Conversation updated."),
         "email_filed": ("ok", "Conversation filed on the record."),
@@ -217,6 +223,11 @@ async def send_new(request: Request):
             raise HTTPException(404)
         files = await _files(form)
         _as(d)
+        try:  # read and logged first, so a held email stays on the Fair Housing record
+            fh.guard(d.session.connection(), props[0]["id"], "message", form.get("subject"),
+                     form.get("body"))  # fmt: skip
+        except fh.WordingHeld:
+            return go("/team/inbox/new", "email_fair_housing")
         try:
             with d.session.begin_nested():
                 party_id = agreement_id = kind = None
@@ -292,6 +303,11 @@ async def reply(request: Request, thread_id: uuid.UUID):
         t = _thread_or_404(d, thread_id)
         files = await _files(form)
         _as(d)
+        try:  # read and logged first, so a held email stays on the Fair Housing record
+            fh.guard(d.session.connection(), t["property_id"], "message", form.get("subject"),
+                     form.get("body"))  # fmt: skip
+        except fh.WordingHeld:
+            return go(back + "#reply", "email_fair_housing")
         try:
             with d.session.begin_nested():
                 sent = E.send(

@@ -1,4 +1,4 @@
-"""Email (decision 0053): the shared inbox, threads, attachments, notes, filing on the record,
+"""Email (decision 0054): the shared inbox, threads, attachments, notes, filing on the record,
 central signatures, opt-outs, and the provider's inbound parse. Synthetic communities only;
 nothing leaves the test."""
 
@@ -354,3 +354,33 @@ def test_sendgrid_carries_reply_headers_copies_and_files():
         "type": "text/plain",
         "disposition": "attachment",
     }
+
+
+def test_fair_housing_holds_wording_on_new_emails_and_replies(world):
+    c = client(world)
+    page = c.get("/team/inbox/new").text
+    before = one(world, "SELECT count(*) FROM fairhousing.wording_check WHERE outcome = 'held'")
+    r = c.post(
+        "/team/inbox/send",
+        data={
+            "csrf": csrf(page),
+            "to": "someone@mail.example",
+            "who": "none",
+            "purpose": "account",
+            "subject": "Homes available",
+            "body": "A quiet home, no children please.",
+        },
+        follow_redirects=False,
+    )
+    assert "email_fair_housing" in r.headers["location"]
+    tid = one(world, "SELECT id FROM comms.email_thread WHERE subject = 'Homes for sale?'")
+    page = c.get(f"/team/inbox/{tid}").text
+    r = c.post(
+        f"/team/inbox/{tid}/reply",
+        data={"csrf": csrf(page), "to": "jamie.okafor@mail.example", "body": "No kids."},
+        follow_redirects=False,
+    )
+    assert "email_fair_housing" in r.headers["location"]
+    after = one(world, "SELECT count(*) FROM fairhousing.wording_check WHERE outcome = 'held'")
+    assert after == before + 2
+    assert not one(world, "SELECT count(*) FROM comms.message WHERE body LIKE '%no children%'")

@@ -478,7 +478,7 @@ FEATURES: tuple[Feature, ...] = (
         "VAE",
         route="/team/calls",
     ),
-    # Built by the email client PR (decision 0053).
+    # Built by the email client PR (decision 0054).
     _f(
         "comms.inbox",
         "Communications",
@@ -738,6 +738,36 @@ FEATURES: tuple[Feature, ...] = (
     _f(
         "admin.entities", "Administration", "Entities And Shortcodes", T, "F01.02", "partial", "VAE"
     ),
+    # Compliance: built by the fair housing PR (decision 0053).
+    _f(
+        "compliance.fair_housing",
+        "Compliance",
+        "Fair Housing",
+        T,
+        "F13.01 F13.06",
+        "live",
+        "VAE",
+        route="/team/fair-housing",
+    ),
+    _f(
+        "compliance.accommodations",
+        "Compliance",
+        "Reasonable Accommodations",
+        T,
+        "F13.01",
+        "live",
+        "VAED",
+        "takes an animal off the register; the record keeps it",
+    ),
+    _f(
+        "compliance.intake",
+        "Compliance",
+        "Record An Accommodation Request",
+        T,
+        "F13.01",
+        "live",
+        "VA",
+    ),
     # Resident door ------------------------------------------------------------------------
     _f(
         "resident.home",
@@ -981,6 +1011,12 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/maintenance/(parts|stockrooms)", "service.parts"),
     (r"^/team/maintenance", "service.preventive"),
     (r"^/team/amenities", "service.amenities"),
+    # Anyone at the property can write down a request as it was made (D04: welcomed, in any
+    # form); the log, its decisions and the animals register are the Principal's and the
+    # General Manager's (D02: escalated without a preliminary determination).
+    (r"^/team/fair-housing/requests/new", "compliance.intake"),
+    (r"^/team/fair-housing/(requests|animals)", "compliance.accommodations"),
+    (r"^/team/fair-housing", "compliance.fair_housing"),
     (r"^/field", "service.field"),
 )
 

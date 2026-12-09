@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from upp.amenity import service as am
+from upp.fairhousing import service as fh
 from upp.web.core import FLASHES, Door, door, form_of, go, page
 from upp.web.team import _base, team_door
 from upp.web.team_detail import _prop_or_404
@@ -111,12 +112,25 @@ def _register(request, d, show="upcoming", problem=None, code=200, form=None):
     return response
 
 
+def _wording(d, property_id, form) -> None:
+    """Read and log the words before anything is saved (decision 0053). Held words are
+    committed to the Fair Housing record on their own, because the refusal that follows
+    rolls the rest of the request back."""
+    texts = [form.get(k) for k in ("name", "description", "rules", "waiver_text")]
+    try:
+        fh.guard(d.session.connection(), property_id, "amenity", *texts)
+    except fh.WordingHeld as why:
+        d.session.commit()
+        raise am.AmenityRefused(str(why)) from None
+
+
 @router.post("/team/amenities")
 async def add_amenity(request: Request):
     with team_door(request) as d:
         form = await form_of(request, d)
         prop = _prop_or_404(d)
         try:
+            _wording(d, prop["id"], form)
             amenity_id = am.create(d.session.connection(), prop["id"], form)
         except am.AmenityRefused as why:
             d.session.rollback()
@@ -209,7 +223,10 @@ async def edit_amenity(request: Request, amenity_id: uuid.UUID):
             request,
             d,
             amenity_id,
-            lambda prop: am.update(d.session.connection(), amenity_id, prop["id"], form),
+            lambda prop: (
+                _wording(d, prop["id"], form),
+                am.update(d.session.connection(), amenity_id, prop["id"], form),
+            ),
             "amenity_saved",
             "edit",
         )

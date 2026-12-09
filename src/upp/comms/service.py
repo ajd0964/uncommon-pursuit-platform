@@ -67,6 +67,18 @@ class Refused(Exception):
     """The message cannot be sent as asked. The argument is the console's message key."""
 
 
+def _fair_housing(*words) -> None:
+    """Outgoing words never state a preference the fair housing laws forbid (decision
+    0053). The console reads and logs them first (upp.fairhousing.service.guard, which
+    knows a verified 55-and-over community); this is the floor under every sender."""
+    from upp.fairhousing.service import WordingHeld, floor
+
+    try:
+        floor(*words)
+    except WordingHeld:
+        raise Refused("message_fair_housing") from None
+
+
 @dataclass
 class Result:
     id: uuid.UUID
@@ -124,6 +136,8 @@ def send(
         raise Refused("message_too_long")
     if channel == "email" and not subject:
         raise Refused("message_subject")
+    if broadcast_id is None:  # a broadcast's words were read once, before the first send
+        _fair_housing(subject, body)
     to = contact(s, party_id, channel)
     if to is None:
         status, reason, outcome = "suppressed", _no_contact(channel), None

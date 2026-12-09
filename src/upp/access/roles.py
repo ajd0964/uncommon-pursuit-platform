@@ -93,6 +93,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("acct.owner_statements", "VE"),
         ("pay.card", "V"),
         ("insight.*", "V"),
+        ("compliance.fair_housing", "V"),
     ),
     _r(
         "district_manager",
@@ -117,6 +118,9 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("pay.card", "V"),
         ("insight.*", "V"),
         ("admin.people", "V"),
+        ("compliance.fair_housing", "V"),
+        ("compliance.accommodations", "V"),
+        ("compliance.intake", "VA"),
         focus=("Portfolio",),
     ),
     _r(
@@ -153,6 +157,11 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("insight.*", "V"),
         ("insight.surveys", "VAED"),
         ("insight.polls", "VAED"),
+        # The General Manager keeps the accommodation log and carries each request to the
+        # Principal and counsel; the decision is the Principal's (D02, decision 0053).
+        ("compliance.fair_housing", "VAE"),
+        ("compliance.accommodations", "VAD"),
+        ("compliance.intake", "VA"),
         focus=(
             "Service And Maintenance",
             "Residents And Leasing",
@@ -180,6 +189,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("service.requests", "VA"),
         ("service.amenities", "VA"),
         ("pay.methods", "V"),
+        ("compliance.intake", "VA"),
         focus=("Residents And Leasing",),
     ),
     _r(
@@ -208,6 +218,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("portfolio.reviews", "V"),
         ("insight.polls", "VA"),
         ("pay.methods", "V"),
+        ("compliance.intake", "VA"),
         focus=(
             "Service And Maintenance",
             "Residents And Leasing",
@@ -234,6 +245,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("comms.chat", "VA"),
         ("acct.payables", "VA"),
         ("acct.spending", "V"),
+        ("compliance.intake", "VA"),
         focus=("Service And Maintenance",),
     ),
     _r(
@@ -261,6 +273,7 @@ ROLES: tuple[RoleTemplate, ...] = (
         ("comms.inbox", "VAE"),
         ("comms.signatures", "V"),
         ("comms.chat", "VA"),
+        ("compliance.intake", "VA"),
         focus=("Service And Maintenance",),
     ),
     _r(
