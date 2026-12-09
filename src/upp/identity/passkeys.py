@@ -274,5 +274,5 @@ def passkey_sign_in(
         {"t": at, "a": key.account},
     )
     _log(session, "signed_in_passkey", key.account, None, at, client)
-    token = _open_session(session, key.account, at, SESSION_TTL, client)
+    token, _ = _open_session(session, key.account, at, SESSION_TTL, client)
     return SignInResult(SignIn.OK, key.account, token)

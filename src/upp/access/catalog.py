@@ -844,6 +844,20 @@ FEATURES: tuple[Feature, ...] = (
         "VAE",
         route="/team/ai/controls",
     ),
+    # The platform's own API (decision 0069): personal tokens that carry the holder's grants.
+    # View lists tokens, Add issues one, Delete revokes one. Every holder may revoke their
+    # own token at any time; Delete revokes anyone's.
+    _f(
+        "admin.api",
+        "Administration",
+        "API Access",
+        T,
+        "F01.14",
+        "live",
+        "VAD",
+        "revokes the token at once; its calls stay on the record",
+        "/team/admin/api",
+    ),
     _f(
         "admin.entities", "Administration", "Entities And Shortcodes", T, "F01.02", "partial", "VAE"
     ),
@@ -1085,6 +1099,7 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
 # records behind them stay under row-level security.
 GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/admin/roles", "admin.roles"),
+    (r"^/team/admin/api", "admin.api"),
     (r"^/team/ask", "ai.copilot"),
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),
@@ -1167,7 +1182,7 @@ def guard_for(path: str, method: str) -> tuple[str, str] | None:
         if re.match(pattern, path):
             if method in ("GET", "HEAD"):
                 return key, "V"
-            if re.search(r"/(retire|remove|withdraw)$", path):
+            if re.search(r"/(retire|remove|withdraw|revoke)$", path):
                 return key, "D"
             return key, "AE"
     return None
