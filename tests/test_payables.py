@@ -540,7 +540,7 @@ def test_cancelling_a_request_puts_invoices_back_at_entry(world):
     assert status(world, b) == "entered"
 
 
-# Treasury timing (decision 0062) -------------------------------------------------------------
+# Treasury timing (decision 0064) -------------------------------------------------------------
 
 
 def test_a_worthwhile_discount_is_taken_on_its_day_and_posted_and_a_return_reverses_it(world):

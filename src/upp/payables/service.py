@@ -959,7 +959,7 @@ def void_bill(engine: Engine, bill_id, *, why: str, by_party, today: date) -> No
 
 
 def candidates(conn, property_id, pay_on: date, rail: str, now: datetime) -> list[dict]:
-    """Entered invoices whose treasury date falls on or before `pay_on` (decision 0062),
+    """Entered invoices whose treasury date falls on or before `pay_on` (decision 0064),
     grouped by vendor, each vendor with what stops it from being paid, if anything. Each
     invoice carries its plan and the discount a payment settling on `pay_on` earns."""
     rows = _all(
@@ -1614,7 +1614,7 @@ def measures(conn, property_ids, today: date) -> dict:
 
 
 def calendar(conn, property_id, today: date, days: int = 45) -> list[dict]:
-    """Cash needed by date (decision 0062): every open invoice at its treasury date, so the
+    """Cash needed by date (decision 0064): every open invoice at its treasury date, so the
     operating account holds what each day needs and the rest can earn until then."""
     rows = _all(
         conn,

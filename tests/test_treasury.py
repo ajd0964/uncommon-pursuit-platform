@@ -1,4 +1,4 @@
-"""Treasury timing (decision 0062): the pure planner. When each invoice is paid and by what:
+"""Treasury timing (decision 0064): the pure planner. When each invoice is paid and by what:
 the last fee-free bank day, a discount only when it beats what the cash earns, and a card only
 where a program is connected and the vendor charges no surcharge."""
 

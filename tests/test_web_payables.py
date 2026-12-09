@@ -92,7 +92,7 @@ def test_an_invoice_through_the_seven_stages_by_two_people(world):
             "csrf": csrf(page),
             "vendor_id": str(vendor),
             "number": "HC-WEB-1",
-            # Due today: its treasury pay date (decision 0062) is today or the bank day before.
+            # Due today: its treasury pay date (decision 0064) is today or the bank day before.
             "bill_date": str(today - timedelta(days=30)),
             "received_on": str(today - timedelta(days=29)),
             "amount": "315.00",
