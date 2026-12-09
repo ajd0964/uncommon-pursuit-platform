@@ -622,15 +622,37 @@ FEATURES: tuple[Feature, ...] = (
         "retires the budget version",
         "/team/budgets",
     ),
+    # Month-end and year-end close (decision 0057): View the close, Add = run the agents and
+    # open a close, Edit = sign off tasks, soft close and post close adjustments, Delete =
+    # reopen a locked month.
     _f(
         "acct.close",
         "Accounting",
         "Month-End Close",
         T,
         "F05.01",
-        "planned",
+        "live",
+        "VAED",
+        "reopens a locked month, with the reason",
+        "/team/close",
+    ),
+    _f(
+        "acct.close_certify",
+        "Accounting",
+        "Certify And Lock A Month",
+        T,
+        "F05.01",
+        "live",
+        "VE",
+    ),
+    _f(
+        "acct.year_end",
+        "Accounting",
+        "Year-End Close",
+        T,
+        "F05.01",
+        "live",
         "VAE",
-        route="/team/close",
     ),
     _f(
         "acct.owner_statements",
@@ -1011,6 +1033,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/payables/(requests|settings)", "acct.vendor_payments"),
     (r"^/team/payables/vendors", "acct.vendor_banking"),
     (r"^/team/payables", "acct.payables"),
+    (r"^/team/close", "acct.close"),
     (r"^/team/digest", "comms.digest"),
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),

@@ -166,6 +166,9 @@ TREE: tuple[Section, ...] = (
                 ),
             ),
             Entry(
+                "close", "Month-End Close", "/team/close", "close", "close_waiting", hide_zero=True
+            ),  # fmt: skip
+            Entry(
                 "card_payments",
                 "Card Payments",
                 "/team/card-payments",
@@ -233,6 +236,7 @@ FEATURES = {
     "books": "acct.trial_balance",
     "payables": "acct.payables",
     "payment_requests": "acct.vendor_payments",
+    "close": "acct.close",
     "card_payments": "pay.card",
     "onboarding": "pay.merchant",
     "reports": "insight.reports",

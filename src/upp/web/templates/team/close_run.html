@@ -1,0 +1,139 @@
+{% extends "team/base.html" %}
+{% block title %}{{ 'Month-End' if r.kind == 'month' else 'Year-End' }} Close{% endblock %}
+{% block main %}
+{% set tstate = {'open': '', 'prepared': 'attn', 'returned': 'urgent', 'signed_off': 'ok', 'not_applicable': ''} %}
+{% set pstate = {'open': '', 'soft_closed': 'attn', 'locked': 'ok'} %}
+{% set period = r.month.strftime('%B %Y') if r.kind == 'month' else 'Fiscal ' ~ r.month.year %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/ledger">Accounting</a><span>/</span><a href="/team/close">Month-End Close</a><span>/</span><span aria-current="page">{{ period }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ r.entity }} · {{ 'Month-End' if r.kind == 'month' else 'Year-End' }} Close</p>
+    <h1 class="serif">{{ period }}</h1>
+    <p class="facts-line">{% if r.kind == 'month' %}<span>Books <span class="pill {{ pstate[r.period_state] }}">{{ period_words[r.period_state] }}</span></span>{% endif %}<span><b>{{ done }}</b> of {{ tasks|length }} tasks done</span><span>Certify by <b>{{ certify_by|day('short') }}</b></span><span>Procedure {{ r.procedure_version }}</span></p>
+  </div>
+  <div class="actions">
+    {% if r.state != 'certified' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'A') %}
+    <form method="post" action="/team/close/{{ r.id }}/prepare">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Run The Agents</button></form>
+    {% endif %}
+    {% if r.kind == 'month' and r.period_state == 'open' and me.can('acct.close', 'E') %}
+    <form method="post" action="/team/close/{{ r.id }}/soft-close">{% include "team/_csrf.html" %}<button class="btn small quiet" type="submit">Soft Close {{ r.month.strftime('%B') }}</button></form>
+    {% endif %}
+  </div>
+</header>
+
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<section class="kpis k4" aria-label="Close figures">
+  <div class="kpi"><p class="eyebrow">Signed Off</p><p class="v">{{ done }}</p><p class="d">Of {{ tasks|length }} tasks</p></div>
+  <div class="kpi"><p class="eyebrow">Ready For Review</p><p class="v">{{ waiting }}</p><p class="d">Prepared by an agent, waiting for a person</p></div>
+  <div class="kpi"><p class="eyebrow">With Exceptions</p><p class="v">{{ exceptions }}</p><p class="d">Resolved in a note, or put right and run again</p></div>
+  <div class="kpi"><p class="eyebrow">Close</p><p class="v">{{ 'Certified' if r.state == 'certified' else 'In Progress' }}</p><p class="d">{% if history %}Last: {{ history[-1].act }} by {{ history[-1].who }}{% else %}A person certifies; that locks the books{% endif %}</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Tasks</h2><span class="mini">In procedure order · open a task to see its workpaper</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th>Code</th><th>Task</th><th class="hp">Phase</th><th>Prepared By</th><th>Result</th><th class="hp">Due</th><th>State</th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+      <tr><td class="mono">{{ t.code }}</td>
+        <td><a class="n" href="#task-{{ t.code }}">{{ t.title }}</a></td>
+        <td class="hp mini">{{ t.phase }}</td>
+        <td class="mini">{% if t.agent %}{{ t.agent_name }}{% else %}A person{% endif %}</td>
+        <td class="mini">{% if t.summary %}{% if t.ties %}<span class="pill ok">Ties</span>{% else %}<span class="pill attn">{{ (t.exceptions or [])|length }} exception{{ '' if (t.exceptions or [])|length == 1 else 's' }}</span>{% endif %}{% elif not t.agent and t.state == 'signed_off' %}Done{% endif %}</td>
+        <td class="hp" data-v="{{ t.due_on }}">{{ t.due_on|day('short') }}</td>
+        <td><span class="pill {{ tstate[t.state] }}">{{ words[t.state] }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% for t in tasks %}
+<section class="pcard" id="task-{{ t.code }}">
+  <header><h2>{{ t.code }} · {{ t.title }}</h2><span class="pill {{ tstate[t.state] }}">{{ words[t.state] }}</span></header>
+  <div class="pbody">
+    <p class="mini">{{ t.step.ties_when if t.step else '' }} · <span class="hint">{{ t.step.trace if t.step else '' }}</span></p>
+    {% if t.summary %}
+    <p>{{ t.summary }}</p>
+    <p class="mini">Prepared by {{ t.agent_name }} {{ t.prepared_on|day('short') if t.prepared_on else '' }} · workpaper <span class="mono">{{ t.digest[:12] }}</span></p>
+    {% if t.exceptions %}
+    <table class="t"><thead><tr><th>Exception</th>{% if t.agent in ('flux', 'annual_flux') %}<th>Explanation</th>{% endif %}</tr></thead><tbody>
+      {% for x in t.exceptions %}<tr><td>{{ x.what }}</td>
+        {% if t.agent in ('flux', 'annual_flux') %}<td>{% set n = notes.get(t.id, {}).get(x.ref|int) %}{% if n %}{{ n.explanation }} <span class="mini">· {{ n.who }}</span>{% endif %}
+          {% if t.state == 'prepared' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}
+          <form class="inline-form" method="post" action="/team/close/{{ r.id }}/explain">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}"><input type="hidden" name="account_id" value="{{ x.ref }}"><input class="input" name="explanation" placeholder="Why it moved, and what is being done" minlength="10" required><button class="btn small quiet" type="submit">{{ 'Change' if n else 'Explain' }}</button></form>
+          {% endif %}</td>{% endif %}</tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+    {% if t.code in ('M12', 'Y06') and t.figures %}
+    <p class="facts-line"><span>Revenue <b>{{ t.figures.revenue|money }}</b></span><span>Expense <b>{{ t.figures.expense|money }}</b></span><span>NOI <b>{{ t.figures.noi|money }}</b></span><span>Collections <b>{{ t.figures.collections|money }}</b></span>{% if t.figures.revenue_per_home %}<span>Revenue per home <b>{{ t.figures.revenue_per_home|money }}</b></span>{% endif %}</p>
+    {% endif %}
+    {% endif %}
+    {% if t.reviewer %}<p class="mini">{{ 'Done' if not t.agent else ('Signed off' if t.state == 'signed_off' else 'Marked not applicable') }} by <b>{{ t.reviewer }}</b> {{ t.reviewed_at|day('short') if t.reviewed_at else '' }}{% if t.review_note %} · {{ t.review_note }}{% endif %}</p>
+    {% elif t.state == 'returned' %}<p class="mini">Returned: {{ t.review_note }}</p>{% endif %}
+
+    {% if r.state != 'certified' and t.agent and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E') %}
+      {% if t.state == 'prepared' %}
+      <form class="grid-form" method="post" action="/team/close/{{ r.id }}/sign-off">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}">
+        <label class="field span"><span class="label">Review note{% if not t.ties and t.agent not in ('flux', 'annual_flux') %} (how each exception is resolved){% endif %}</span><input class="input" name="note" {% if not t.ties and t.agent not in ('flux', 'annual_flux') %}required{% endif %}></label>
+        <div class="field span"><button class="btn small" type="submit">Sign Off</button>
+          <button class="btn small quiet" type="submit" formaction="/team/close/{{ r.id }}/return">Return To Prepare Again</button></div>
+      </form>
+      {% elif t.state in ('open', 'returned') %}
+      <form class="grid-form" method="post" action="/team/close/{{ r.id }}/not-applicable">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}">
+        <label class="field"><span class="label">Does not apply this period because</span><input class="input" name="note" required></label>
+        <div class="field"><button class="btn small quiet" type="submit">Not Applicable</button></div>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+
+{% if r.kind == 'month' and r.period_state == 'soft_closed' and r.state != 'certified' and me.can('acct.close', 'E') %}
+<section class="pcard" id="adjust">
+  <header><h2>Close Adjustment</h2><span class="mini">Posted by a person, dated {{ end|day('short') }}; agents never post</span></header>
+  <form class="pbody grid-form" method="post" action="/team/close/{{ r.id }}/adjust">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Debit</span><select class="select" name="debit" required>{% for a in chart %}<option>{{ a }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Credit</span><select class="select" name="credit" required>{% for a in chart %}<option>{{ a }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">Amount</span><input class="input" name="amount" inputmode="decimal" required placeholder="0.00"></label>
+    <label class="field span"><span class="label">What it is for</span><input class="input" name="narration" required></label>
+    <div class="field span"><button class="btn small" type="submit">Post Adjustment</button><span class="hint">Listed in M09 for review before the month is certified.</span></div>
+  </form>
+</section>
+{% endif %}
+
+{% if r.state != 'certified' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close_certify', 'E') %}
+<section class="pcard" id="certify">
+  <header><h2>Certify And Lock</h2><span class="mini">{% if r.kind == 'year' %}The Principal certifies the year; the fiscal year closes in the ledger{% else %}Every task signed off; the month locks and the package is filed (kept permanently, D17 §14){% endif %}</span></header>
+  <form class="pbody grid-form" method="post" action="/team/close/{{ r.id }}/certify">
+    {% include "team/_csrf.html" %}
+    <label class="field span"><span class="label">Certification note</span><input class="input" name="note" required placeholder="I have reviewed every task and the books for {{ period }} are complete."></label>
+    <div class="field span"><button class="btn small" type="submit" {% if done < tasks|length or (r.kind == 'year' and not principal) %}disabled{% endif %}>Certify {{ period }}</button>{% if done < tasks|length %}<span class="hint">{{ tasks|length - done }} task(s) still to sign off.</span>{% endif %}</div>
+  </form>
+</section>
+{% endif %}
+
+{% if r.state == 'certified' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'E' if r.kind == 'year' else 'D') %}
+<section class="pcard" id="reopen">
+  <header><h2>Reopen</h2><span class="mini">{% if r.kind == 'year' %}The Principal only: journal entries only, December soft closes{% else %}The month soft closes and the agents prepare again{% endif %}</span></header>
+  <form class="pbody grid-form" method="post" action="/team/close/{{ r.id }}/reopen">
+    {% include "team/_csrf.html" %}
+    <label class="field span"><span class="label">Why it is reopened</span><input class="input" name="reason" required></label>
+    <div class="field span"><button class="btn small quiet" type="submit">Reopen {{ period }}</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if history %}
+<section class="pcard flat">
+  <header><h2>Certifications</h2><span class="mini">Append-only · the ledger chain's head at each certification</span></header>
+  <table class="t"><thead><tr><th>When</th><th>Act</th><th>By</th><th>Note</th><th class="hp">Package</th><th class="hp">Chain</th></tr></thead><tbody>
+  {% for c in history %}<tr><td>{{ c.at|day('short') }}</td><td>{{ c.act|capitalize }}</td><td>{{ c.who }}</td><td>{{ c.note }}</td><td class="hp mono">{{ (c.package_digest or '')[:12] }}</td><td class="hp mono">{% if c.chain_seq %}#{{ c.chain_seq }} {{ (c.chain_digest or '')[:12] }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+{% endblock %}
