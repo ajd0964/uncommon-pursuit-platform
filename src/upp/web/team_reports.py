@@ -21,7 +21,7 @@ from fastapi.responses import Response
 from upp.web.core import SCOPE_COOKIE, Door, page
 from upp.web.team import RESIDENTS_SQL, SERVICE_SQL, STATUS_WORDS, _base, team_door
 from upp.web.team_detail import AGE_BUCKETS, EXPENSE_TYPES, INCOME_TYPES, aging
-from upp.web.team_ledger import ACCOUNTS_SQL, _month, _months, _next
+from upp.web.team_ledger import ACCOUNTS_SQL, _month, _months, _next, retained_row
 
 router = APIRouter(prefix="/team/reports")
 
@@ -198,6 +198,9 @@ def trial_balance(d: Door, scope: dict, month: date) -> dict:
     for r in d.rows(ACCOUNTS_SQL, p=d.team_properties, start=month, end=_next(month)):
         key = (r["code"], r["name"])
         combined[key] = combined.get(key, ZERO) + r["closing"]
+    retained = retained_row(d, month)
+    if retained:
+        combined[("", retained["name"])] = retained["closing"]
     rows = []
     dr = cr = ZERO
     for (code, name), closing in sorted(combined.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):

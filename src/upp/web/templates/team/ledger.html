@@ -35,7 +35,7 @@
     {% for g, rows in groups %}
       <tr class="grp"><td colspan="8">{{ g }}</td></tr>
       {% for r in rows %}
-      <tr><td><a href="/team/ledger/{{ r.id }}?month={{ month.strftime('%Y-%m') }}">{{ r.code }}</a></td><td><a class="n" href="/team/ledger/{{ r.id }}?month={{ month.strftime('%Y-%m') }}">{{ r.name }}</a></td><td class="hp mini">{{ r.type_words }}</td><td class="r hp">{{ r.opening|money }}</td><td class="r">{{ r.debits|money if r.debits else '' }}</td><td class="r">{{ r.credits|money if r.credits else '' }}</td><td class="r">{{ r.closing|money }}</td><td class="r hp">{{ r.lines }}</td></tr>
+      <tr>{% if r.id %}<td><a href="/team/ledger/{{ r.id }}?month={{ month.strftime('%Y-%m') }}">{{ r.code }}</a></td><td><a class="n" href="/team/ledger/{{ r.id }}?month={{ month.strftime('%Y-%m') }}">{{ r.name }}</a></td>{% else %}<td></td><td class="n">{{ r.name }}</td>{% endif %}<td class="hp mini">{{ r.type_words }}</td><td class="r hp">{{ r.opening|money }}</td><td class="r">{{ r.debits|money if r.debits else '' }}</td><td class="r">{{ r.credits|money if r.credits else '' }}</td><td class="r">{{ r.closing|money }}</td><td class="r hp">{{ r.lines }}</td></tr>
       {% endfor %}
     {% endfor %}
       <tr class="tot"><td colspan="3">Total · {{ count }} accounts</td><td class="r hp"></td><td class="r">{{ debits|money }}</td><td class="r">{{ credits|money }}</td><td class="r">{{ (closing_dr - closing_cr)|money }}</td><td class="hp"></td></tr>

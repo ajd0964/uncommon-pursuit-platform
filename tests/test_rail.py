@@ -119,6 +119,7 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
             "acct.trial_balance",
             "acct.payables",
             "acct.vendor_payments",
+            "acct.close",
             "pay.card",
             "admin.roles",
             "admin.ai",

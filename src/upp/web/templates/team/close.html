@@ -1,0 +1,79 @@
+{% extends "team/base.html" %}
+{% block title %}Month-End Close{% endblock %}
+{% block main %}
+{% set pstate = {'open': '', 'soft_closed': 'attn', 'locked': 'ok'} %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/ledger">Accounting</a><span>/</span><span aria-current="page">Month-End Close</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Accounting · Close</p>
+    <h1 class="serif">Month-End Close</h1>
+    {% if chosen %}<p class="facts-line"><span><b>{{ chosen.name }}</b></span><span>Closing <b>{{ last.strftime('%B %Y') }}</b></span><span>Certify by <b>{{ certify_by|day('short') }}</b> (business day 10)</span></p>{% endif %}
+  </div>
+</header>
+
+{% if request.query_params.get('problem') %}<p class="note guidance u-mb-20px" role="alert">{% if request.query_params.get('problem') == 'fiscal' %}A year-end close opens on the first month of the fiscal year, {{ fy.strftime('%B %Y') if fy else '' }}.{% else %}Choose the month to close.{% endif %}</p>{% endif %}
+
+{% if chosen %}
+{% if props|length > 1 %}
+<nav class="rtabs" aria-label="Entity">{% for p in props %}<a href="/team/close?entity={{ p.id }}" {% if p.id == chosen.id %}aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}</nav>
+{% endif %}
+
+<section class="pcard flat">
+  <header><h2>Periods</h2><span class="mini">Open · Soft Closed (close adjustments only) · Locked (nothing posts)</span></header>
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr>{% for p in periods|reverse %}<th class="r">{{ p.month.strftime('%b %y') }}</th>{% endfor %}</tr></thead>
+    <tbody><tr>{% for p in periods|reverse %}<td class="r"><span class="pill {{ pstate[p.state] }}">{{ words[p.state] }}</span></td>{% endfor %}</tr></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Closes</h2><span class="mini">Agents prepare · a person signs off each task · a person certifies and locks</span></header>
+  {% if runs %}
+  <div class="tscroll">
+  <table class="t">
+    <thead><tr><th data-sort="text">Entity</th><th data-sort="text">Close</th><th data-sort="text">Period</th><th data-sort="text">Books</th><th class="r" data-sort="num">Signed Off</th><th class="r" data-sort="num">For Review</th><th class="r" data-sort="num">Exceptions</th><th data-sort="text">Next Due</th><th data-sort="text">State</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr><td>{{ r.entity }}</td>
+        <td><a class="n" href="/team/close/{{ r.id }}">{{ 'Month-End' if r.kind == 'month' else 'Year-End' }}</a></td>
+        <td data-v="{{ r.month }}">{{ r.month.strftime('%B %Y') if r.kind == 'month' else 'Fiscal ' ~ r.month.year }}</td>
+        <td>{% if r.kind == 'month' %}<span class="pill {{ pstate[r.period_state] }}">{{ words[r.period_state] }}</span>{% endif %}</td>
+        <td class="r num" data-v="{{ r.done }}">{{ r.done }} of {{ r.tasks }}</td>
+        <td class="r num">{{ r.waiting or '' }}</td>
+        <td class="r num">{% if r.exceptions %}<span class="pill attn">{{ r.exceptions }}</span>{% endif %}</td>
+        <td data-v="{{ r.next_due or '' }}">{{ r.next_due|day('short') if r.next_due else '' }}</td>
+        <td><span class="pill {{ 'ok' if r.state == 'certified' else '' }}">{{ 'Certified' if r.state == 'certified' else 'In Progress' }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No close opened yet.</p>{% endif %}
+</section>
+
+{% if me.can('acct.close', 'A') %}
+<section class="pcard">
+  <header><h2>Open A Close</h2><span class="mini">Every task of the written procedure, dated by business day</span></header>
+  <form class="pbody grid-form" method="post" action="/team/close">
+    {% include "team/_csrf.html" %}
+    <input type="hidden" name="entity_id" value="{{ chosen.id }}">
+    <input type="hidden" name="kind" value="month">
+    <label class="field"><span class="label">Month</span><input class="input" type="month" name="month" value="{{ last.strftime('%Y-%m') }}" required></label>
+    <div class="field span"><button class="btn small" type="submit">Open Month-End Close</button><span class="hint">Twelve tasks: cutoff, soft close, six reconciliations, review, flux and the package.</span></div>
+  </form>
+  {% if me.can('acct.year_end', 'A') %}
+  <form class="pbody grid-form" method="post" action="/team/close">
+    {% include "team/_csrf.html" %}
+    <input type="hidden" name="entity_id" value="{{ chosen.id }}">
+    <input type="hidden" name="kind" value="year">
+    <input type="hidden" name="month" value="{{ fy.strftime('%Y-%m') }}">
+    <div class="field span"><button class="btn small quiet" type="submit">Open Year-End Close, Fiscal {{ fy.year }}</button><span class="hint">Preparation opens {{ year_opens|day('short') }} (Week 9 of Q4, D17 S-03). The Principal certifies it by {{ year_certify_by|day('short') }}.</span></div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% else %}
+<p class="pbody mini">No entity under your access keeps books here.</p>
+{% endif %}
+{% endblock %}
