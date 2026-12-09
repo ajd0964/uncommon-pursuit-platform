@@ -5,7 +5,8 @@ ratings; residents see only their own review. Synthetic communities only."""
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,6 +19,13 @@ from upp.ledger import ledger_engine
 from upp.reputation import service as rep
 from upp.web.app import create_app
 from upp.web.demo import PASSWORD, build
+
+
+def _local_today() -> date:
+    """The demonstration community's own day (America/Detroit): the platform dates entries
+    by the property's local day, not the machine's UTC date."""
+    return datetime.now(ZoneInfo("America/Detroit")).date()
+
 
 DB = "upp_test_reviews"
 TEAM = "jordan@kingsbrook.example"
@@ -96,7 +104,7 @@ def test_reply_once_and_words_never_change(world):
 def test_team_brings_in_online_reviews_and_site_ratings(world):
     c = client(world)
     token = csrf(c.get("/team/community/reviews").text)
-    today = date.today().isoformat()
+    today = _local_today().isoformat()
     ok = c.post(
         "/team/community/reviews/online",
         data={
