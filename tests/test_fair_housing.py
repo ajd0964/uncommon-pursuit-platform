@@ -36,6 +36,7 @@ def world(admin):
     yield {
         "app": create_app(plain, ledger),
         "plain": plain,
+        "ledger": ledger,
         "prop": result["property"],
         "logins": [login for login, _ in result["logins"]],
         "people": [h.party_id for _, h in result["logins"]],
@@ -428,3 +429,47 @@ def test_public_policy_page_and_the_mark(world):
     assert "Equal Housing Opportunity" in page.text
     assert "Equal Housing Opportunity" in anon.get("/sign-in").text
     assert "Equal Housing Opportunity" in client(world, world["logins"][2]).get("/").text
+
+
+# Sealed person facts (Ara's ruling 2026-12-09) -------------------------------------------------
+
+
+def test_sealed_facts_seal_open_log_and_no_one_else_reads_them(world):
+    from sqlalchemy.exc import DBAPIError
+
+    from upp.fairhousing.sealed import SealedRefused, open_fact, seal_fact
+
+    eng, party = world["ledger"], world["people"][0]
+    seal_fact(eng, party, "date_of_birth", "1950-04-02", "Rent Manager import 2026-12-08")
+    seal_fact(eng, party, "date_of_birth", "1950-04-03", "corrected at the resident's request")
+    with eng.begin() as c:
+        c.execute(text("SET LOCAL ROLE upp_vault"))
+        raw = c.execute(text("SELECT sealed_value FROM vault.person_fact LIMIT 1")).scalar()
+    assert bytes(raw).startswith(b"UPE1") and b"1950" not in bytes(raw)
+    with pytest.raises(SealedRefused):
+        open_fact(eng, party, "date_of_birth", "screening")
+    with pytest.raises(SealedRefused):
+        seal_fact(eng, party, "race", "x", "import")
+    assert open_fact(eng, party, "date_of_birth", "resident_request") == "1950-04-03"
+    assert open_fact(eng, party, "primary_language", "counsel_review") is None
+    rows = q(world, "SELECT action FROM vault.person_fact_event ORDER BY at")
+    assert [r.action for r in rows] == ["sealed", "sealed", "opened"]
+    for role in ("upp_app", "upp_ledger_writer"):
+        with pytest.raises(DBAPIError, match="permission denied"), eng.begin() as c:
+            c.execute(text(f"SET LOCAL ROLE {role}"))
+            c.execute(text("SELECT sealed_value FROM vault.person_fact LIMIT 1"))
+    with pytest.raises(DBAPIError, match="append-only|permission denied"), eng.begin() as c:
+        c.execute(text("SET LOCAL ROLE upp_vault"))
+        c.execute(text("DELETE FROM vault.person_fact"))
+
+
+def test_no_decision_path_imports_the_sealed_facts():
+    import pathlib
+
+    src = pathlib.Path(__file__).resolve().parents[1] / "src" / "upp"
+    users = [
+        str(f.relative_to(src))
+        for f in src.rglob("*.py")
+        if "fairhousing.sealed" in f.read_text() or "import sealed" in f.read_text()
+    ]
+    assert users == [], f"sealed person facts read outside the vault module: {users}"

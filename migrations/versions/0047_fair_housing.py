@@ -28,6 +28,9 @@ Rights Act.
   bedroom; criminal history never arrests.
 - `fairhousing.wording_check`: every published text held or flagged by the wording check
   (upp.fairhousing.wording), append-only.
+- `vault.person_fact`: date of birth, SSI payment and primary language carried from Rent
+  Manager, sealed and readable only by upp_vault (Ara, 2026-12-09), opened only for a
+  listed reason and logged.
 
 Revision ID: 0047
 Revises: 0046
@@ -341,6 +344,43 @@ def upgrade() -> None:
         USING (true) WITH CHECK (true);
     """
         )
+    # Sealed person facts (Ara's ruling, 2026-12-09) -------------------------------------------
+    # Date of birth, SSI payment and primary language, carried from Rent Manager, are kept
+    # sealed in the vault, readable only by upp_vault: never by leasing, screening, pricing or
+    # messaging. Every sealing and opening is logged with its reason.
+    op.execute(
+        r"""
+    CREATE TABLE vault.person_fact (
+        id            uuid PRIMARY KEY DEFAULT governance.uuid_v7(),
+        party_id      uuid NOT NULL,
+        fact          text NOT NULL
+                      CHECK (fact IN ('date_of_birth', 'ssi_payment', 'primary_language')),
+        sealed_value  bytea NOT NULL CHECK (substring(sealed_value FROM 1 FOR 4) = 'UPE1'::bytea),
+        source        text NOT NULL CHECK (btrim(source) <> ''),
+        sealed_at     timestamptz NOT NULL DEFAULT clock_timestamp()
+    );
+    CREATE INDEX person_fact_party ON vault.person_fact (party_id, fact, sealed_at);
+    COMMENT ON TABLE vault.person_fact IS
+        'Protected-class facts carried from the legacy system, sealed under the vault key ring '
+        'and readable only by upp_vault. No leasing, screening, pricing or messaging decision '
+        'reads them (decision 0052).';
+    CREATE TRIGGER person_fact_append_only BEFORE UPDATE OR DELETE ON vault.person_fact
+        FOR EACH ROW EXECUTE FUNCTION identity.refuse_change();
+
+    CREATE TABLE vault.person_fact_event (
+        id        uuid PRIMARY KEY DEFAULT governance.uuid_v7(),
+        fact_id   uuid NOT NULL REFERENCES vault.person_fact (id),
+        action    text NOT NULL CHECK (action IN ('sealed', 'opened')),
+        reason    text NOT NULL CHECK (btrim(reason) <> ''),
+        at        timestamptz NOT NULL DEFAULT clock_timestamp(),
+        by        text DEFAULT governance.current_actor()
+    );
+    CREATE TRIGGER person_fact_event_append_only BEFORE UPDATE OR DELETE
+        ON vault.person_fact_event FOR EACH ROW EXECUTE FUNCTION identity.refuse_change();
+
+    GRANT SELECT, INSERT ON vault.person_fact, vault.person_fact_event TO upp_vault;
+    """
+    )
     from upp.access.store import grant_new_feature, sync_catalog
 
     conn = op.get_bind()
