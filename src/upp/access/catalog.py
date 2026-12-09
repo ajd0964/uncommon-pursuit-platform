@@ -335,7 +335,7 @@ FEATURES: tuple[Feature, ...] = (
         "cancels the request with its reason",
         "/team/requests",
     ),
-    # Intake (decision 0063): a need in the person's own words from any channel, filed as a
+    # Intake (decision 0065): a need in the person's own words from any channel, filed as a
     # request by a named team member. AI proposes the category and summary (register A28).
     _f(
         "service.intake",

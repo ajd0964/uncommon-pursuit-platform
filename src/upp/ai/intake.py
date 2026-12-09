@@ -1,4 +1,4 @@
-"""Service intake proposals (register A28, decision 0063, AI Strategy PR AI-3).
+"""Service intake proposals (register A28, decision 0065, AI Strategy PR AI-3).
 
 For a need waiting in intake, AI proposes how to file it: the category, a one-line
 summary and the one question the team should ask before acting. The proposal is an
