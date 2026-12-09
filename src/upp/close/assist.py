@@ -622,6 +622,22 @@ def use_explanation(
     close._db(go)
 
 
+def close_path(conn: Connection, subject_kind: str | None, subject_id) -> str | None:
+    """Where a close AI draft is decided, for the AI review queue: the close run's page at
+    the task, or None for a subject that is not the close's."""
+    if subject_kind == "close_task":
+        sql = "SELECT t.run_id, t.code FROM close.task t WHERE t.id = :s"
+    elif subject_kind == "bank_line":
+        sql = (
+            "SELECT t.run_id, t.code FROM close.proposal p JOIN close.task t ON t.id = p.task_id "
+            "WHERE p.bank_line_id = :s ORDER BY p.created_at DESC LIMIT 1"
+        )
+    else:
+        return None
+    row = conn.execute(text(sql), {"s": subject_id}).first()
+    return f"/team/close/{row.run_id}#task-{row.code}" if row else None
+
+
 def summary(rows: list[dict]) -> dict:
     """Counts for the task header: waiting, accepted, discarded."""
     out = {"waiting": 0, "accepted": 0, "discarded": 0}
@@ -633,6 +649,7 @@ def summary(rows: list[dict]) -> dict:
 __all__ = [
     "Match",
     "accept_match",
+    "close_path",
     "complete_reconciliation",
     "discard",
     "draft_explanations",

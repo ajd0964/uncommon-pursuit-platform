@@ -272,3 +272,7 @@ def test_explanations_are_drafted_only_when_on_and_a_person_uses_or_discards_the
             == "edited"
         )
         assert assist.summary(assist.proposals(c, t["id"]))["accepted"] >= 1
+        assert assist.close_path(c, "close_task", t["id"]) == (
+            f"/team/close/{world['run']}#task-M10"
+        )
+        assert assist.close_path(c, "household", t["id"]) is None
