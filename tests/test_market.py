@@ -6,8 +6,9 @@ reads from them. Synthetic communities only."""
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,6 +22,13 @@ from upp.market import service as market
 from upp.web.app import create_app
 from upp.web.compare import market_lines
 from upp.web.demo import PASSWORD, build, build_companions
+
+
+def _local_today() -> date:
+    """The demonstration community's own day (America/Detroit): the platform dates entries
+    by the property's local day, not the machine's UTC date."""
+    return datetime.now(ZoneInfo("America/Detroit")).date()
+
 
 DB = "upp_test_market"
 TEAM = "jordan@kingsbrook.example"
@@ -159,7 +167,7 @@ def test_add_comp_record_reading_and_refusals(world):
         comp = s.execute(
             text("SELECT id FROM market.comp WHERE name = 'Demo Willow Run'")
         ).scalar_one()
-    late = (date.today() + timedelta(days=3)).isoformat()
+    late = (_local_today() + timedelta(days=3)).isoformat()
     bad = c.post(
         "/team/community/market/readings",
         data={
@@ -176,7 +184,7 @@ def test_add_comp_record_reading_and_refusals(world):
         data={
             "csrf": token,
             "comp_id": str(comp),
-            "observed_on": date.today().isoformat(),
+            "observed_on": _local_today().isoformat(),
             "rent": "$615",
             "occupancy": "91",
             "source": "call",
@@ -197,7 +205,7 @@ def test_add_comp_record_reading_and_refusals(world):
 def test_market_report_loads_whole_or_not_at_all(world):
     c = client(world)
     token = csrf(c.get("/team/community/market").text)
-    d = (date.today() - timedelta(days=2)).isoformat()
+    d = (_local_today() - timedelta(days=2)).isoformat()
     head = "comp_name,observed_on,rent,occupancy,source,source_note\n"
     refused = c.post(
         "/team/community/market/import",
