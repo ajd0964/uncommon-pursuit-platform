@@ -1,0 +1,71 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}{{ x.name }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/prospects', 'Prospects'), (None, x.name)]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Prospect · {{ words[x.stage] }}</p>
+    <h1 class="serif">{{ x.name }}</h1>
+    <p class="facts-line"><span>{{ interest_words[x.interest] }}</span>{% if x.kind %}<span>{{ x.kind }}</span>{% endif %}{% if x.desired_on %}<span>Wants to move {{ x.desired_on|day }}</span>{% endif %}<span>Heard of us: {{ source_words[x.source] }}</span><span>{{ ('With ' ~ x.assigned) if x.assigned else 'No one working with them yet' }}</span></p>
+  </div>
+  <p class="actions no-print">
+    {% if x.stage in ('new', 'contacted', 'touring', 'applied') and me.can('leasing.leases', 'A') %}<a class="btn small" href="/team/households/new?prospect={{ x.id }}">Draft Their Lease</a>{% endif %}
+    {% if x.agreement_id %}<a class="btn small" href="/team/residents/{{ x.agreement_id }}">Open Their Household</a>{% endif %}
+    <a class="btn small quiet" href="/team/prospects/{{ x.id }}/more">More Details</a>
+  </p>
+</header>
+{{ ui.problem_note(problem) }}
+<div class="cols c2">
+<div>
+<section class="pcard">
+  <header><h2>Contact Log</h2><span class="mini">{{ activity|length }} entries, newest first</span></header>
+  <div class="pbody">
+    {% if me.can('leasing.prospects', 'E') and x.stage not in ('leased',) %}
+    <form class="grid-form" method="post" action="/team/prospects/{{ x.id }}/activity">{% include "team/_csrf.html" %}
+      {{ ui.select('Kind', 'kind', activity_kinds, 'call') }}
+      {{ ui.input('When', 'occurred_on', today, type='date') }}
+      {{ ui.textarea('What happened', 'body', '') }}
+      {{ ui.submit('Log It') }}
+    </form>
+    {% endif %}
+    {% if activity %}
+    <ol class="timeline u-mt-12px">{% for a in activity %}<li><p class="meta">{{ activity_words.get(a.kind, a.kind) }} · {{ a.occurred_at|day }} · {{ a.recorded_by }}</p><p>{{ a.body }}</p></li>{% endfor %}</ol>
+    {% else %}<p class="muted u-mt-12px">No contact logged yet.</p>{% endif %}
+  </div>
+</section>
+</div>
+<div>
+<section class="pcard">
+  <header><h2>Stage</h2><span class="mini">{{ words[x.stage] }}{% if x.lost_reason %} · {{ x.lost_reason }}{% endif %}</span></header>
+  <div class="pbody">
+    <dl class="kv"><div><dt>Email</dt><dd>{{ contacts.get('email') or 'Not on file' }}</dd></div><div><dt>Phone</dt><dd>{{ contacts.get('voice') or 'Not on file' }}</dd></div><div><dt>Budget</dt><dd>{{ x.budget|money if x.budget else 'Not given' }}</dd></div><div><dt>First asked</dt><dd>{{ x.created_at|day }}</dd></div></dl>
+    {% if me.can('leasing.prospects', 'E') and x.stage != 'leased' %}
+    <form class="grid-form u-mt-12px" method="post" action="/team/prospects/{{ x.id }}/stage">{% include "team/_csrf.html" %}
+      {{ ui.select('Move to', 'stage', moves, '', blank='Choose') }}
+      {{ ui.submit('Move' if x.stage != 'lost' else 'Reopen') }}
+    </form>
+    {% if x.stage != 'lost' %}
+    <details class="u-mt-8px"><summary class="link small">Mark Lost</summary>
+      <form class="grid-form u-mt-8px" method="post" action="/team/prospects/{{ x.id }}/lost">{% include "team/_csrf.html" %}
+        {{ ui.select('Why', 'reason', lost_reasons, '', blank='Choose') }}
+        {{ ui.input('Note', 'note', '') }}
+        {{ ui.submit('Mark Lost') }}
+      </form></details>
+    {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% if me.can('leasing.prospects', 'E') %}
+<section class="pcard">
+  <header><h2>Edit Prospect</h2></header>
+  <form class="pbody grid-form" method="post" action="/team/prospects/{{ x.id }}/edit">{% include "team/_csrf.html" %}
+    {% set f = x %}
+    {% include "team/_prospect_fields.html" %}
+    {{ ui.submit('Save') }}
+  </form>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

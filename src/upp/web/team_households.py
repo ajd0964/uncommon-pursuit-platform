@@ -261,10 +261,43 @@ def _new_page(request, d, *, problem=None, f=None, status=200):
     return resp
 
 
+def _open_prospect(d, prospect_id) -> dict | None:
+    if not prospect_id:
+        return None
+    try:
+        pid = uuid.UUID(str(prospect_id))
+    except ValueError:
+        return None
+    row = d.row(
+        "SELECT x.id, x.party_id, x.category_id, x.desired_on, p.given_name, p.family_name, "
+        "(SELECT value FROM identity.contact_point c WHERE c.party_id = p.id AND c.channel = "
+        "'email' AND c.retired_at IS NULL ORDER BY created_at LIMIT 1) AS email, "
+        "(SELECT value FROM identity.contact_point c WHERE c.party_id = p.id AND c.channel = "
+        "'voice' AND c.retired_at IS NULL ORDER BY created_at LIMIT 1) AS phone "
+        "FROM leasing.prospect x JOIN identity.party p ON p.id = x.party_id WHERE x.id = :i "
+        "AND x.property_id = ANY(:p) AND x.stage NOT IN ('leased', 'lost')",
+        i=pid,
+        p=d.team_properties,
+    )
+    return dict(row) if row else None
+
+
 @router.get("/households/new")
-def new_household(request: Request, space: uuid.UUID | None = None):
+def new_household(
+    request: Request, space: uuid.UUID | None = None, prospect: uuid.UUID | None = None
+):
     with team_door(request) as d:
         f = {"space_id": str(space)} if space else {}
+        x = _open_prospect(d, prospect)
+        if x:
+            f |= {
+                "prospect_id": str(x["id"]),
+                "lessee_0_given": x["given_name"],
+                "lessee_0_family": x["family_name"],
+                "lessee_0_email": x["email"] or "",
+                "lessee_0_phone": x["phone"] or "",
+                "starts_on": x["desired_on"].isoformat() if x["desired_on"] else "",
+            }
         return _new_page(request, d, f=f)
 
 
@@ -387,9 +420,26 @@ async def add_household(request: Request):
             # The books are opened by the ledger's own writer; a later failure leaves only
             # standard accounts opened, which is harmless.
             _ensure_accounts(request, prop["id"], accounts)
+            prospect = _open_prospect(d, form.get("prospect_id"))
             with attempt(d):
                 ids = []
-                for p in lessees:
+                for n, p in enumerate(lessees):
+                    if n == 0 and prospect and p["kind"] == "person":
+                        # The prospect becomes the lessee: one person on the register.
+                        d.session.execute(
+                            text(
+                                "UPDATE identity.party SET given_name = :g, family_name = :f "
+                                "WHERE id = :p"
+                            ),
+                            {"g": p["given"], "f": p["family"], "p": prospect["party_id"]},
+                        )
+                        if (
+                            p.get("email") != prospect["email"]
+                            or p.get("phone") != prospect["phone"]
+                        ):
+                            _add_contacts(d, prospect["party_id"], p.get("email"), p.get("phone"))
+                        ids.append(prospect["party_id"])
+                        continue
                     pid = (
                         create_organization(d.session, p["org"], registered_at=prop["id"])
                         if p["kind"] == "organization"
@@ -421,6 +471,23 @@ async def add_household(request: Request):
                     charges=charges,
                     notice_days=int(notice) if notice else None,
                 )
+                if prospect:
+                    d.session.execute(
+                        text(
+                            "UPDATE leasing.prospect SET stage = 'leased', agreement_id = :a "
+                            "WHERE id = :i"
+                        ),
+                        {"a": aid, "i": prospect["id"]},
+                    )
+                    d.session.execute(
+                        text(
+                            "INSERT INTO leasing.prospect_activity (prospect_id, kind, body, "
+                            "recorded_by) VALUES (:i, 'stage', 'Lease drafted', (SELECT "
+                            "concat_ws(' ', given_name, family_name) FROM identity.party "
+                            "WHERE id = :me))"
+                        ),
+                        {"i": prospect["id"], "me": d.party_id},
+                    )
                 for pid in ids + occ:
                     d.session.execute(
                         text(

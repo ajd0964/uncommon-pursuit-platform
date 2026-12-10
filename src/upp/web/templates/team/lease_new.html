@@ -14,6 +14,7 @@
 <section class="pcard">
   <form class="pbody grid-form" method="post" action="/team/households">
     {% include "team/_csrf.html" %}
+    {% if f.prospect_id %}<input type="hidden" name="prospect_id" value="{{ f.prospect_id }}"><p class="span muted">From the prospect {{ f.lessee_0_given }} {{ f.lessee_0_family }}. Their record moves to Leased when you save.</p>{% endif %}
     <p class="form-rule">The Unit And The Lease</p>
     {{ ui.select('Unit', 'space_id', units, f.space_id, blank='Choose a vacant unit', hint='Only units with no one on them from today on') }}
     {{ ui.select('Kind of lease', 'lease_type', lease_types, f.lease_type or (lease_types[0][0] if lease_types else '')) }}

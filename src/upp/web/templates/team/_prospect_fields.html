@@ -1,0 +1,8 @@
+<p class="form-rule">Looking For</p>
+{{ ui.select('Looking for', 'interest', interests, f.interest) }}
+{{ ui.select('Unit type', 'category_id', kinds, f.category_id|string if f.category_id else '', blank='Not yet known') }}
+{{ ui.input('Wants to move', 'desired_on', f.desired_on or '', type='date') }}
+{{ ui.input('Monthly budget', 'budget', f.budget or '', attrs='inputmode="decimal"') }}
+{{ ui.select('Heard of us', 'source', sources, f.source) }}
+{{ ui.select('Working with', 'assigned_party_id', team, f.assigned_party_id|string if f.assigned_party_id else '', blank='No one yet') }}
+{{ ui.textarea('Notes', 'notes', f.notes or '', hint='What they asked for in their words. Read by the Fair Housing guard before it is saved.') }}

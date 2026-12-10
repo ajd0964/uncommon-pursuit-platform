@@ -142,7 +142,8 @@ ALLOWED = {
     ("inventory", "site_plan", "height"): "the drawing's height, not a person's",
 }
 PERSON_SCHEMAS = ("identity", "agreement", "fairhousing", "survey", "comms", "digest",
-                  "frontdesk", "reputation", "service", "amenity", "inventory")  # fmt: skip
+                  "frontdesk", "reputation", "service", "amenity", "inventory",
+                  "leasing")  # fmt: skip
 
 
 def test_no_column_records_a_protected_characteristic(world):

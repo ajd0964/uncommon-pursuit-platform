@@ -499,3 +499,86 @@ def test_a_stay_is_booked_moved_checked_in_and_out_and_another_cancelled(world):
     )
     r = post(team, "/team/stays/new", "/team/stays", {**later, "given": "Jamie"})
     assert r.status_code == 303, text_of(r.text)[:1500]
+
+
+def test_a_prospect_is_added_worked_and_becomes_a_household(world):
+    team = client(world, TEAM)
+    assert team.get("/team/prospects").status_code == 200
+    form = {
+        "given": "Quinn",
+        "family": "Testprospect",
+        "phone": "555-0199",
+        "interest": "lease",
+        "source": "website",
+        "budget": "700",
+        "notes": "Asked about a double-wide site near the pond.",
+    }
+    # Words that steer by family status are held by the Fair Housing guard.
+    r = post(team, "/team/prospects/new", "/team/prospects", {**form, "notes": "No kids allowed"})
+    assert r.status_code == 422
+    r = post(team, "/team/prospects/new", "/team/prospects", form)
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    xid = r.headers["location"].split("/")[3].split("?")[0]
+    page = team.get(f"/team/prospects/{xid}")
+    assert page.status_code == 200 and "Quinn Testprospect" in page.text
+    r = post(
+        team,
+        f"/team/prospects/{xid}",
+        f"/team/prospects/{xid}/activity",
+        {"kind": "tour", "body": "Toured sites 6 and 9."},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert q(world, "SELECT stage::text FROM leasing.prospect WHERE id = :i", i=xid) == "touring"
+    r = post(team, f"/team/prospects/{xid}", f"/team/prospects/{xid}/stage", {"stage": "applied"})
+    assert r.status_code == 303, text_of(r.text)[:1500]
+
+    # Draft their lease: the prospect becomes the lessee, one person on the register.
+    site = _vacant_site(world)
+    page = team.get(f"/team/households/new?prospect={xid}&space={site}")
+    assert 'value="Quinn"' in page.text
+    r = post(
+        team,
+        f"/team/households/new?prospect={xid}",
+        "/team/households",
+        {
+            "prospect_id": xid,
+            "space_id": str(site),
+            "lease_type": "lot_lease",
+            "lessee_0_kind": "person",
+            "lessee_0_given": "Quinn",
+            "lessee_0_family": "Testprospect",
+            "lessee_0_phone": "555-0199",
+            "starts_on": "2027-03-01",
+            "term": "mtm",
+            "rent": "650",
+            "due_day": "1",
+        },
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert q(world, "SELECT stage::text FROM leasing.prospect WHERE id = :i", i=xid) == "leased"
+    assert (
+        q(
+            world,
+            "SELECT count(*) FROM agreement.agreement_party ap JOIN leasing.prospect x ON "
+            "x.party_id = ap.party_id WHERE x.id = :i AND ap.role = 'lessee'",
+            i=xid,
+        )
+        == 1
+    )
+
+
+def test_a_prospect_who_goes_elsewhere_is_marked_lost_with_why(world):
+    team = client(world, TEAM)
+    r = post(
+        team,
+        "/team/prospects/new",
+        "/team/prospects",
+        {"given": "Drew", "family": "Elsewhere", "email": "drew@example.test",
+         "interest": "home_purchase", "source": "phone"},
+    )  # fmt: skip
+    xid = r.headers["location"].split("/")[3].split("?")[0]
+    r = post(team, f"/team/prospects/{xid}", f"/team/prospects/{xid}/lost", {"reason": "Made up"})
+    assert r.status_code == 422
+    r = post(team, f"/team/prospects/{xid}", f"/team/prospects/{xid}/lost", {"reason": "Price"})
+    assert r.status_code == 303
+    assert q(world, "SELECT lost_reason FROM leasing.prospect WHERE id = :i", i=xid) == "Price"
