@@ -1,0 +1,31 @@
+{% extends "team/base.html" %}
+{% block title %}Stays{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Stays</h1><p class="sub">{{ today|day }} · {{ counts.arrivals }} arriving · {{ counts.in_house }} in house of {{ rooms }} rooms · {{ counts.departures }} leaving</p></div>
+  <div class="actions">{% if me.can('leasing.reservations', 'A') and rooms %}<a class="btn small" href="/team/stays/new">Book A Stay</a>{% endif %}</div></header>
+<nav class="segments wrap" aria-label="Show">{% for k, l in shows %}<a href="/team/stays?show={{ k }}" {% if show == k %}aria-current="page"{% endif %}>{{ l }}{% if k in counts %} <span class="count">{{ counts[k] }}</span>{% endif %}</a>{% endfor %}</nav>
+<form method="get" action="/team/stays" class="filterbar" role="search">
+  <input type="hidden" name="show" value="{{ show }}">
+  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Guest, room or confirmation" autocomplete="off"></label>
+  <button class="btn small apply" type="submit">Apply</button>
+  <a class="reset" href="/team/stays">Reset</a>
+</form>
+{% if not rooms %}
+<div class="card quiet empty-state u-mt-24px"><p class="display">No rooms here take nightly stays.</p><p class="u-mt-8px"><a class="link" href="/team/sites/new">Add a room</a> with the nightly mode to start booking.</p></div>
+{% elif not rows %}
+<div class="card quiet empty-state u-mt-24px"><p class="display">No stays {{ 'match' if q else 'here' }}.</p></div>
+{% else %}
+<table class="table sortable u-mt-8px only-wide">
+  <thead><tr><th data-sort="text">Confirmation</th><th data-sort="text">Guest</th><th data-sort="text">Room</th><th data-sort="text">Arrives</th><th data-sort="text">Leaves</th><th class="r" data-sort="num">Nights</th><th class="r" data-sort="num">Rate</th><th data-sort="text">Status</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="go"><td><a class="title u-fw-500" href="/team/stays/{{ r.id }}">{{ r.reference }}</a></td><td>{{ r.guest or '' }}</td><td>{{ r.room }}{% if r.kind %} <span class="muted">· {{ r.kind }}</span>{% endif %}</td>
+    <td data-v="{{ r.arrive }}">{{ r.arrive|day }}</td><td data-v="{{ r.depart }}">{{ r.depart|day }}</td><td class="r num">{{ r.nights }}</td><td class="r num" data-v="{{ r.rate or 0 }}">{{ r.rate|money if r.rate else '' }}</td><td>{{ words[r.status] }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<ul class="list flush u-mt-8px only-narrow-list">
+  {% for r in rows %}<li><a class="item" href="/team/stays/{{ r.id }}"><span class="what"><span class="title">{{ r.guest or r.reference }} · {{ r.room }}</span><span class="meta">{{ r.arrive|day }} to {{ r.depart|day }} · {{ words[r.status] }}</span></span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

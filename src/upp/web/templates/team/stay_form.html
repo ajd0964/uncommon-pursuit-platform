@@ -1,0 +1,30 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Book A Stay{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/stays', 'Stays'), (None, 'Book A Stay')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Stays</p>
+    <h1 class="serif">Book A Stay</h1>
+    <p class="facts-line"><span>The room holds for these nights only, so the next guest can arrive the day this one leaves.</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="/team/stays">
+    {% include "team/_csrf.html" %}
+    <p class="form-rule">Room And Nights</p>
+    {{ ui.select('Room', 'space_id', rooms, f.space_id, blank='Choose a room') }}
+    {{ ui.input('Arrives', 'arrive', f.arrive or today, type='date', required=True) }}
+    {{ ui.input('Leaves', 'depart', f.depart or tomorrow, type='date', required=True) }}
+    {{ ui.input('Nightly rate', 'rate', f.rate, attrs='inputmode="decimal"', required=True) }}
+    <p class="form-rule">Guest</p>
+    {{ ui.input('First name', 'given', f.given, required=True, attrs='autocomplete="off"') }}
+    {{ ui.input('Last name', 'family', f.family, required=True, attrs='autocomplete="off"') }}
+    {{ ui.input('Email', 'email', f.email, type='email') }}
+    {{ ui.input('Phone', 'phone', f.phone, type='tel') }}
+    {{ ui.submit('Book Stay', '/team/stays') }}
+  </form>
+</section>
+{% endblock %}

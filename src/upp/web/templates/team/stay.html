@@ -1,0 +1,56 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Stay {{ s.reference }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/stays', 'Stays'), (None, s.reference)]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Stay {{ s.reference }} · {{ words[s.status] }}</p>
+    <h1 class="serif">{{ s.guest }}</h1>
+    <p class="facts-line"><span>Room {{ s.room }}{% if s.kind %} · {{ s.kind }}{% endif %}</span><span>{{ s.arrive|day }} to {{ s.depart|day }}</span><span>{{ s.nights }} night{{ 's' if s.nights != 1 }}</span><span>{{ s.rate|money if s.rate else '' }} a night · {{ total|money }} in all</span></p>
+  </div>
+  <p class="actions no-print">
+    {% if s.status == 'draft' and me.can('leasing.reservations', 'E') %}<form class="inline" method="post" action="/team/stays/{{ s.id }}/check-in">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Check In</button></form>{% endif %}
+    {% if s.status == 'active' and me.can('leasing.reservations', 'E') %}<form class="inline" method="post" action="/team/stays/{{ s.id }}/check-out">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Check Out</button></form>{% endif %}
+    <a class="btn small quiet" href="/team/residents/{{ s.id }}/more">More Details</a>
+  </p>
+</header>
+{{ ui.problem_note(problem) }}
+<div class="cols c2">
+<div>
+<section class="pcard">
+  <header><h2>Guest</h2></header>
+  <div class="pbody">
+    <dl class="kv"><div><dt>Name</dt><dd>{{ guest.given_name }} {{ guest.family_name }}</dd></div><div><dt>Email</dt><dd>{{ contacts.get('email') or 'Not on file' }}</dd></div><div><dt>Phone</dt><dd>{{ contacts.get('voice') or 'Not on file' }}</dd></div></dl>
+  </div>
+</section>
+{% if s.status == 'draft' and me.can('leasing.reservations', 'E') %}
+<section class="pcard">
+  <header><h2>Change The Booking</h2><span class="mini">Room, nights and rate</span></header>
+  <form class="pbody grid-form" method="post" action="/team/stays/{{ s.id }}/edit">{% include "team/_csrf.html" %}
+    {{ ui.select('Room', 'space_id', rooms, s.space_id|string) }}
+    {{ ui.input('Arrives', 'arrive', s.arrive, type='date', required=True) }}
+    {{ ui.input('Leaves', 'depart', s.depart, type='date', required=True) }}
+    {{ ui.input('Nightly rate', 'rate', s.rate, attrs='inputmode="decimal"', required=True) }}
+    {{ ui.submit('Save Booking') }}
+  </form>
+  {% if me.can('leasing.reservations', 'D') %}
+  <form class="pbody u-mt-8px" method="post" action="/team/stays/{{ s.id }}/cancel">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Cancel This Stay</button></form>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+<div>
+<section class="pcard">
+  <header><h2>Folio</h2><span class="mini">{% if s.status in ('draft', 'active') %}Nights post at check-out{% else %}Posted{% endif %}</span></header>
+  <div class="pbody">
+    {% if posted %}
+    <table class="table"><thead><tr><th>Charge</th><th>Date</th><th class="r">Amount</th></tr></thead><tbody>
+      {% for c in posted %}<tr><td>{{ c.description }}</td><td>{{ c.due_on|day }}</td><td class="r">{{ c.amount|money }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted">{{ s.nights }} night{{ 's' if s.nights != 1 }} at {{ s.rate|money if s.rate else '' }}: {{ total|money }}, posted when the guest checks out.</p>{% endif %}
+  </div>
+</section>
+</div>
+</div>
+{% endblock %}

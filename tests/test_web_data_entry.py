@@ -378,3 +378,124 @@ def test_a_lease_is_drafted_on_a_vacant_site_and_its_people_and_charges_edited(w
     )
     # The unit is no longer offered for a new lease.
     assert str(site) not in team.get("/team/households/new").text
+
+
+def _hotel(world, team):
+    r = post(
+        team,
+        "/team/properties/new",
+        "/team/properties",
+        {
+            "shortcode": "TSHO",
+            "asset_class": "hospitality",
+            "legal_name": "Test Inn LLC",
+            "display_name": "Test Inn",
+            "address_line1": "2 Lake Rd",
+            "locality": "Traverse City",
+            "jurisdiction": "US-MI",
+            "postal_code": "49684",
+            "time_zone": "America/Detroit",
+        },
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    pid = q(world, "SELECT entity_id FROM entity.shortcode_assignment WHERE shortcode = 'TSHO'")
+    team.cookies.set("upp_scope", str(pid))
+    for code in ("101", "102"):
+        r = post(
+            team,
+            "/team/sites/new",
+            "/team/sites",
+            {"space_type": "hotel_room", "code": code, "new_category_name": "King"}
+            if code == "101"
+            else {
+                "space_type": "hotel_room",
+                "code": code,
+                "category_id": str(
+                    q(
+                        world,
+                        "SELECT id FROM inventory.space_category WHERE property_id = :p",
+                        p=pid,
+                    )
+                ),
+            },
+        )
+        assert r.status_code == 303, text_of(r.text)[:1500]
+    return pid
+
+
+def test_a_stay_is_booked_moved_checked_in_and_out_and_another_cancelled(world):
+    from datetime import date, timedelta
+
+    team = client(world, PRINCIPAL)
+    pid = _hotel(world, team)
+    room = {
+        c: q(
+            world,
+            "SELECT id FROM inventory.space WHERE property_id = :p AND code = :c",
+            p=pid,
+            c=c,
+        )
+        for c in ("101", "102")
+    }
+    assert team.get("/team/stays").status_code == 200
+    today = date.today()
+    stay = {
+        "space_id": str(room["101"]),
+        "arrive": today.isoformat(),
+        "depart": (today + timedelta(days=2)).isoformat(),
+        "rate": "189",
+        "given": "Morgan",
+        "family": "Testguest",
+        "email": "morgan@example.test",
+    }
+    r = post(team, "/team/stays/new", "/team/stays", stay)
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    sid = r.headers["location"].split("/")[3].split("?")[0]
+    # The same room is refused for overlapping nights; the next guest may arrive as this one
+    # leaves.
+    r = post(team, "/team/stays/new", "/team/stays", {**stay, "given": "Other"})
+    assert r.status_code == 422
+    assert "taken" in r.text
+    later = {
+        **stay,
+        "arrive": (today + timedelta(days=2)).isoformat(),
+        "depart": (today + timedelta(days=3)).isoformat(),
+        "given": "Casey",
+    }
+    r = post(team, "/team/stays/new", "/team/stays", later)
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    later_id = r.headers["location"].split("/")[3].split("?")[0]
+
+    # Move the first stay to room 102 at a new rate, then check in and out.
+    r = post(
+        team,
+        f"/team/stays/{sid}",
+        f"/team/stays/{sid}/edit",
+        {**stay, "space_id": str(room["102"]), "rate": "199"},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert (
+        q(world, "SELECT space_id FROM agreement.agreement_space WHERE agreement_id = :a", a=sid)
+        == room["102"]
+    )
+    r = post(team, f"/team/stays/{sid}", f"/team/stays/{sid}/check-in", {})
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert q(world, "SELECT status::text FROM agreement.agreement WHERE id = :a", a=sid) == "active"
+    assert "In House" in team.get("/team/stays?show=in_house").text
+    r = post(team, f"/team/stays/{sid}", f"/team/stays/{sid}/check-out", {})
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert q(world, "SELECT status::text FROM agreement.agreement WHERE id = :a", a=sid) == "ended"
+    # Checked out on the day of arrival: one night, at the new rate, to Rooms revenue.
+    assert str(
+        q(world, "SELECT sum(amount) FROM ledger.charge WHERE agreement_id = :a", a=sid)
+    ) == ("199.00")
+
+    # The later stay is cancelled and its room freed.
+    r = post(team, f"/team/stays/{later_id}", f"/team/stays/{later_id}/cancel", {})
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert (
+        q(world, "SELECT status::text FROM agreement.agreement WHERE id = :a", a=later_id)
+        == "cancelled"
+    )
+    r = post(team, "/team/stays/new", "/team/stays", {**later, "given": "Jamie"})
+    assert r.status_code == 303, text_of(r.text)[:1500]
