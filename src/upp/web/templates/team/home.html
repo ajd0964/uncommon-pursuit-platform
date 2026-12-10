@@ -1,0 +1,116 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% from "team/_ui.html" import labels as show_labels %}
+{% block title %}Home {{ h.serial_number or h.asset_tag }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/homes', 'Homes'), (None, h.serial_number or h.asset_tag)]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Home{% if h.site %} · Site {{ h.site }}{% endif %}</p>
+    <h1 class="serif">{{ h.model_year or '' }} {{ h.manufacturer or 'Home' }}{% if h.model_name %} {{ h.model_name }}{% endif %}{{ show_labels(labels) }}</h1>
+    <p class="facts-line"><span>Serial {{ h.serial_number or 'not recorded' }}</span>{% if h.width_ft and h.length_ft %}<span>{{ '%g'|format(h.width_ft) }} × {{ '%g'|format(h.length_ft) }} ft</span>{% endif %}{% if h.bedrooms is not none %}<span>{{ h.bedrooms }} bed · {{ '%g'|format(h.bathrooms) if h.bathrooms is not none else '?' }} bath</span>{% endif %}<span>{{ h.owner or 'Owner not recorded' }}</span></p>
+  </div>
+  <p class="actions no-print">{% if me.can('units.homes', 'E') %}<a class="btn small" href="/team/homes/{{ h.id }}/edit">Edit Home</a>{% endif %}<a class="btn small quiet" href="/team/homes/{{ h.id }}/more">More Details</a>{% if h.lot_id %}<a class="btn small quiet" href="/team/sites/{{ h.lot_id }}">Open Site {{ h.site }}</a>{% endif %}</p>
+</header>
+{{ ui.problem_note(problem) }}
+<div class="cols c2">
+<div>
+<section class="pcard" id="place">
+  <header><h2>Where It Sits</h2><span class="mini">One site at a time, effective-dated</span></header>
+  <div class="pbody">
+    {% if h.lot_id %}
+    <p>On site <a href="/team/sites/{{ h.lot_id }}">{{ h.site }}</a> since {{ h.since|day }}.</p>
+    {% if me.can('units.homes', 'E') %}
+    <details class="u-mt-8px"><summary class="link small">Take It Off This Site</summary>
+      <form class="grid-form u-mt-8px" method="post" action="/team/homes/{{ h.id }}/move-off">{% include "team/_csrf.html" %}
+        {{ ui.input('Last day on the site', 'last_day', today, type='date', required=True) }}
+        {{ ui.submit('Take Off Site') }}
+      </form></details>
+    {% endif %}
+    {% else %}
+    <p class="muted">Not on a site.</p>
+    {% if me.can('units.homes', 'E') %}
+    <form class="grid-form u-mt-8px" method="post" action="/team/homes/{{ h.id }}/place">{% include "team/_csrf.html" %}
+      {{ ui.select('Home site', 'site_id', sites, '', blank='Choose a vacant site') }}
+      {{ ui.input('On the site from', 'since', today, type='date', required=True) }}
+      {{ ui.submit('Place Home') }}
+    </form>
+    {% endif %}
+    {% endif %}
+    {% if placements|length > (1 if h.lot_id else 0) %}
+    <table class="table u-mt-12px"><thead><tr><th>Site</th><th>From</th><th>Through</th></tr></thead><tbody>
+      {% for p in placements %}<tr><td><a href="/team/sites/{{ p.site_id }}">{{ p.code }}</a></td><td>{{ p.since|day }}</td><td>{{ p.until|day if p.until else 'Now' }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+  </div>
+</section>
+
+<section class="pcard" id="rooms">
+  <header><h2>Rooms</h2><span class="mini">{{ rooms|length }} measured{% if rooms %} · {{ '%g'|format(rooms|sum(attribute='area_sqft')) }} sq ft{% endif %}</span></header>
+  <div class="pbody">
+    {% if rooms %}
+    <table class="table"><thead><tr><th>Room</th><th>Kind</th><th class="r">Size</th><th class="r">Area</th><th></th></tr></thead><tbody>
+      {% for r in rooms %}<tr><td>{{ r.name }}</td><td class="muted">{{ room_words[r.kind] }}</td><td class="r">{{ '%g'|format(r.length_ft) }} × {{ '%g'|format(r.width_ft) }} ft</td><td class="r">{{ '%g'|format(r.area_sqft) }} sq ft</td>
+        <td class="r">{% if me.can('units.homes', 'D') %}<form method="post" action="/team/homes/{{ h.id }}/rooms/{{ r.id }}/remove">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit" aria-label="Take {{ r.name }} off the plan">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted">No rooms measured yet.</p>{% endif %}
+    {% if me.can('units.homes', 'E') %}
+    <form class="grid-form u-mt-12px" method="post" action="/team/homes/{{ h.id }}/rooms">{% include "team/_csrf.html" %}
+      {{ ui.select('Kind', 'kind', room_kinds, 'bedroom') }}
+      {{ ui.input('Name', 'name', '', hint='Optional, such as Primary Bedroom') }}
+      {{ ui.input('Length (ft)', 'length_ft', '', attrs='inputmode="decimal"', required=True) }}
+      {{ ui.input('Width (ft)', 'width_ft', '', attrs='inputmode="decimal"', required=True) }}
+      {{ ui.submit('Add Room') }}
+    </form>
+    {% endif %}
+  </div>
+</section>
+</div>
+<div>
+<section class="pcard" id="status">
+  <header><h2>Status</h2><span class="mini">Condition, title and ownership, each dated</span></header>
+  <div class="pbody">
+    <dl class="kv">{% for t, words in tracks %}<div><dt>{{ words }}</dt><dd{% if not status.current.get(t) %} class="muted"{% endif %}>{{ status.current[t].status if status.current.get(t) else 'Not recorded' }}{% if status.current.get(t) %}<small>Since {{ status.current[t].since|day }}</small>{% endif %}</dd></div>{% endfor %}</dl>
+    {% if me.can('units.homes', 'E') %}
+    {% for t, words in tracks %}
+    <details class="u-mt-8px"><summary class="link small">Record {{ words }}</summary>
+      <form class="grid-form u-mt-8px" method="post" action="/team/homes/{{ h.id }}/status">{% include "team/_csrf.html" %}
+        <input type="hidden" name="track" value="{{ t }}">
+        {{ ui.select(words ~ ' status', 'status', status_choices[t], '', blank='Choose') }}
+        {{ ui.input('Effective', 'since', today, type='date') }}
+        {{ ui.input('Note', 'note', '') }}
+        {{ ui.submit('Record') }}
+      </form></details>
+    {% endfor %}
+    {% endif %}
+    {% if status.history %}
+    <table class="table u-mt-12px"><thead><tr><th>Track</th><th>Status</th><th>From</th><th>Through</th></tr></thead><tbody>
+      {% for s in status.history %}<tr><td>{{ status.words[s.track] }}</td><td>{{ s.status }}</td><td>{{ s.since|day }}</td><td>{{ s.until|day if s.until else 'Now' }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+  </div>
+</section>
+
+<section class="pcard" id="finishes">
+  <header><h2>Colors And Finishes</h2><span class="mini">Each change kept on record</span></header>
+  <div class="pbody">
+    {% for side, words in [('exterior', 'Outside'), ('interior', 'Inside')] %}
+    <p class="form-rule">{{ words }}</p>
+    <dl class="kv">{% for k, w in surfaces if (k in exterior) == (side == 'exterior') %}{% set x = finishes.get(k) %}<div><dt>{{ w }}</dt><dd{% if not x %} class="muted"{% endif %}>{% if x %}{{ x.color or '' }}{% if x.material %} {{ x.material }}{% endif %}{% if x.rating %} · {{ x.rating }}{% endif %}{% if x.quantity %} · {{ x.quantity }}{% endif %}{% else %}Not recorded{% endif %}</dd></div>{% endfor %}</dl>
+    {% endfor %}
+    {% if me.can('units.homes', 'E') %}
+    <details class="u-mt-8px"><summary class="link small">Record A Color Or Finish</summary>
+      <form class="grid-form u-mt-8px" method="post" action="/team/homes/{{ h.id }}/finishes">{% include "team/_csrf.html" %}
+        {{ ui.select('Surface', 'surface', surfaces, 'siding') }}
+        {{ ui.pick('Color', 'color', colors, '', new_label='Or a new color') }}
+        {{ ui.pick('Material', 'material', materials, '', new_label='Or a new material') }}
+        {{ ui.input('Rating', 'rating', '', hint='Roof load, such as 30 lb') }}
+        {{ ui.input('Count', 'quantity', '', attrs='inputmode="numeric"', hint='Shutters and the like') }}
+        {{ ui.submit('Save') }}
+      </form></details>
+    {% endif %}
+  </div>
+</section>
+</div>
+</div>
+{% endblock %}

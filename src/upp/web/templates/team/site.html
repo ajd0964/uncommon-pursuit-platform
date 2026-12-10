@@ -18,6 +18,7 @@
   {% if not s.agreement_id and me.can('leasing.leases', 'A') and s.modes|reject('equalto', 'nightly')|reject('equalto', 'event')|list %}<a class="btn small" href="/team/households/new?space={{ s.id }}">New Lease Here</a>{% endif %}
   {% if nightly and me.can('leasing.reservations', 'A') %}<a class="btn small quiet" href="/team/stays/new?space={{ s.id }}">Book A Stay</a>{% endif %}</p>
   {% if labels %}<p class="u-mt-8px">{{ show_labels(labels) }}</p>{% endif %}
+{% if me.can('units.sites') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/sites/{{ s.id }}/more">More Details</a></p>{% endif %}
 </header>
 
 <div class="grid main-side">

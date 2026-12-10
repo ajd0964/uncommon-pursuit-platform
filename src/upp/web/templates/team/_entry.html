@@ -26,3 +26,7 @@
 {% macro crumbs(items) -%}
 <nav class="crumbs" aria-label="Where you are">{% for href, words in items %}{% if not loop.first %}<span>/</span>{% endif %}{% if href %}<a href="{{ href }}">{{ words }}</a>{% else %}<span aria-current="page">{{ words }}</span>{% endif %}{% endfor %}</nav>
 {%- endmacro %}
+
+{% macro pick(label, name, options, value='', hint='', blank='Not recorded', new_label='Or a new one') -%}
+<label class="field"><span class="label">{{ label }}</span><select class="select" name="{{ name }}"><option value="">{{ blank }}</option>{% for k, l in options %}<option value="{{ k }}" {% if (value|string) == (k|string) %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><input class="input u-mt-8px" type="text" name="{{ name }}__new" placeholder="{{ new_label }}" autocomplete="off" aria-label="{{ label }}: {{ new_label|lower }}">{% if hint %}<span class="hint">{{ hint }}</span>{% endif %}</label>
+{%- endmacro %}

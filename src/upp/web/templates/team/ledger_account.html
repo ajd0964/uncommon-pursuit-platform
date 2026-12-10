@@ -10,6 +10,7 @@
     <p class="facts-line"><span>Assets <b>{{ shortcodes.values()|sort|join(', ') }}</b></span><span>Normal balance <b>{{ 'credit' if credit_normal else 'debit' }}</b></span><span>{{ month.strftime('%B %Y') }}</span></p>
   </div>
   <div class="actions no-print"><a class="btn small" href="/team/ledger/{{ acc.id }}.csv?month={{ mq }}">Export CSV</a></div>
+{% if me.can('acct.journal') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/ledger/accounts/{{ acc.id }}/more">More Details</a></p>{% endif %}
 </header>
 
 <form class="fbar" method="get" action="/team/ledger/{{ acc.id }}">

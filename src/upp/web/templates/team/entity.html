@@ -11,6 +11,7 @@
     <p class="facts-line"><span>{{ e.legal_name }}</span>{% if e.formed_on %}<span>Formed {{ e.formed_on|day }}</span>{% endif %}{% if e.dissolved_on %}<span class="pill">Dissolved {{ e.dissolved_on|day('short') }}</span>{% else %}<span class="pill ok">In Force</span>{% endif %}</p>
   </div>
   <div class="actions">{% if e.kind == 'property' and in_scope %}<a class="btn small quiet" href="/team/scope/{{ e.id }}?next=/team/community">Open Property</a><a class="btn small quiet" href="/team/properties/{{ e.id }}/edit">Edit Property Record</a>{% endif %}</div>
+{% if me.can('admin.entities') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/entities/{{ e.id }}/more">More Details</a></p>{% endif %}
 </header>
 {{ ui.problem_note(problem) }}
 <div class="cols c-main-rail">

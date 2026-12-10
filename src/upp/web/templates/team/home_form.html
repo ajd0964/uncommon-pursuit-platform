@@ -1,0 +1,44 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}{{ 'Edit Home' if home else 'Add Home' }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/homes', 'Homes'), (('/team/homes/' ~ home.id) if home else None, (home.serial_number or home.asset_tag) if home else 'Add Home')] + ([(None, 'Edit')] if home else [])) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Homes</p>
+    <h1 class="serif">{{ 'Edit Home' if home else 'Add Home' }}</h1>
+    <p class="facts-line"><span>The home as an asset: its serial number and HUD labels, its make and size, its title and its owner</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="{{ '/team/homes/' ~ home.id ~ '/edit' if home else '/team/homes' }}">
+    {% include "team/_csrf.html" %}
+    <p class="form-rule">Identity</p>
+    {{ ui.input('Serial number', 'serial_number', f.serial_number, hint='From the data plate. Leave blank only with an asset tag.') }}
+    {{ ui.input('HUD labels', 'hud_labels', f.hud_labels, hint='One per section, separated by commas, such as MIC123456, MIC123457') }}
+    {{ ui.input('Asset tag', 'asset_tag', f.asset_tag) }}
+    <p class="form-rule">Make And Size</p>
+    {{ ui.pick('Manufacturer', 'manufacturer', manufacturers, f.manufacturer, new_label='Or a manufacturer not listed') }}
+    {{ ui.input('Model name', 'model_name', f.model_name) }}
+    {{ ui.input('Model number', 'model_number', f.model_number) }}
+    {{ ui.select('Model year', 'model_year', years, f.model_year, blank='Not recorded') }}
+    {{ ui.input('Built on', 'manufactured_on', f.manufactured_on, type='date') }}
+    {{ ui.select('Width (ft)', 'width_ft', widths, f.width_ft, blank='Not recorded') }}
+    {{ ui.input('Length (ft)', 'length_ft', f.length_ft, attrs='inputmode="decimal"') }}
+    {{ ui.input('Square feet', 'square_feet', f.square_feet, attrs='inputmode="numeric"') }}
+    {{ ui.select('Bedrooms', 'bedrooms', bedrooms, f.bedrooms, blank='Not recorded') }}
+    {{ ui.select('Baths', 'bathrooms', baths, f.bathrooms, blank='Not recorded') }}
+    <p class="form-rule">Title And Owner</p>
+    {{ ui.input('Title number', 'title_number', f.title_number) }}
+    {{ ui.select('Title state', 'title_state', states, f.title_state or ('MI' if not home else ''), blank='Not recorded') }}
+    {{ ui.select('Owner', 'owner', owners, f.owner, blank='Not recorded', hint='The community, or a resident of record here') }}
+    {% if not home %}
+    <p class="form-rule">Where It Sits</p>
+    {{ ui.select('Home site', 'site_id', sites, f.site_id, blank='Not placed yet', hint='Vacant home sites only') }}
+    {{ ui.input('On the site since', 'since', f.since or today, type='date') }}
+    {% endif %}
+    {{ ui.submit('Save Home' if home else 'Add Home', ('/team/homes/' ~ home.id) if home else '/team/homes') }}
+  </form>
+</section>
+{% endblock %}

@@ -49,6 +49,7 @@ from upp.web import (
     team_fairhousing,
     team_fields,
     team_frontdesk,
+    team_homes,
     team_inbox,
     team_intake,
     team_ledger,
@@ -237,6 +238,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_property_entry.router)
     app.include_router(team_units.router)
     app.include_router(team_fields.router)
+    app.include_router(team_homes.router)
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)
     app.include_router(vendor_door.router)

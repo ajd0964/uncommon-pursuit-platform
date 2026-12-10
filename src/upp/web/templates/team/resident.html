@@ -21,6 +21,7 @@
     <a class="btn quiet small" href="/team/residents/{{ a.id }}/statement">Statement</a>
     {% if a.status == 'draft' and a.site %}<form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send the lease for signature</button></form>{% endif %}
   </div>
+{% if me.can('residents.households') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/residents/{{ a.id }}/more">More Details</a></p>{% endif %}
 </header>
 
 <nav class="rtabs" aria-label="{{ a.names or a.reference }}">

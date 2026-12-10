@@ -169,3 +169,80 @@ def test_a_team_adds_its_own_field_and_enters_it(world):
     body = team.get(url).text
     assert "Dispatch" in body and "Night crew" in body
     assert post(team, url, url, {"f_preferred_crew": "Night crew"}).status_code == 303
+
+
+def test_a_home_is_added_placed_measured_finished_and_moved(world):
+    team = client(world, TEAM)
+    assert team.get("/team/homes").status_code == 200
+    page = team.get("/team/homes/new")
+    assert page.status_code == 200, page.text
+    site = re.search(
+        r'name="site_id"><option value="">Not placed yet</option><option value="([0-9a-f-]+)"',
+        page.text,
+    )
+    r = post(
+        team,
+        "/team/homes/new",
+        "/team/homes",
+        {
+            "serial_number": "TEST-SN-001",
+            "hud_labels": "mic100, mic101",
+            "manufacturer": "",
+            "manufacturer__new": "Test Homes Inc",
+            "model_year": "2021",
+            "width_ft": "28",
+            "length_ft": "56",
+            "bedrooms": "3",
+            "bathrooms": "2",
+            "title_state": "MI",
+            "site_id": site.group(1) if site else "",
+            "since": "2026-01-15",
+        },
+    )
+    assert r.status_code == 303, r.text
+    url = r.headers["location"].split("?")[0]
+    hid = url.rsplit("/", 1)[1]
+    assert q(world, "SELECT hud_labels FROM inventory.home WHERE id = :h", h=hid) == [
+        "MIC100",
+        "MIC101",
+    ]
+    detail = team.get(url)
+    assert detail.status_code == 200, detail.text
+    assert "Test Homes Inc" in detail.text
+    assert (
+        post(
+            team, url, f"{url}/rooms", {"kind": "kitchen", "length_ft": "12", "width_ft": "13.5"}
+        ).status_code
+        == 303
+    )
+    assert (
+        post(
+            team,
+            url,
+            f"{url}/finishes",
+            {"surface": "siding", "color__new": "Sage", "material": ""},
+        ).status_code
+        == 303
+    )
+    assert (
+        post(
+            team,
+            url,
+            f"{url}/status",
+            {"track": "condition", "status": "Occupied", "since": "2026-01-15"},
+        ).status_code
+        == 303
+    )
+    body = text_of(team.get(url).text)
+    assert "Kitchen" in body and "Sage" in body and "Occupied" in body
+    if site:
+        assert post(team, url, f"{url}/move-off", {"last_day": "2026-06-30"}).status_code == 303
+        assert (
+            q(
+                world, "SELECT upper(valid) FROM inventory.home_placement WHERE home_id = :h", h=hid
+            ).isoformat()
+            == "2026-07-01"
+        )
+    edit = team.get(f"{url}/edit")
+    assert edit.status_code == 200 and 'value="28" selected' in edit.text
+    assert team.get(f"{url}/more").status_code == 200

@@ -8,6 +8,7 @@
     <h1 class="serif">{{ t.transaction_no or ('Entry ' ~ t.id) }}</h1>
     <p class="facts-line"><span>{{ t.at|day }}</span><span>{{ t.narration }}</span><span class="pill ok">Posted</span><span class="pill {{ 'ok' if chain_ok else 'urgent' }}">{{ 'Chain verified' if chain_ok else 'Chain problem' }}</span></p>
   </div>
+{% if me.can('acct.journal') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/ledger/journal/entry/{{ t.id }}/more">More Details</a></p>{% endif %}
 </header>
 
 <div class="cols c75">

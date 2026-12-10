@@ -10,6 +10,7 @@
     <h1 class="serif">{{ p.name }}</h1>
     <p class="facts-line"><span>The entity, asset class, address, jurisdiction and time zone. The description, amenities and utilities are on <a href="/team/scope/{{ p.entity_id }}?next=/team/community/edit">Community Details</a>; the shortcode on <a href="/team/entities/{{ p.entity_id }}">its entity</a>.</span></p>
   </div>
+{% if me.can('portfolio.properties') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/properties/{{ p.entity_id }}/more">More Details</a></p>{% endif %}
 </header>
 {{ ui.problem_note(problem) }}
 <section class="pcard">

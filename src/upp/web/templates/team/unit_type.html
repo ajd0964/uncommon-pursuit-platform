@@ -10,6 +10,7 @@
     <p class="facts-line"><span><b>{{ units|length }}</b> unit{{ '' if units|length == 1 else 's' }} of this type</span>{% if t.bedrooms is not none %}<span><b>{{ t.bedrooms }}</b> bed{{ '' if t.bedrooms == 1 else 's' }}</span>{% endif %}{% if t.bathrooms is not none %}<span><b>{{ '%g'|format(t.bathrooms) }}</b> bath{{ '' if t.bathrooms == 1 else 's' }}</span>{% endif %}{% if t.description %}<span>{{ t.description }}</span>{% endif %}</p>
   </div>
   {% if others|length > 1 %}<nav class="vs" aria-label="Other unit types">{% for o in others %}<a href="/team/unit-types/{{ o.id }}" {% if o.id == t.id %}aria-current="true"{% endif %}>{{ o.name }}</a>{% endfor %}</nav>{% endif %}
+{% if me.can('units.types') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/unit-types/{{ t.id }}/more">More Details</a></p>{% endif %}
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
