@@ -651,3 +651,51 @@ def test_the_chart_takes_a_new_account_and_keeps_standard_names(world):
     lot = q(world, "SELECT id FROM ledger.account WHERE lower(name) = 'lot rent' LIMIT 1")
     r = post(team, "/team/ledger/accounts", f"/team/ledger/accounts/{lot}/edit", {"name": "X"})
     assert r.status_code == 422
+
+
+def test_vendors_equipment_and_parts_have_edit_screens(world):
+    team = client(world, PRINCIPAL)
+    vendor = q(world, "SELECT id FROM service.vendor ORDER BY created_at LIMIT 1")
+    page = team.get(f"/team/vendors/{vendor}/edit")
+    assert page.status_code == 200, page.text[:300]
+    r = post(
+        team,
+        f"/team/vendors/{vendor}/edit",
+        f"/team/vendors/{vendor}/edit",
+        {"name": "Renamed Plumbing Co", "trade": "plumbing", "phone": "555-0111",
+         "w9_on_file": "yes"},
+    )  # fmt: skip
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert "Renamed Plumbing Co" in team.get(f"/team/vendors/{vendor}").text
+
+    piece = q(world, "SELECT id FROM inventory.equipment WHERE retired_at IS NULL LIMIT 1")
+    page = team.get(f"/team/assets/equipment/{piece}/edit")
+    assert page.status_code == 200
+    r = post(
+        team,
+        f"/team/assets/equipment/{piece}/edit",
+        f"/team/assets/equipment/{piece}/edit",
+        {"kind": "water_heater", "owned_by": "community", "place": "Clubhouse",
+         "make": "Rheem", "installed_on": "2020-05-01", "warranty_until": "2019-01-01"},
+    )  # fmt: skip
+    assert r.status_code == 422 and "warranty ends" in r.text
+    r = post(
+        team,
+        f"/team/assets/equipment/{piece}/edit",
+        f"/team/assets/equipment/{piece}/edit",
+        {"kind": "water_heater", "owned_by": "community", "place": "Clubhouse",
+         "make": "Rheem", "installed_on": "2020-05-01"},
+    )  # fmt: skip
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert q(world, "SELECT make FROM inventory.equipment WHERE id = :q", q=piece) == "Rheem"
+
+    part = q(world, "SELECT id FROM supply.part WHERE retired_at IS NULL LIMIT 1")
+    if part is not None:
+        r = post(
+            team,
+            f"/team/maintenance/parts/{part}/edit",
+            f"/team/maintenance/parts/{part}/edit",
+            {"sku": "FLT-2020", "name": "Furnace filter 20x20", "category": "filters",
+             "unit": "each"},
+        )  # fmt: skip
+        assert r.status_code == 303, text_of(r.text)[:1500]

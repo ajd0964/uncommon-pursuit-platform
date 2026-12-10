@@ -51,7 +51,7 @@
     <thead><tr><th data-sort="text">Part</th><th data-sort="text" class="hp">SKU</th><th data-sort="text">Stockroom</th><th class="hp">Bin</th><th class="r" data-sort="num">On Hand</th><th class="r hp">Min · Reorder · Max</th><th class="r hp">Avg Cost</th><th class="r" data-sort="num">Value</th><th data-sort="text">State</th><th class="hp">Vendor</th></tr></thead>
     <tbody>
     {% for r in rows %}
-      <tr><td class="wrap"><span class="n">{{ r.name }}</span>{% if r.make or r.part_number %}<span class="mini"> · {{ r.make or '' }} {{ r.part_number or '' }}</span>{% endif %}</td>
+      <tr><td class="wrap"><span class="n">{% if me.can('service.parts', 'E') and r.part_id %}<a href="/team/maintenance/parts/{{ r.part_id }}/edit">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</span>{% if r.make or r.part_number %}<span class="mini"> · {{ r.make or '' }} {{ r.part_number or '' }}</span>{% endif %}</td>
         <td class="hp"><span class="code">{{ r.sku }}</span></td>
         <td>{{ r.stockroom }}</td><td class="hp">{{ r.bin or '' }}</td>
         <td class="r" data-v="{{ r.on_hand }}">{{ r.on_hand|qty }} <span class="mini">{{ r.unit }}</span></td>

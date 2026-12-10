@@ -1,0 +1,29 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+{{ ui.crumbs(crumbs) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · {{ eyebrow }}</p>
+    <h1 class="serif">{{ title }}</h1>
+    {% if lede %}<p class="facts-line"><span>{{ lede }}</span></p>{% endif %}
+  </div>
+  {% if more %}<p class="actions no-print"><a class="btn small quiet" href="{{ more }}">More Details</a></p>{% endif %}
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="{{ action }}">
+    {% include "team/_csrf.html" %}
+    {% for fl in fields %}
+    {% if fl.rule %}<p class="form-rule">{{ fl.rule }}</p>{% endif %}
+    {% set v = f.get(fl.name, '') %}
+    {% if fl.kind == 'select' %}{{ ui.select(fl.label, fl.name, fl.options, v|string if v is not none else '', hint=fl.hint or '', blank=fl.blank) }}
+    {% elif fl.kind == 'check' %}{{ ui.checks(fl.label, fl.name, [('yes', fl.check_label)], ['yes'] if v in (True, 'yes') else [], hint=fl.hint or '') }}
+    {% elif fl.kind == 'textarea' %}{{ ui.textarea(fl.label, fl.name, v or '', hint=fl.hint or '') }}
+    {% else %}{{ ui.input(fl.label, fl.name, v if v is not none else '', type=fl.kind or 'text', hint=fl.hint or '', required=fl.required, attrs=fl.attrs or '') }}{% endif %}
+    {% endfor %}
+    {{ ui.submit(submit, cancel) }}
+  </form>
+</section>
+{% endblock %}

@@ -8,7 +8,7 @@
     <h1 class="serif">{{ e.kind_words }}{% if e.label %} · {{ e.label }}{% endif %}</h1>
     <p class="facts-line">{% if e.retired_at %}<span class="pill">Retired {{ e.retired_at|day('short') }}</span>{% endif %}<span>{% if e.site %}<a href="/team/sites/{{ e.space_id }}"><b>Home site {{ e.site }}</b></a>{% else %}<b>{{ e.place }}</b>{% endif %}</span><span><span class="code">{{ e.shortcode }}</span></span>{% if e.make or e.model %}<span><b>{{ e.make or '' }} {{ e.model or '' }}</b></span>{% endif %}</p>
   </div>
-{% if me.can('units.equipment') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/assets/equipment/{{ e.id }}/more">More Details</a></p>{% endif %}
+{% if me.can('units.equipment') %}<p class="actions no-print u-mt-10px">{% if me.can('units.equipment', 'E') %}<a class="btn small" href="/team/assets/equipment/{{ e.id }}/edit">Edit Equipment</a>{% endif %}<a class="btn small quiet" href="/team/assets/equipment/{{ e.id }}/more">More Details</a></p>{% endif %}
 </header>
 {% if problem == 'retire' %}<p class="note guidance u-mb-20px" role="alert">Say why it is retired.</p>{% endif %}
 {% if problem in ('plan', 'plan_exists') %}<p class="note guidance u-mb-20px" role="alert">{{ 'That template already runs on this piece or its kind.' if problem == 'plan_exists' else 'Choose a template for this kind of equipment.' }}</p>{% endif %}

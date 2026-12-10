@@ -20,7 +20,7 @@
     <thead><tr><th data-sort="text">Template</th><th data-sort="text">Kind</th><th>Manufacturer</th><th>How Often</th><th class="r">Steps</th><th class="r hp">Plans</th><th class="hp">Source</th></tr></thead>
     <tbody>
     {% for t in templates %}
-      <tr><td class="wrap"><details><summary class="n">{{ t.name }}</summary><ol class="mini u-mt-10px">{% for s in steps.get(t.id, []) %}<li>{{ s.instruction }}{% if s.needs_reading %} · reading in {{ s.needs_reading }}{% endif %}{% if s.needs_photo %} · photo{% endif %}</li>{% endfor %}</ol></details></td>
+      <tr><td class="wrap"><details><summary class="n">{{ t.name }}</summary>{% if me.can('service.preventive', 'E') and t.property_id %}<a class="link small" href="/team/maintenance/templates/{{ t.id }}/edit">Edit</a>{% endif %}<ol class="mini u-mt-10px">{% for s in steps.get(t.id, []) %}<li>{{ s.instruction }}{% if s.needs_reading %} · reading in {{ s.needs_reading }}{% endif %}{% if s.needs_photo %} · photo{% endif %}</li>{% endfor %}</ol></details></td>
         <td>{{ t.kind_words }}</td><td>{{ t.make or 'Any' }}</td><td>{{ t.every_words }}</td><td class="r">{{ t.steps }}</td><td class="r hp">{{ t.plans or '' }}</td>
         <td class="hp wrap mini">{% if t.property_id %}<span class="code">{{ t.shortcode }}</span> {% else %}Library · {% endif %}{{ t.source }}</td></tr>
     {% endfor %}
