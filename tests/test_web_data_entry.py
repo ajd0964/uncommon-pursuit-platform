@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from tests.test_web import TEAM, client, csrf, q, world  # noqa: F401  (world is a fixture)
-from upp.fields.standard import FIELDS
+from upp.fields.service import FIELDS
 from upp.web.demo import PRINCIPAL
 
 
@@ -29,6 +29,7 @@ def test_the_standard_fields_never_carry_a_sealed_fact():
             assert sealed not in said, f
     keys = [(f[0], f[1]) for f in FIELDS]
     assert len(keys) == len(set(keys))
+    assert all(re.match(r"^[a-z][a-z0-9_]*$", k) and len(k) <= 80 for _rt, k in keys)
     # Every list has its choices or draws them from a live list.
     for _rt, key, _label, dtype, _section, choices, listed, source in FIELDS:
         if dtype == "choice" and not choices and not listed:

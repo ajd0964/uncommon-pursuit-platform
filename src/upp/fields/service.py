@@ -18,7 +18,11 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from upp.fields.standard import FIELDS
+from upp.fields.master import FIELDS as MASTER_FIELDS
+from upp.fields.standard import FIELDS as RENT_MANAGER_FIELDS
+
+# Rent Manager's fields first, then the cohort's (decision 0076).
+FIELDS = RENT_MANAGER_FIELDS + MASTER_FIELDS
 
 DATA_TYPES = {
     "text": "Text",
