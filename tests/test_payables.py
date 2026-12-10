@@ -637,3 +637,24 @@ def test_a_worthwhile_discount_is_taken_on_its_day_and_posted_and_a_return_rever
     assert account_balance(world, "Vendor payables") == payables
     assert account_balance(world, "Purchase discounts") == discounts
     assert status(world, b) == "entered"
+
+
+def test_vendor_bank_and_payment_rows_follow_the_callers_scope(world):
+    """QA M6 (decision 0075): the application role sees payables rows only where it sees the
+    vendor or the payment request, and the vault's bank lookup answers only for those."""
+    bid = ready_bank(world, account="000555666777")
+    token = q(world, "SELECT token FROM payables.vendor_bank WHERE id = :b", b=bid)
+    tables = ("vendor_terms", "vendor_bank", "notice", "payment", "payment_bill", "bill_line")
+    # Nobody signed in: the application role sees none of it.
+    with world["ledger"].begin() as c:
+        c.execute(text("SET LOCAL ROLE upp_app"))
+        for t in tables:
+            assert c.execute(text(f"SELECT count(*) FROM payables.{t}")).scalar() == 0, t
+        assert c.execute(text("SELECT * FROM vault.bank_facts(:t)"), {"t": token}).first() is None
+    # The ledger writer, which posts for every property, keeps its reach.
+    with world["ledger"].begin() as c:
+        c.execute(text("SET LOCAL ROLE upp_ledger_writer"))
+        assert c.execute(text("SELECT count(*) FROM payables.vendor_bank")).scalar() >= 1
+        assert c.execute(text("SELECT last4 FROM vault.bank_facts(:t)"), {"t": token}).scalar() == (
+            "6777"
+        )
