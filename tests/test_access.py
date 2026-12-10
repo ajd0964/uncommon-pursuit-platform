@@ -339,3 +339,24 @@ def test_only_roles_and_permissions_may_change_roles(world):
             {"p": avery},
         ).scalar()
         assert n == 3
+
+
+def test_every_destructive_action_needs_delete():
+    """Decision 0074: deletion is a permissions feature. Every action that undoes a record
+    needs Delete; ordinary posts need Add or Edit."""
+    from upp.access.catalog import guard_for
+
+    for path, feature in (
+        ("/team/payables/invoices/x/void", "acct.payables"),
+        ("/team/payables/requests/x/cancel", "acct.vendor_payments"),
+        ("/team/payables/vendors/x/contacts/y/end", "acct.vendor_portal"),
+        ("/team/amenities/bookings/x/cancel", "service.amenities"),
+        ("/team/amenities/bookings/x/end", "service.amenities"),
+        ("/team/surveys/x/discard", "insight.surveys"),
+        ("/team/close/x/reopen", "acct.close"),
+        ("/team/vendors/x/retire", "service.vendors"),
+        ("/team/admin/api/x/revoke", "admin.api"),
+    ):
+        assert guard_for(path, "POST") == (feature, "D"), path
+    assert guard_for("/team/payables/invoices/x/approve", "POST") == ("acct.payables", "AE")
+    assert guard_for("/team/payables/invoices/x/void", "GET") == ("acct.payables", "V")
