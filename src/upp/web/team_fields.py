@@ -388,7 +388,7 @@ def _register(request, d, record_type: str, *, problem=None, f=None, status=200)
         request,
         "team/fields_admin.html",
         d,
-        **_base(d, None),
+        **_base(d, "fields"),
         record_type=record_type,
         record_words=fields.RECORD_WORDS,
         data_types=list(fields.DATA_TYPES.items()),

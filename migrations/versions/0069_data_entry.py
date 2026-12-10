@@ -59,11 +59,13 @@ def upgrade() -> None:
         VALUES (me, 'team_member', new, tstzrange(clock_timestamp(), NULL));
         -- The opener holds at the new property the roles they hold today, so the property
         -- opens to them the way their other properties do.
+        -- One row per role, however many properties the opener holds it at.
         INSERT INTO access.assignment (party_id, role_id, entity_id, valid)
-        SELECT DISTINCT me, a.role_id, new, tstzrange(clock_timestamp(), NULL)
-          FROM access.assignment a JOIN access.role r ON r.id = a.role_id
-         WHERE a.party_id = me AND a.valid @> clock_timestamp() AND r.retired_at IS NULL
-           AND r.door = 'team';
+        SELECT me, held.role_id, new, tstzrange(clock_timestamp(), NULL)
+          FROM (SELECT DISTINCT a.role_id
+                  FROM access.assignment a JOIN access.role r ON r.id = a.role_id
+                 WHERE a.party_id = me AND a.valid @> clock_timestamp()
+                   AND r.retired_at IS NULL AND r.door = 'team') held;
         RETURN new;
     END $$;
     REVOKE ALL ON FUNCTION entity.open_property(text, text, text, inventory.asset_class, text,

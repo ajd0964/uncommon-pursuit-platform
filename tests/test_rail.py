@@ -125,6 +125,8 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
             "admin.roles",
             "admin.ai",
             "admin.api",
+            "acct.journal",
+            "admin.fields",
         }
 
     secs = rail.build("/team", "today", "", {}, [], None, no_books)
