@@ -238,3 +238,38 @@ def test_an_administrator_defines_a_role_and_its_rights_take_effect(world):
             ).scalar()
             == "Merged into Bookkeeper"
         )
+
+
+def test_a_filed_document_opens_only_with_view_on_the_feature_that_owns_it(world):
+    """Decision 0073: a signed lease opens for a role with Leases, not for one without, and
+    the household and community stop linking to it for that role."""
+    c = client(world)
+    with world["plain"].connect() as cx:
+        doc, agreement = cx.execute(
+            text(
+                "SELECT tv.document_id, tv.agreement_id FROM agreement.term_version tv "
+                "WHERE tv.document_id IS NOT NULL LIMIT 1"
+            )
+        ).one()
+    assert c.get(f"/team/documents/{doc}").status_code == 200
+    with world["plain"].begin() as cx:
+        cx.execute(
+            text(
+                "UPDATE access.grant g SET enabled = false FROM access.role r "
+                "WHERE r.id = g.role_id AND r.key = 'property_manager' "
+                "AND g.feature_key = 'leasing.leases'"
+            )
+        )
+    try:
+        assert c.get(f"/team/documents/{doc}").status_code == 403
+        assert f"/team/documents/{doc}" not in c.get(f"/team/residents/{agreement}").text
+        assert f"/team/documents/{doc}" not in c.get("/team/community").text
+    finally:
+        with world["plain"].begin() as cx:
+            cx.execute(
+                text(
+                    "UPDATE access.grant g SET enabled = true FROM access.role r "
+                    "WHERE r.id = g.role_id AND r.key = 'property_manager' "
+                    "AND g.feature_key = 'leasing.leases'"
+                )
+            )

@@ -1118,8 +1118,9 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
 # Which feature guards each team path (decision 0038). The first pattern that matches wins,
 # so the more specific come first. A GET needs View; a POST that retires, removes or
 # withdraws needs Delete; any other POST needs Add or Edit. Paths no pattern names (Today,
-# search, the scope selector, documents and photos) are open to every team member; the
-# records behind them stay under row-level security.
+# search, the scope selector and photos) are open to every team member; the records behind
+# them stay under row-level security. A filed document is opened only with View on the
+# feature that owns its kind (decision 0073, checked in the document route itself).
 GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/experience/canon/load", "admin.canon"),
     (r"^/team/experience", "experience.delivery"),

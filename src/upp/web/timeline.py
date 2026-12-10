@@ -79,7 +79,12 @@ def _entry(at, kind, what, detail=None, href=None, amount=None, who=None, tz=Non
 
 
 def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
-    from upp.web.team_detail import documents_for, household_activity, statement_lines
+    from upp.web.team_detail import (
+        documents_for,
+        household_activity,
+        openable,
+        statement_lines,
+    )
 
     tz = ZoneInfo(prop["time_zone"])
     out: list[dict] = []
@@ -279,7 +284,7 @@ def timeline(d, prop: dict, agreement_id: uuid.UUID, today: date) -> list[dict]:
             )
         )
 
-    for doc in documents_for(d, agreement_id):
+    for doc in openable(d, documents_for(d, agreement_id)):
         out.append(
             _entry(
                 doc["filed_at"],
