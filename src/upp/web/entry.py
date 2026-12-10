@@ -1,4 +1,4 @@
-"""What every data entry screen shares (decision 0074).
+"""What every data entry screen shares (decision 0076).
 
 A form is read, checked here in plain words, and written inside a savepoint, so a rule the
 database enforces (a shortcode used before, two leases on one unit, a percentage over 100)

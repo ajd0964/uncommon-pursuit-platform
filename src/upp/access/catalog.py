@@ -264,7 +264,7 @@ FEATURES: tuple[Feature, ...] = (
         "closes the lead with its reason",
         "/team/prospects",
     ),
-    # Hotel and short-stay reservations: book, change, check in, check out (decision 0074).
+    # Hotel and short-stay reservations: book, change, check in, check out (decision 0076).
     _f(
         "leasing.reservations",
         "Residents And Leasing",

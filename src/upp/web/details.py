@@ -1,4 +1,4 @@
-"""What a record carries beyond its own columns (decision 0073): color labels, custom fields,
+"""What a record carries beyond its own columns (decision 0075): color labels, custom fields,
 and a home's rooms, colors and finishes, and status history. Shared by the detail screens."""
 
 from __future__ import annotations

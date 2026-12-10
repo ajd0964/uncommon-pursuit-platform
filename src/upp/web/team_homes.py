@@ -1,4 +1,4 @@
-"""Homes: the register, adding a home, its record, and placing and moving it (decision 0074;
+"""Homes: the register, adding a home, its record, and placing and moving it (decision 0076;
 register F04.04, F04.05).
 
 A manufactured home is an asset of its own: a serial number, HUD labels, a title and an

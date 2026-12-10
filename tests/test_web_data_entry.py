@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the shared `world` fixture is imported, then requested by name)
-"""Data entry for every record (decision 0074): each record type has its list, detail, add
+"""Data entry for every record (decision 0076): each record type has its list, detail, add
 and edit screens, for every asset class, and every Rent Manager field without a column is
 entered on the record's More Details page, from a list wherever a list exists. Synthetic
 Kingsbrook only."""

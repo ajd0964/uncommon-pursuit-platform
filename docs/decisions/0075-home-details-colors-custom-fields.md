@@ -1,4 +1,4 @@
-# 0073. Every Rent Manager detail field has a home: homes, colors and custom fields
+# 0075. Every Rent Manager detail field has a home: homes, colors and custom fields
 
 Date: 2026-12-08
 Status: accepted. The rulings below stand until the owner vetoes them.

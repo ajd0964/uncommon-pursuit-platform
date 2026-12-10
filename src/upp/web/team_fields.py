@@ -1,4 +1,4 @@
-"""More Details on every record, and the custom field register (decision 0074; register
+"""More Details on every record, and the custom field register (decision 0076; register
 F01.02 and every function whose record carries a Rent Manager field without a column).
 
 Each record's screen links to its More Details page at `<record path>/more`, so the record's

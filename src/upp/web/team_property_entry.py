@@ -1,4 +1,4 @@
-"""Adding a property and editing its record (decision 0074; register F01.01, F01.02).
+"""Adding a property and editing its record (decision 0076; register F01.01, F01.02).
 
 A property is an entity of kind property with a profile: its asset class, address,
 jurisdiction and time zone. Adding one opens its entity and shortcode, its profile, the

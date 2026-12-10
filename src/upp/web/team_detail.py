@@ -86,7 +86,15 @@ DOCUMENT_FEATURE_SQL = (
     "THEN 'service.inspections' "
     "WHEN EXISTS (SELECT 1 FROM service.incident i WHERE i.report_document = {d}) "
     "THEN 'service.incidents' "
-    "ELSE 'portfolio.properties' END"
+    # A file kept in a record's More Details (decision 0076) belongs to that record's feature.
+    "ELSE coalesce((SELECT CASE l.table_name WHEN 'identity.party' THEN 'residents.households' "
+    "WHEN 'leasing.prospect' THEN 'leasing.prospects' WHEN 'service.vendor' THEN "
+    "'service.vendors' WHEN 'agreement.legal_matter' THEN 'residents.legal' WHEN "
+    "'inventory.home' THEN 'units.homes' WHEN 'service.service_issue' THEN 'service.requests' "
+    "WHEN 'inventory.equipment' THEN 'units.equipment' WHEN 'inventory.space' THEN "
+    "'units.sites' WHEN 'inventory.space_category' THEN 'units.types' WHEN 'ledger.account' "
+    "THEN 'acct.journal' WHEN 'ledger.transaction' THEN 'acct.journal' END FROM "
+    "governance.document_link l WHERE l.document_id = {d} LIMIT 1), 'portfolio.properties') END"
 )
 
 

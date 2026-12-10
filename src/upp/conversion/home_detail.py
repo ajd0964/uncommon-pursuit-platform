@@ -1,4 +1,4 @@
-"""Homes, sites, colors and custom fields from a Rent Manager pull (decision 0073).
+"""Homes, sites, colors and custom fields from a Rent Manager pull (decision 0075).
 
 Run after the property is converted (decision 0010). It reads, from the pull folder:
 

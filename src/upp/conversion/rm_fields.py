@@ -1,4 +1,4 @@
-"""Where every Rent Manager field lands on the platform (decision 0073).
+"""Where every Rent Manager field lands on the platform (decision 0075).
 
 One catalogue, read by the importer and by the field map workbook, so the two cannot
 disagree. Rent Manager is a data source, never a design reference: these tables say which

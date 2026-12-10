@@ -1,4 +1,4 @@
-"""Data entry for every record (decision 0074).
+"""Data entry for every record (decision 0076).
 
 - `entity.open_property`: a team member whose role may add properties opens a new property:
   its entity and shortcode, its profile, and the opener's team membership and roles at it.

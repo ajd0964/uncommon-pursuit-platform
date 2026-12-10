@@ -1,4 +1,4 @@
-"""Custom fields on every record: the standard set and each entity's own (decision 0074).
+"""Custom fields on every record: the standard set and each entity's own (decision 0076).
 
 A record's More Details screen shows every field its record type carries at the property:
 the platform's standard fields (upp.fields.standard, every Rent Manager field without a
@@ -50,6 +50,23 @@ RECORD_WORDS = {
     "inspection": "Inspection",
     "ledger_account": "Ledger Account",
     "ledger_entry": "Journal Entry",
+}
+TABLES = {
+    "property": "entity.entity",
+    "space": "inventory.space",
+    "space_category": "inventory.space_category",
+    "home": "inventory.home",
+    "party": "identity.party",
+    "agreement": "agreement.agreement",
+    "vendor": "service.vendor",
+    "equipment": "inventory.equipment",
+    "prospect": "leasing.prospect",
+    "entity": "entity.entity",
+    "legal_matter": "agreement.legal_matter",
+    "service_issue": "service.service_issue",
+    "inspection": "service.inspection",
+    "ledger_account": "ledger.account",
+    "ledger_entry": "ledger.transaction",
 }
 RETENTION = {
     "agreement": "lease_agreement",
@@ -386,7 +403,7 @@ def _store_file(session, entity_id, record_type, record_id, f: Field, upload) ->
         media_type=media,
         content=content,
         retention_class=RETENTION.get(record_type, "acquisition"),
-        links=[(f"{record_type}", record_id)],
+        links=[(TABLES[record_type], record_id)],
     )
     _q(
         session,

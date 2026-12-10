@@ -1,4 +1,4 @@
-"""Home details, colors and finishes, color labels and custom fields (decision 0073).
+"""Home details, colors and finishes, color labels and custom fields (decision 0075).
 
 Every detail a property's old system keeps about its homes and sites now has a home here.
 
