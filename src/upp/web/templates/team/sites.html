@@ -1,31 +1,33 @@
 {% extends "team/base.html" %}
-{% block title %}Home Sites{% endblock %}
+{% block title %}{{ units_word }}{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Home Sites</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div></header>
+<header class="head"><div><h1>{{ units_word }}</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div>
+  <div class="actions">{% if me.can('units.types') %}<a class="btn small quiet" href="/team/unit-types">Unit Types</a>{% endif %}{% if me.can('units.homes') and prop and prop.asset_class == 'manufactured_housing' %}<a class="btn small quiet" href="/team/homes">Homes</a>{% endif %}{% if me.can('units.sites', 'A') %}<a class="btn small" href="/team/sites/new">Add Unit</a>{% endif %}</div></header>
+{% if structures %}<p class="filter-note">Buildings and floors: {% for b in structures %}{% if me.can('units.sites', 'E') %}<a class="link" href="/team/sites/{{ b.id }}/edit">{{ b.words }} {{ b.code }}</a>{% else %}{{ b.words }} {{ b.code }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 
 <form method="get" action="/team/sites" class="filterbar" role="search">
-  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Home site or household" autocomplete="off"></label>
+  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Unit, name or household" autocomplete="off"></label>
   <label><span>Occupancy</span><select name="show">
     {% for key, label in [('all', 'All'), ('occupied', 'Occupied'), ('vacant', 'Open')] %}<option value="{{ key }}" {% if show == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>
-  <label><span>Site type</span><select name="kind"><option value="">All</option>
+  <label><span>Unit type</span><select name="kind"><option value="">All</option>
     {% for code, name in kinds %}<option value="{{ code }}" {% if kind == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
   </select></label>
   <button class="btn small apply" type="submit">Apply</button>
   <a class="reset" href="/team/sites">Reset</a>
 </form>
-<p class="filter-note">{{ rows|length }} of {{ total }} home sites match. Click a column heading to sort.{% if kinds %} Unit types: {% for kid, name in type_links %}<a class="link" href="/team/unit-types/{{ kid }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>
+<p class="filter-note">{{ rows|length }} of {{ total }} match. Click a column heading to sort.{% if kinds %} Unit types: {% for kid, name in type_links %}<a class="link" href="/team/unit-types/{{ kid }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>
 
 {% if not rows %}
-<div class="card quiet empty-state u-mt-24px"><p class="display">No home site matches.</p><p class="u-mt-8px"><a class="link" href="/team/sites">Show every home site</a></p></div>
+<div class="card quiet empty-state u-mt-24px">{% if total %}<p class="display">Nothing matches.</p><p class="u-mt-8px"><a class="link" href="/team/sites">Show every unit</a></p>{% else %}<p class="display">No units yet.</p><p class="u-mt-8px">{% if me.can('units.sites', 'A') %}<a class="link" href="/team/sites/new">Add the first unit</a>{% endif %}</p>{% endif %}</div>
 {% else %}
 <table class="table sortable u-mt-8px only-wide">
-  <thead><tr><th data-sort="text">Home site</th><th data-sort="text">Household</th><th data-sort="text">Type</th><th class="r" data-sort="num">Each month</th><th class="r" data-sort="num">Balance</th></tr></thead>
+  <thead><tr><th data-sort="text">Unit</th><th data-sort="text">Household</th><th data-sort="text">Type</th><th class="r" data-sort="num">Each month</th><th class="r" data-sort="num">Balance</th></tr></thead>
   <tbody>
     {% for r in rows %}
-    <tr class="go"><td><a class="title u-fw-500" href="/team/sites/{{ r.id }}">{{ r.code }}</a></td>
+    <tr class="go"><td><a class="title u-fw-500" href="/team/sites/{{ r.id }}">{{ r.code }}</a>{% if r.name %} <span class="muted small">{{ r.name }}</span>{% endif %}</td>
       <td>{% if r.agreement_id %}<a href="/team/residents/{{ r.agreement_id }}">{{ r.names or r.reference }}</a><span class="muted small"> · {{ status_words[r.status] }}</span>{% else %}<span class="muted">Open</span>{% endif %}</td>
-      <td class="muted">{{ r.kind }}</td>
+      <td class="muted">{{ space_words[r.space_type] }}{% if r.kind %} · {{ r.kind }}{% endif %}{% if r.parent_code %} · {{ r.parent_code }}{% endif %}</td>
       <td class="r num" data-v="{{ r.monthly or 0 }}">{{ r.monthly|money if r.monthly else '' }}</td>
       <td class="r num" data-v="{{ r.balance or 0 }}">{% if r.balance > 0 %}{{ r.balance|money }}{% elif r.balance < 0 %}<span class="neg">({{ (-r.balance)|money }})</span>{% endif %}</td></tr>
     {% endfor %}
@@ -34,7 +36,7 @@
 <ul class="list flush u-mt-8px only-narrow-list">
   {% for r in rows %}
   <li><a class="item" href="/team/sites/{{ r.id }}">
-    <span class="what"><span class="title">Home site {{ r.code }}</span>
+    <span class="what"><span class="title">{{ space_words[r.space_type] }} {{ r.code }}</span>
       <span class="meta">{% if r.agreement_id %}{{ r.names or r.reference }}{% else %}Open{% endif %} · {{ r.kind }}</span></span>
     <span class="end num">{% if r.balance > 0 %}{{ r.balance|money }}{% endif %}<span class="chev"></span></span>
   </a></li>

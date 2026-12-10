@@ -1,0 +1,35 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Add Property{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/portfolio', 'Portfolio'), ('/team/properties', 'Properties'), (None, 'Add Property')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Portfolio · New Property</p>
+    <h1 class="serif">Add Property</h1>
+    <p class="facts-line"><span>Its entity and shortcode, its address and asset class, and its books with the standard chart</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <header><h2>Property Record</h2><span class="mini">You join the property's team with the roles you hold today</span></header>
+  <form class="pbody grid-form" method="post" action="/team/properties">
+    {% include "team/_csrf.html" %}
+    <p class="form-rule">Entity</p>
+    {{ ui.input('Shortcode', 'shortcode', f.shortcode, required=True, attrs='maxlength="4"', hint='1 to 4 letters and digits. Documents and reports file under it.') }}
+    {{ ui.select('Asset class', 'asset_class', classes, f.asset_class or 'manufactured_housing') }}
+    {{ ui.input('Legal name', 'legal_name', f.legal_name, required=True, cls='span') }}
+    {{ ui.input('Display name', 'display_name', f.display_name, hint='The name residents and the team see') }}
+    {{ ui.input('Formed or acquired on', 'formed_on', f.formed_on, type='date') }}
+    <p class="form-rule">Address</p>
+    {{ ui.input('Street address', 'address_line1', f.address_line1, required=True, cls='span') }}
+    {{ ui.input('Address line 2', 'address_line2', f.address_line2) }}
+    {{ ui.input('City', 'locality', f.locality, required=True) }}
+    {{ ui.input('State or region', 'region', f.region, required=True, attrs='maxlength="3"', hint='Its code, such as MI') }}
+    {{ ui.input('Postal code', 'postal_code', f.postal_code, required=True) }}
+    {{ ui.input('Country', 'country', f.country or 'US', attrs='maxlength="2"', hint='Two-letter code') }}
+    {{ ui.select('Time zone', 'time_zone', zones, f.time_zone or 'America/Detroit', hint='Rent runs, due dates and clocks follow it') }}
+    {{ ui.submit('Add Property', '/team/properties') }}
+  </form>
+</section>
+{% endblock %}

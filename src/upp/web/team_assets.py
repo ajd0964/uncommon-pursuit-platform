@@ -174,26 +174,39 @@ def properties_page(request: Request):
         )
 
 
+def owners_render(request: Request, d, *, problem=None, f=None, status=200):
+    ctx = _base(d, "owners")
+    resident_homes = d.value(
+        "SELECT count(*) FROM inventory.home h JOIN inventory.home_placement hp "
+        "ON hp.home_id = h.id AND hp.valid @> current_date JOIN inventory.space sp "
+        "ON sp.id = hp.lot_id WHERE sp.property_id = ANY(:p) AND h.owner_party_id "
+        "IS NOT NULL",
+        p=d.all_properties,
+    )
+    from upp.web.team_entities import ADDABLE_KINDS, _options
+
+    resp = page(
+        request,
+        "team/owners.html",
+        d,
+        **{**ctx, "scope": None},
+        owners=owners(d),
+        resident_homes=resident_homes,
+        properties_count=len(d.all_properties),
+        entity_options=_options(d),
+        props_options=[(a["id"], f"{a['shortcode']} · {a['name']}") for a in ctx["assets"]],
+        kinds=ADDABLE_KINDS,
+        problem=problem,
+        f=f or {},
+    )
+    resp.status_code = status
+    return resp
+
+
 @router.get("/owners")
 def owners_page(request: Request):
     with team_door(request) as d:
-        ctx = _base(d, "owners")
-        resident_homes = d.value(
-            "SELECT count(*) FROM inventory.home h JOIN inventory.home_placement hp "
-            "ON hp.home_id = h.id AND hp.valid @> current_date JOIN inventory.space sp "
-            "ON sp.id = hp.lot_id WHERE sp.property_id = ANY(:p) AND h.owner_party_id "
-            "IS NOT NULL",
-            p=d.all_properties,
-        )
-        return page(
-            request,
-            "team/owners.html",
-            d,
-            **{**ctx, "scope": None},
-            owners=owners(d),
-            resident_homes=resident_homes,
-            properties_count=len(d.all_properties),
-        )
+        return owners_render(request, d)
 
 
 @router.get("/assets")
@@ -239,7 +252,8 @@ def assets_page(request: Request, show: str = "all", q: str = ""):
         )
         sites = d.rows(
             "SELECT id, code FROM inventory.space WHERE property_id = ANY(:p) "
-            "AND space_type = 'lot' AND retired_at IS NULL ORDER BY code",
+            "AND inventory.is_rentable(space_type) AND space_type <> 'amenity' "
+            "AND retired_at IS NULL ORDER BY code",
             p=d.team_properties,
         )
         return page(

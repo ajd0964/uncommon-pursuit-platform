@@ -1,0 +1,91 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}{{ e.name }}{% endblock %}
+{% block main %}
+{% set can_edit = me.can('admin.entities', 'E') %}
+{{ ui.crumbs([('/team/portfolio', 'Portfolio'), ('/team/entities', 'Entities And Shortcodes'), (None, e.name)]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ kind_words[e.kind] }}{% if e.asset_class %} · {{ class_words[e.asset_class] }}{% endif %}</p>
+    <h1 class="serif">{{ e.name }} <span class="code">{{ e.shortcode }}</span></h1>
+    <p class="facts-line"><span>{{ e.legal_name }}</span>{% if e.formed_on %}<span>Formed {{ e.formed_on|day }}</span>{% endif %}{% if e.dissolved_on %}<span class="pill">Dissolved {{ e.dissolved_on|day('short') }}</span>{% else %}<span class="pill ok">In Force</span>{% endif %}</p>
+  </div>
+  <div class="actions">{% if e.kind == 'property' and in_scope %}<a class="btn small quiet" href="/team/scope/{{ e.id }}?next=/team/community">Open Property</a><a class="btn small quiet" href="/team/properties/{{ e.id }}/edit">Edit Property Record</a>{% endif %}</div>
+</header>
+{{ ui.problem_note(problem) }}
+<div class="cols c-main-rail">
+  <div class="colstack">
+    <section class="pcard" id="ownership">
+      <header><h2>Owned By</h2><span class="mini">Who holds this entity · effective-dated</span></header>
+      {% if holders %}
+      <table class="t"><thead><tr><th>Owner</th><th class="r">Share</th><th>From</th><th>To</th><th></th></tr></thead><tbody>
+      {% for o in holders %}<tr><td><a class="n" href="/team/entities/{{ o.other_id }}">{{ o.name }}</a> <span class="code">{{ o.shortcode }}</span></td><td class="r">{{ '%g'|format(o.percentage|float) }}%</td><td>{{ o.since|day('short') }}</td><td>{{ o.until|day('short') if o.until else 'Today' }}</td>
+        <td>{% if not o.until and can_edit %}<details><summary class="link small">End</summary><form method="post" action="/team/entities/{{ e.id }}/ownership/{{ o.id }}/end">{% include "team/_csrf.html" %}{{ ui.input('Last day held', 'until', '', type='date', required=True) }}<button class="btn small quiet" type="submit">End Ownership</button></form></details>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="pbody mini">No owner is recorded for this entity.</p>{% endif %}
+    </section>
+    <section class="pcard">
+      <header><h2>Owns</h2><span class="mini">What this entity holds</span></header>
+      {% if holdings %}
+      <table class="t"><thead><tr><th>Holding</th><th>Kind</th><th class="r">Share</th><th>From</th><th>To</th><th></th></tr></thead><tbody>
+      {% for o in holdings %}<tr><td><a class="n" href="/team/entities/{{ o.other_id }}">{{ o.name }}</a> <span class="code">{{ o.shortcode }}</span></td><td>{{ kind_words[o.kind] }}</td><td class="r">{{ '%g'|format(o.percentage|float) }}%</td><td>{{ o.since|day('short') }}</td><td>{{ o.until|day('short') if o.until else 'Today' }}</td>
+        <td>{% if not o.until and can_edit %}<details><summary class="link small">End</summary><form method="post" action="/team/entities/{{ e.id }}/ownership/{{ o.id }}/end">{% include "team/_csrf.html" %}{{ ui.input('Last day held', 'until', '', type='date', required=True) }}<button class="btn small quiet" type="submit">End Ownership</button></form></details>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="pbody mini">This entity holds nothing on the register.</p>{% endif %}
+    </section>
+    {% if can_edit %}
+    <section class="pcard">
+      <header><h2>Record Ownership</h2><span class="mini">Totals over 100 percent and circular ownership are refused</span></header>
+      <form class="pbody grid-form" method="post" action="/team/entities/{{ e.id }}/ownership">
+        {% include "team/_csrf.html" %}
+        {{ ui.select('This entity', 'direction', [('owned', 'Is owned by'), ('owns', 'Owns')], f.direction or 'owned') }}
+        {{ ui.select('Other entity', 'other', others, f.other, blank='Choose an entity', cls='span') }}
+        {{ ui.input('Share (%)', 'percentage', f.percentage or '100', attrs='inputmode="decimal"', required=True) }}
+        {{ ui.input('From', 'since', f.since, type='date', required=True) }}
+        {{ ui.input('Note', 'note', f.note, cls='span') }}
+        {{ ui.submit('Record Ownership') }}
+      </form>
+    </section>
+    {% endif %}
+    <section class="pcard">
+      <header><h2>Shortcode History</h2><span class="mini">Every code this entity has carried · never reused</span></header>
+      <table class="t"><thead><tr><th>Code</th><th>Assigned</th><th class="hp">By</th><th>Reason</th><th>Retired</th></tr></thead><tbody>
+      {% for c in codes %}<tr><td><span class="code">{{ c.shortcode }}</span></td><td>{{ c.assigned_at|day('short') }}</td><td class="hp">{{ c.assigned_by or '' }}</td><td class="wrap">{{ c.reason }}</td><td>{{ c.retired_at|day('short') if c.retired_at else 'In force' }}</td></tr>{% endfor %}
+      </tbody></table>
+    </section>
+  </div>
+  <aside class="colstack">
+    <section class="pcard">
+      <header><h2>Details</h2></header>
+      {% if can_edit %}
+      <form class="pbody" method="post" action="/team/entities/{{ e.id }}/edit">
+        {% include "team/_csrf.html" %}
+        {{ ui.input('Legal name', 'legal_name', f.legal_name or e.legal_name, required=True) }}
+        {{ ui.input('Display name', 'display_name', f.display_name if f else e.display_name) }}
+        {% if e.kind != 'property' %}{{ ui.select('Kind', 'kind', addable, f.kind or e.kind) }}{% endif %}
+        {{ ui.input('Formed on', 'formed_on', f.formed_on or e.formed_on, type='date') }}
+        {{ ui.input('Dissolved on', 'dissolved_on', f.dissolved_on or e.dissolved_on, type='date', hint='An entity is dissolved, never deleted') }}
+        <div class="field"><button class="btn small" type="submit">Save Details</button></div>
+      </form>
+      {% else %}
+      <dl class="kv wide">
+        <div><dt>Legal name</dt><dd>{{ e.legal_name }}</dd></div>
+        <div><dt>Kind</dt><dd>{{ kind_words[e.kind] }}</dd></div>
+        <div><dt>Formed</dt><dd>{{ e.formed_on|day if e.formed_on else 'Not on file' }}</dd></div>
+      </dl>
+      {% endif %}
+    </section>
+    {% if can_edit %}
+    <section class="pcard">
+      <header><h2>Change Shortcode</h2></header>
+      <form class="pbody" method="post" action="/team/entities/{{ e.id }}/shortcode">
+        {% include "team/_csrf.html" %}
+        {{ ui.input('New shortcode', 'shortcode', f.shortcode, required=True, attrs='maxlength="4"', hint='The current code is retired and kept; it is never assigned again.') }}
+        {{ ui.input('Reason', 'reason', f.reason, required=True) }}
+        <div class="field"><button class="btn small quiet" type="submit">Change Shortcode</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Edit · {{ p.name }}{% endblock %}
+{% block main %}
+{% set v = f if f else p %}
+{{ ui.crumbs([('/team/properties', 'Properties'), ('/team/scope/' ~ p.entity_id ~ '?next=/team/community', p.name), (None, 'Property Record')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Property Record · <span class="code">{{ p.shortcode }}</span></p>
+    <h1 class="serif">{{ p.name }}</h1>
+    <p class="facts-line"><span>The entity, asset class, address, jurisdiction and time zone. The description, amenities and utilities are on <a href="/team/scope/{{ p.entity_id }}?next=/team/community/edit">Community Details</a>; the shortcode on <a href="/team/entities/{{ p.entity_id }}">its entity</a>.</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="/team/properties/{{ p.entity_id }}/edit">
+    {% include "team/_csrf.html" %}
+    {{ ui.input('Legal name', 'legal_name', v.legal_name, required=True, cls='span') }}
+    {{ ui.input('Display name', 'display_name', v.display_name) }}
+    {{ ui.select('Asset class', 'asset_class', classes, v.asset_class) }}
+    <p class="form-rule">Address</p>
+    {{ ui.input('Street address', 'address_line1', v.address_line1, required=True, cls='span') }}
+    {{ ui.input('Address line 2', 'address_line2', v.address_line2) }}
+    {{ ui.input('City', 'locality', v.locality, required=True) }}
+    {{ ui.input('State or region', 'region', v.region, required=True, attrs='maxlength="3"') }}
+    {{ ui.input('Postal code', 'postal_code', v.postal_code, required=True) }}
+    {{ ui.input('Country', 'country', v.country, attrs='maxlength="2"') }}
+    {{ ui.select('Time zone', 'time_zone', zones, v.time_zone) }}
+    {{ ui.submit('Save Property Record', '/team/properties') }}
+  </form>
+</section>
+{% endblock %}

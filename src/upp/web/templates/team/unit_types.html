@@ -1,0 +1,46 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Unit Types{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/sites', units_word), (None, 'Unit Types')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Unit Types</p>
+    <h1 class="serif">Unit Types</h1>
+    <p class="facts-line"><span><b>{{ types|selectattr('retired_at', 'none')|list|length }}</b> in use</span><span>Floor plans, room types, lot classes and suite types</span></p>
+  </div>
+  {% if me.can('units.types', 'A') %}<div class="actions"><a class="btn small" href="#add">Add Unit Type</a></div>{% endif %}
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard flat">
+  <header><h2>Unit Types</h2><span class="mini">Open one for its rooms, dimensions and units</span></header>
+  {% if types %}
+  <div class="tscroll" tabindex="0">
+  <table class="t">
+    <thead><tr><th data-sort="text">Name</th><th>Code</th><th class="r" data-sort="num">Bedrooms</th><th class="r" data-sort="num">Baths</th><th class="r" data-sort="num">Units</th><th class="r" data-sort="num">Occupied</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for t in types %}
+      <tr><td><a class="n" href="/team/unit-types/{{ t.id }}">{{ t.name }}</a></td><td><span class="code">{{ t.code }}</span></td>
+        <td class="r">{{ t.bedrooms if t.bedrooms is not none else '' }}</td><td class="r">{{ ('%g'|format(t.bathrooms|float)) if t.bathrooms is not none else '' }}</td>
+        <td class="r">{{ t.units }}</td><td class="r">{{ t.occupied }}</td>
+        <td>{% if t.retired_at %}<span class="pill">Retired</span>{% else %}<span class="pill ok">In Use</span>{% endif %}</td>
+        <td>{% if not t.retired_at and not t.units and me.can('units.types', 'D') %}<form method="post" action="/team/unit-types/{{ t.id }}/retire">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Retire</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No unit type yet. Add one here, or name one when you add a unit.</p>{% endif %}
+</section>
+{% if me.can('units.types', 'A') %}
+<section class="pcard" id="add">
+  <header><h2>Add Unit Type</h2></header>
+  <form class="pbody grid-form" method="post" action="/team/unit-types">
+    {% include "team/_csrf.html" %}
+    {{ ui.input('Name', 'name', f.name, required=True, hint='Such as Two Bedroom, King Room, Double-Wide Lot or Retail Inline') }}
+    {{ ui.input('Code', 'code', f.code, hint='Optional, such as 2BR-A', attrs='maxlength="16"') }}
+    {{ ui.input('Description', 'description', f.description, cls='span') }}
+    {{ ui.submit('Add Unit Type') }}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -64,6 +64,7 @@
             <label class="field"><span class="label">Bedrooms</span><input class="input num" name="bedrooms" value="{{ t.bedrooms if t.bedrooms is not none else '' }}" inputmode="numeric" autocomplete="off"></label>
             <label class="field"><span class="label">Bathrooms</span><input class="input num" name="bathrooms" value="{{ '%g'|format(t.bathrooms) if t.bathrooms is not none else '' }}" inputmode="decimal" autocomplete="off"></label>
           </div>
+          <label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ t.name }}" maxlength="80" autocomplete="off"></label>
           <label class="field"><span class="label">Description</span><textarea class="textarea" name="description" rows="2" maxlength="600">{{ t.description or '' }}</textarea></label>
           <div class="field"><button class="btn small" type="submit">Save</button></div>
         </form>

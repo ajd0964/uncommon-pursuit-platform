@@ -634,3 +634,14 @@
 .inst .toc li { padding: 3px 0; }
 .inst .toc a { color: var(--plum); }
 .inst .toc b { font-weight: 600; color: var(--label); font-size: 11px; margin-right: 4px; }
+
+/* Data entry (decision 0073): checkbox groups, repeating rows, and a form section rule. */
+.inst fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.inst .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 4px; }
+.inst .checks .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.inst .entry-rows { display: grid; gap: 8px; }
+.inst .entry-row { display: grid; gap: 8px; grid-template-columns: 1fr; padding: 10px 0; border-bottom: 1px solid var(--rule-2); }
+@media (min-width: 760px) { .inst .entry-row { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; } }
+.inst .entry-row .field { margin: 0; }
+.inst .form-rule { grid-column: 1 / -1; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--rule-2); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); }
+.inst .jtotal { font-variant-numeric: tabular-nums; }

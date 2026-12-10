@@ -1,0 +1,56 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Entities And Shortcodes{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/portfolio', 'Portfolio'), (None, 'Entities And Shortcodes')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration · Entity Register</p>
+    <h1 class="serif">Entities And Shortcodes</h1>
+    <p class="facts-line"><span><b>{{ total }}</b> on the register</span><span>Every document, export and report files under its entity's shortcode</span></p>
+  </div>
+  {% if me.can('admin.entities', 'A') %}<div class="actions"><a class="btn small" href="#add">Add Entity</a>{% if me.can('portfolio.properties', 'A') %}<a class="btn small quiet" href="/team/properties/new">Add Property</a>{% endif %}</div>{% endif %}
+</header>
+{{ ui.problem_note(problem) }}
+<form class="fbar" method="get" action="/team/entities" role="search">
+  <label><span class="k">Kind</span><select name="kind"><option value="">Every kind ({{ total }})</option>{% for k, l in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Shortcode or name" autocomplete="off"></label>
+  <button class="btn quiet small" type="submit">Show</button>
+  <span class="sp"></span>{% if q or kind %}<a class="link small" href="/team/entities">Reset</a>{% endif %}
+</form>
+<section class="pcard flat">
+  <header><h2>Entity Register</h2><span class="mini">{{ rows|length }} shown · by shortcode</span></header>
+  {% if rows %}
+  <div class="tscroll" tabindex="0">
+  <table class="t">
+    <thead><tr><th data-sort="text">Code</th><th data-sort="text">Name</th><th data-sort="text">Kind</th><th class="hp">Legal Name</th><th class="r hp" data-sort="num">Owns</th><th class="r hp" data-sort="num">Owned By</th><th class="hp">Formed</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td><span class="code">{{ r.shortcode }}</span></td>
+        <td><a class="n" href="/team/entities/{{ r.id }}">{{ r.name }}</a></td>
+        <td>{{ kind_words[r.kind] }}{% if r.asset_class %} <span class="mini">{{ class_words[r.asset_class] }}</span>{% endif %}</td>
+        <td class="hp wrap">{{ r.legal_name }}</td>
+        <td class="r hp">{{ r.owns or '' }}</td><td class="r hp">{{ r.owned_by or '' }}</td>
+        <td class="hp">{{ r.formed_on|day('short') if r.formed_on else '' }}</td>
+        <td>{% if r.dissolved_on %}<span class="pill">Dissolved {{ r.dissolved_on|day('short') }}</span>{% else %}<span class="pill ok">In Force</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No entity matches this view.</p>{% endif %}
+</section>
+{% if me.can('admin.entities', 'A') %}
+<section class="pcard" id="add">
+  <header><h2>Add Entity</h2><span class="mini">An enterprise, fund, SPE, management company or individual. Properties are added with their address on Add Property.</span></header>
+  <form class="pbody grid-form" method="post" action="/team/entities">
+    {% include "team/_csrf.html" %}
+    {{ ui.input('Shortcode', 'shortcode', f.shortcode, hint='1 to 4 letters and digits, beginning with a letter. Never reused once assigned.', required=True, attrs='maxlength="4"') }}
+    {{ ui.select('Kind', 'kind', addable, f.kind or 'spe') }}
+    {{ ui.input('Legal name', 'legal_name', f.legal_name, required=True, cls='span') }}
+    {{ ui.input('Display name', 'display_name', f.display_name, hint='The name the screens show, if shorter than the legal name') }}
+    {{ ui.input('Formed on', 'formed_on', f.formed_on, type='date') }}
+    {{ ui.submit('Add To The Register') }}
+  </form>
+</section>
+{% endif %}
+{% endblock %}
