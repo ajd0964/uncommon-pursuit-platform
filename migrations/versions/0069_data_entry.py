@@ -104,7 +104,8 @@ def upgrade() -> None:
         created_by         text DEFAULT governance.current_actor(),
         updated_at         timestamptz NOT NULL DEFAULT clock_timestamp(),
         CONSTRAINT prospect_lost_has_reason CHECK ((stage = 'lost') = (lost_reason IS NOT NULL)),
-        CONSTRAINT prospect_leased_has_agreement CHECK (stage <> 'leased' OR agreement_id IS NOT NULL)
+        CONSTRAINT prospect_leased_has_agreement
+            CHECK (stage <> 'leased' OR agreement_id IS NOT NULL)
     );
     CREATE INDEX prospect_property ON leasing.prospect (property_id, stage);
     CREATE INDEX prospect_party ON leasing.prospect (party_id);
