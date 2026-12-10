@@ -19,7 +19,7 @@ from upp.web.core import FLASHES, SCOPE_COOKIE, form_of, go, page
 from upp.web.entry import Refused, attempt, day_of, need, text_of
 from upp.web.team import _base, team_door
 from upp.web.team_entities import _code
-from upp.web.vocab import ASSET_CLASS_WORDS, ASSET_CLASSES
+from upp.web.vocab import ASSET_CLASS_WORDS, ASSET_CLASSES, REGION_OPTIONS
 
 router = APIRouter(prefix="/team")
 
@@ -53,12 +53,10 @@ def _profile_values(form: dict) -> dict:
     asset_class = form.get("asset_class", "")
     if asset_class not in ASSET_CLASS_WORDS:
         raise Refused("Choose the property's asset class.")
-    country = (form.get("country") or "US").strip().upper()
-    region = need(form, "region", "state or region", 3).upper()
-    if len(country) != 2 or not country.isalpha():
-        raise Refused("The country is its two-letter code, such as US.")
-    if not region.isalnum():
-        raise Refused("The state or region is its code, such as MI or ON.")
+    place = form.get("jurisdiction", "")
+    if place not in dict(REGION_OPTIONS):
+        raise Refused("Choose the property's state or province.")
+    country, region = place.split("-", 1)
     tz = form.get("time_zone", "")
     if tz not in dict(TIME_ZONES):
         raise Refused("Choose the property's time zone.")
@@ -83,6 +81,7 @@ def _new_page(request: Request, d, *, problem=None, f=None, status=200):
         **{**_base(d, "properties"), "scope": None},
         classes=ASSET_CLASSES,
         zones=TIME_ZONES,
+        regions=REGION_OPTIONS,
         problem=problem,
         f=f or {},
     )
@@ -155,6 +154,7 @@ def _edit_page(request: Request, d, property_id, *, problem=None, f=None, status
         p=p,
         classes=ASSET_CLASSES,
         zones=TIME_ZONES,
+        regions=REGION_OPTIONS,
         problem=problem,
         f=f or {},
     )

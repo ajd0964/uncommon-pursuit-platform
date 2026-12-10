@@ -180,6 +180,24 @@ def upgrade() -> None:
     ALTER TABLE fairhousing.wording_check ADD CONSTRAINT wording_check_surface_check CHECK (
         surface IN ('broadcast', 'message', 'digest', 'survey', 'poll', 'amenity',
                     'community', 'criteria', 'report', 'prospect'));
+
+    -- Custom fields: every record with a screen can carry them; a field can be required, can
+    -- keep decimal places and a default, and a dropdown can take its choices from a live list.
+    ALTER TABLE governance.field_definition DROP CONSTRAINT field_definition_record_type_check;
+    ALTER TABLE governance.field_definition ADD CONSTRAINT field_definition_record_type_check
+        CHECK (record_type IN ('property', 'space', 'space_category', 'home', 'party',
+            'agreement', 'vendor', 'equipment', 'prospect', 'entity', 'legal_matter',
+            'service_issue', 'inspection', 'ledger_account', 'ledger_entry'));
+    ALTER TABLE governance.field_definition
+        ADD COLUMN required      boolean NOT NULL DEFAULT false,
+        ADD COLUMN decimals      smallint CHECK (decimals IS NULL OR decimals BETWEEN 0 AND 6),
+        ADD COLUMN default_value text,
+        ADD COLUMN choice_source text CHECK (choice_source IS NULL
+            OR choice_source IN ('team_member', 'vendor', 'ledger_account')),
+        ADD COLUMN standard_key  boolean NOT NULL DEFAULT false;
+    COMMENT ON COLUMN governance.field_definition.standard_key IS
+        'True for a field from the platform''s standard set (upp.fields.standard), made for '
+        'this entity the first time a value was saved or its definition was changed.';
     """
     )
     from upp.access.store import grant_new_feature, sync_catalog
@@ -187,6 +205,7 @@ def upgrade() -> None:
     conn = op.get_bind()
     sync_catalog(conn)
     grant_new_feature(conn, "leasing.reservations")
+    grant_new_feature(conn, "admin.fields")
 
 
 def downgrade() -> None:

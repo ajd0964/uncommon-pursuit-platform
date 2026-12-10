@@ -645,3 +645,11 @@
 .inst .entry-row .field { margin: 0; }
 .inst .form-rule { grid-column: 1 / -1; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--rule-2); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); }
 .inst .jtotal { font-variant-numeric: tabular-nums; }
+/* More Details (decision 0074): one card per section, open when it holds a value. */
+details.pcard.more > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 18px; cursor: pointer; list-style: none; }
+details.pcard.more > summary::-webkit-details-marker { display: none; }
+details.pcard.more > summary h2 { margin: 0; }
+details.pcard.more > summary::after { content: "+"; color: var(--slate, #6b7280); font-weight: 600; }
+details.pcard.more[open] > summary::after { content: "−"; }
+.field-register td .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.field-register td .inline-form .field { min-width: 160px; }

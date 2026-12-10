@@ -912,6 +912,17 @@ FEATURES: tuple[Feature, ...] = (
         "VAE",
         route="/team/entities",
     ),
+    _f(
+        "admin.fields",
+        "Administration",
+        "Custom Fields",
+        T,
+        "F01.02",
+        "live",
+        "VAED",
+        route="/team/admin/fields",
+        delete_means="retires the field; its saved values stay on record",
+    ),
     # Compliance: built by the fair housing PR (decision 0053).
     _f(
         "compliance.fair_housing",
@@ -1153,6 +1164,8 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/experience", "experience.delivery"),
     (r"^/team/admin/roles", "admin.roles"),
     (r"^/team/admin/api", "admin.api"),
+    (r"^/team/admin/fields", "admin.fields"),
+    (r"^/team/inspections", "service.inspections"),
     (r"^/team/ask", "ai.copilot"),
     (r"^/team/ai/controls", "admin.ai"),
     (r"^/team/ai", "ai.review"),

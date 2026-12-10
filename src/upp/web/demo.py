@@ -721,6 +721,11 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         grant_role(s, morgan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, morgan, CONTROLLER, "team_member", prop)
         assign_role(s, morgan, "controller", prop, datetime(2026, 1, 1, tzinfo=UTC))
+        # The Principal, who holds every right: entities, properties and custom fields.
+        taylor = create_person(s, "Taylor", "Brooks", registered_at=prop)
+        grant_role(s, taylor, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+        _account(s, taylor, PRINCIPAL, "team_member", prop)
+        assign_role(s, taylor, "principal", prop, datetime(2026, 1, 1, tzinfo=UTC))
         # Residents with sign-ins: the first few current leases by home site.
         homes = s.execute(
             text(
@@ -2388,6 +2393,7 @@ def _maintenance(s: Session, prop, today: date) -> None:
 
 
 CONTROLLER = "morgan@kingsbrook.example"
+PRINCIPAL = "principal@kingsbrook.example"
 # People who act for vendors in the vendor portal (decision 0066). Invented.
 VENDOR_LOGINS = (
     ("Demo Heating & Cooling", "Sam", "Ortiz", "sam@heatcool.example"),
@@ -3118,6 +3124,7 @@ def main(argv: list[str] | None = None) -> int:
         approve_for_demo(c, "es")
     print("Synthetic Kingsbrook is ready. Password for every sign-in:", PASSWORD)
     print("  Team console:    jordan@kingsbrook.example")
+    print(f"  Principal:       {PRINCIPAL} (every right: entities, properties, fields)")
     print(f"  Controller:      {CONTROLLER} (approves and issues vendor payments)")
     print(f"  Asset manager:   {ASSET_MANAGER} (all three communities)")
     for vendor, _, _, login in VENDOR_LOGINS:

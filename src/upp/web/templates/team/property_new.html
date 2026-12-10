@@ -25,9 +25,8 @@
     {{ ui.input('Street address', 'address_line1', f.address_line1, required=True, cls='span') }}
     {{ ui.input('Address line 2', 'address_line2', f.address_line2) }}
     {{ ui.input('City', 'locality', f.locality, required=True) }}
-    {{ ui.input('State or region', 'region', f.region, required=True, attrs='maxlength="3"', hint='Its code, such as MI') }}
+    {{ ui.select('State or province', 'jurisdiction', regions, (f.jurisdiction or 'US-MI'), hint='Its laws govern leases, deposits and notices here') }}
     {{ ui.input('Postal code', 'postal_code', f.postal_code, required=True) }}
-    {{ ui.input('Country', 'country', f.country or 'US', attrs='maxlength="2"', hint='Two-letter code') }}
     {{ ui.select('Time zone', 'time_zone', zones, f.time_zone or 'America/Detroit', hint='Rent runs, due dates and clocks follow it') }}
     {{ ui.submit('Add Property', '/team/properties') }}
   </form>
