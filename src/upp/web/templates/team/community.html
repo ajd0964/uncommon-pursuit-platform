@@ -170,7 +170,7 @@
     <header><h2>Activity</h2><span class="mini">Every change, who made it and why</span></header>
     {% if activity %}
     <ul class="feed">
-      {% for a in activity %}<li class="{{ a.kind }}"><a href="{{ a.href }}"><b>{{ a.what }}</b><span class="mini">{% if a.who %}{{ a.who }} · {% endif %}{% if a.why %}{{ a.why }} · {% endif %}{{ a.day|day }}{% if a.at %}, {{ a.at.strftime('%-I:%M %p') }}{% endif %}</span></a></li>{% endfor %}
+      {% for a in activity %}<li class="{{ a.kind }}"><a{% if a.href %} href="{{ a.href }}"{% endif %}><b>{{ a.what }}</b><span class="mini">{% if a.who %}{{ a.who }} · {% endif %}{% if a.why %}{{ a.why }} · {% endif %}{{ a.day|day }}{% if a.at %}, {{ a.at.strftime('%-I:%M %p') }}{% endif %}</span></a></li>{% endfor %}
     </ul>
     {% else %}<p class="pbody mini">Nothing recorded yet.</p>{% endif %}
   </section>

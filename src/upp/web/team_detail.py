@@ -67,6 +67,34 @@ def _prop_or_404(d: Door, property_id: uuid.UUID | None = None) -> dict:
     raise HTTPException(404, "No such community on your account.")
 
 
+# Which feature owns each kind of filed document (owner's ruling 2026-12-10, decision 0073):
+# a team member opens a document only with View on that feature, not merely by holding its
+# link. A document of no known kind belongs to the property record.
+DOCUMENT_FEATURE_SQL = (
+    "CASE WHEN EXISTS (SELECT 1 FROM agreement.term_version tv WHERE tv.document_id = {d}) "
+    "OR EXISTS (SELECT 1 FROM governance.document_link l WHERE l.document_id = {d} "
+    "AND l.table_name = 'agreement.agreement') THEN 'leasing.leases' "
+    "WHEN EXISTS (SELECT 1 FROM governance.document_link l WHERE l.document_id = {d} "
+    "AND l.table_name = 'close.run') THEN 'acct.close' "
+    "WHEN EXISTS (SELECT 1 FROM ledger.bank_statement b WHERE b.source_document = {d}) "
+    "THEN 'acct.bank_rec' "
+    "WHEN EXISTS (SELECT 1 FROM parallel.run r WHERE r.source_document = {d}) "
+    "THEN 'acct.trial_balance' "
+    "WHEN EXISTS (SELECT 1 FROM ledger.deposit x WHERE x.statement_document = {d}) "
+    "THEN 'acct.deposits' "
+    "WHEN EXISTS (SELECT 1 FROM service.inspection i WHERE i.report_document = {d}) "
+    "THEN 'service.inspections' "
+    "WHEN EXISTS (SELECT 1 FROM service.incident i WHERE i.report_document = {d}) "
+    "THEN 'service.incidents' "
+    "ELSE 'portfolio.properties' END"
+)
+
+
+def openable(d: Door, docs: list) -> list:
+    """The documents among `docs` (each carrying `feature`) that the caller may open."""
+    return [doc for doc in docs if d.can(doc["feature"])]
+
+
 # The community ------------------------------------------------------------------------------
 
 
@@ -210,7 +238,9 @@ def _community(d: Door, prop: dict) -> dict:
         p=prop["id"],
     )
     documents = d.rows(
-        "SELECT d.id, d.title, d.filed_at, rc.category AS kind FROM governance.document d "
+        "SELECT d.id, d.title, d.filed_at, rc.category AS kind, "
+        + DOCUMENT_FEATURE_SQL.format(d="d.id")
+        + " AS feature FROM governance.document d "
         "LEFT JOIN governance.retention_class rc ON rc.code = d.retention_class "
         "WHERE d.entity_id = :p AND d.status = 'active' ORDER BY d.filed_at DESC LIMIT 6",
         p=prop["id"],
@@ -247,7 +277,7 @@ def _community(d: Door, prop: dict) -> dict:
         "tenure_long": max(years) if years else None,
         "service": service,
         "team": team,
-        "documents": documents,
+        "documents": openable(d, documents),
         "document_count": document_count,
         "utilities": [(k, label, profile[k]) for k, label in UTILITIES],
         "any_utility": any(profile[k] for k, _ in UTILITIES),
@@ -519,6 +549,10 @@ ACTION_WORDS = {
 }
 
 
+def _doc_shut(record_id, shut: set) -> bool:
+    return any(str(x) == str(record_id) for x in shut)
+
+
 def _is_uuid(v: str) -> bool:
     try:
         uuid.UUID(v)
@@ -567,6 +601,20 @@ def activity(
         if pids
         else {}
     )
+    doc_ids = list({r["record_id"] for r in changes if r["table_name"] == "governance.document"})
+    shut = (
+        {
+            r["id"]
+            for r in d.rows(
+                "SELECT doc.id, " + DOCUMENT_FEATURE_SQL.format(d="doc.id") + " AS feature "
+                "FROM governance.document doc WHERE doc.id::text = ANY(:ids)",
+                ids=[str(i) for i in doc_ids],
+            )
+            if not d.can(r["feature"])
+        }
+        if doc_ids
+        else set()
+    )
     out = []
     seen = set()
     for r in changes:
@@ -589,7 +637,7 @@ def activity(
                 "what": f"{noun} {ACTION_WORDS[r['action']]}" + (f" · {label}" if label else ""),
                 "who": who,
                 "why": r["reason"],
-                "href": href.format(r["record_id"]),
+                "href": None if _doc_shut(r["record_id"], shut) else href.format(r["record_id"]),
                 "kind": "change",
             }
         )
@@ -1340,7 +1388,7 @@ def lease_detail(request: Request, agreement_id: uuid.UUID):
             "FROM agreement.renewal_offer WHERE agreement_id = :a ORDER BY expires_on DESC",
             a=agreement_id,
         )
-        documents = documents_for(d, agreement_id)
+        documents = openable(d, documents_for(d, agreement_id))
         in_force = [c for c in schedule if c["in_force"]]
         return page(
             request,
@@ -1370,7 +1418,8 @@ def documents_for(d: Door, agreement_id: uuid.UUID) -> list:
     """Documents filed against the lease, its term versions and its parties' signatures."""
     return d.rows(
         "SELECT DISTINCT doc.id, doc.title, doc.media_type, doc.byte_size, doc.filed_at, "
-        "doc.shortcode FROM governance.document doc "
+        "doc.shortcode, " + DOCUMENT_FEATURE_SQL.format(d="doc.id") + " AS feature "
+        "FROM governance.document doc "
         "WHERE doc.status = 'active' AND (doc.id IN (SELECT document_id FROM "
         "governance.document_link WHERE table_name = 'agreement.agreement' "
         "AND record_id = :a) OR doc.id IN (SELECT document_id FROM agreement.term_version "
@@ -1387,12 +1436,15 @@ def document(request: Request, document_id: uuid.UUID, back: str = ""):
     with team_door(request) as d:
         doc = d.row(
             "SELECT doc.media_type, doc.title, doc.sha256, doc.filed_at, doc.shortcode, "
-            "c.content FROM governance.document doc JOIN governance.document_content c "
+            "c.content, " + DOCUMENT_FEATURE_SQL.format(d="doc.id") + " AS feature "
+            "FROM governance.document doc JOIN governance.document_content c "
             "ON c.document_id = doc.id WHERE doc.id = :i",
             i=document_id,
         )
         if doc is None:
             raise HTTPException(404, "No such document on your account.")
+        if not d.can(doc["feature"]):
+            raise HTTPException(403, "Your role does not open this kind of document.")
         if doc["media_type"] == "text/html":
             return page(
                 request,
