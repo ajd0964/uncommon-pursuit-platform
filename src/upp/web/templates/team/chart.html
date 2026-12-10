@@ -1,0 +1,38 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Chart Of Accounts{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/ledger', 'General Ledger'), (None, 'Chart Of Accounts')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · General Ledger</p>
+    <h1 class="serif">Chart Of Accounts</h1>
+    <p class="facts-line"><span>{{ chart|length }} accounts. An account's type is fixed once it exists; accounts the platform posts to by name keep their names.</span></p>
+  </div>
+  <p class="actions no-print"><a class="btn small quiet" href="/team/ledger/journal">Journal Entries</a></p>
+</header>
+{{ ui.problem_note(problem) }}
+{% if me.can('acct.journal', 'A') %}
+<section class="pcard">
+  <header><h2>Add An Account</h2></header>
+  <form class="pbody grid-form" method="post" action="/team/ledger/accounts">{% include "team/_csrf.html" %}
+    {{ ui.input('Name', 'name', '', required=True) }}
+    {{ ui.select('Type', 'type', types, 'OPERATING_EXPENSE') }}
+    {{ ui.submit('Add Account') }}
+  </form>
+</section>
+{% endif %}
+<section class="pcard">
+  <div class="pbody">
+  <table class="table sortable">
+    <thead><tr><th data-sort="text">Code</th><th data-sort="text">Name</th><th data-sort="text">Type</th><th class="r" data-sort="num">Lines</th><th></th></tr></thead>
+    <tbody>
+    {% for a in chart %}
+    <tr><td class="num">{{ a.code }}</td><td><a href="/team/ledger/{{ a.id }}">{{ a.name }}</a></td><td>{{ type_words.get(a.type, a.type) }}</td><td class="r num">{{ a.lines }}</td>
+      <td class="r">{% if me.can('acct.journal', 'E') %}<details><summary class="link small">Rename</summary><form class="grid-form u-mt-8px" method="post" action="/team/ledger/accounts/{{ a.id }}/edit">{% include "team/_csrf.html" %}{{ ui.input('New name', 'name', a.name, required=True) }}{{ ui.submit('Save') }}</form></details>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

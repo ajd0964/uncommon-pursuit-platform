@@ -8,7 +8,7 @@
     <h1 class="serif">{{ t.transaction_no or ('Entry ' ~ t.id) }}</h1>
     <p class="facts-line"><span>{{ t.at|day }}</span><span>{{ t.narration }}</span><span class="pill ok">Posted</span><span class="pill {{ 'ok' if chain_ok else 'urgent' }}">{{ 'Chain verified' if chain_ok else 'Chain problem' }}</span></p>
   </div>
-{% if me.can('acct.journal') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/ledger/journal/entry/{{ t.id }}/more">More Details</a></p>{% endif %}
+{% if me.can('acct.journal') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/ledger/journal/entry/{{ t.id }}/more">More Details</a>{% if t.ttype == 'JOURNAL_ENTRY' and me.can('acct.journal', 'D') and not (t.reference or '').startswith('REV-') %}<form class="inline" method="post" action="/team/ledger/journal/{{ t.id }}/reverse">{% include "team/_csrf.html" %}<button class="btn small quiet" type="submit">Reverse Entry</button></form>{% endif %}</p>{% endif %}
 </header>
 
 <div class="cols c75">

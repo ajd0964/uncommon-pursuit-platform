@@ -582,3 +582,72 @@ def test_a_prospect_who_goes_elsewhere_is_marked_lost_with_why(world):
     r = post(team, f"/team/prospects/{xid}", f"/team/prospects/{xid}/lost", {"reason": "Price"})
     assert r.status_code == 303
     assert q(world, "SELECT lost_reason FROM leasing.prospect WHERE id = :i", i=xid) == "Price"
+
+
+def test_a_balanced_journal_entry_posts_and_is_reversed_never_edited(world):
+    team = client(world, PRINCIPAL)
+    page = team.get("/team/ledger/journal/new")
+    assert page.status_code == 200, page.text[:500]
+    acct = {
+        name: q(
+            world,
+            "SELECT a.id FROM ledger.account a JOIN ledger.entity_book b ON b.ledger_entity_id "
+            "= a.entity_id WHERE b.entity_id = :p AND lower(a.name) = lower(:n)",
+            p=world["property"],
+            n=name,
+        )
+        for name in ("Repairs and maintenance", "Utilities", "Operating bank")
+    }
+    lines = {
+        "on": "2026-12-10",
+        "narration": "Reclass November water bill",
+        "line_0_account": str(acct["Utilities"]),
+        "line_0_debit": "120.00",
+        "line_1_account": str(acct["Repairs and maintenance"]),
+        "line_1_debit": "30.00",
+        "line_2_account": str(acct["Operating bank"]),
+        "line_2_credit": "140.00",
+    }
+    r = post(team, "/team/ledger/journal/new", "/team/ledger/journal", lines)
+    assert r.status_code == 422
+    assert "differ by 10.00" in r.text, re.findall(r"role=\"alert\">([^<]*)", r.text)
+    r = post(
+        team, "/team/ledger/journal/new", "/team/ledger/journal", {**lines, "line_2_credit": "150"}
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    tid = int(r.headers["location"].split("/")[4].split("?")[0])
+    entry = team.get(f"/team/ledger/entry/{tid}")
+    assert entry.status_code == 200 and "Balanced" in entry.text
+    assert "Reclass November water bill" in team.get("/team/ledger/journal").text
+    r = post(team, f"/team/ledger/entry/{tid}", f"/team/ledger/journal/{tid}/reverse", {})
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert (
+        q(
+            world,
+            "SELECT sum(signed_amount) FROM ledger.journal_line WHERE account_id = :a "
+            "AND transaction_id >= :t",
+            a=acct["Utilities"],
+            t=tid,
+        )
+        == 0
+    )
+    # Twice is refused.
+    r = post(team, f"/team/ledger/entry/{tid}", f"/team/ledger/journal/{tid}/reverse", {})
+    assert r.status_code == 409
+
+
+def test_the_chart_takes_a_new_account_and_keeps_standard_names(world):
+    team = client(world, PRINCIPAL)
+    r = post(
+        team,
+        "/team/ledger/accounts",
+        "/team/ledger/accounts",
+        {"name": "Snow removal", "type": "OPERATING_EXPENSE"},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    snow = q(world, "SELECT id FROM ledger.account WHERE lower(name) = 'snow removal'")
+    r = post(team, "/team/ledger/accounts", f"/team/ledger/accounts/{snow}/edit", {"name": "Snow"})
+    assert r.status_code == 303
+    lot = q(world, "SELECT id FROM ledger.account WHERE lower(name) = 'lot rent' LIMIT 1")
+    r = post(team, "/team/ledger/accounts", f"/team/ledger/accounts/{lot}/edit", {"name": "X"})
+    assert r.status_code == 422

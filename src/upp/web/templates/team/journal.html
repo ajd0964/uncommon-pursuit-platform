@@ -1,0 +1,18 @@
+{% extends "team/base.html" %}
+{% block title %}Journal Entries{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Journal Entries</h1><p class="sub">Manual entries at {{ prop.name }}, newest first. A posted entry is reversed, never edited.</p></div>
+  <div class="actions"><a class="btn small quiet" href="/team/ledger">General Ledger</a><a class="btn small quiet" href="/team/ledger/accounts">Chart Of Accounts</a>{% if me.can('acct.journal', 'A') %}<a class="btn small" href="/team/ledger/journal/new">New Journal Entry</a>{% endif %}</div></header>
+{% if not rows %}
+<div class="card quiet empty-state u-mt-24px"><p class="display">No manual journal entries yet.</p></div>
+{% else %}
+<table class="table sortable u-mt-8px">
+  <thead><tr><th data-sort="text">Entry</th><th data-sort="text">Date</th><th data-sort="text">Description</th><th class="r" data-sort="num">Amount</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="go"><td><a class="title u-fw-500" href="/team/ledger/entry/{{ r.id }}">{{ r.transaction_no or r.id }}</a></td><td data-v="{{ r.at }}">{{ r.at|day }}</td><td>{{ r.narration }}</td><td class="r num" data-v="{{ r.amount }}">{{ r.amount|money }}</td><td class="muted">{{ 'Reversed' if r.reversed else '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}New Journal Entry{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/ledger', 'General Ledger'), ('/team/ledger/journal', 'Journal Entries'), (None, 'New')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · General Ledger</p>
+    <h1 class="serif">New Journal Entry</h1>
+    <p class="facts-line"><span>Each line a debit or a credit to an account in the chart. It posts only when debits equal credits.</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody" method="post" action="/team/ledger/journal">
+    {% include "team/_csrf.html" %}
+    <div class="grid-form">
+      {{ ui.input('Entry date', 'on', f.on or today, type='date', required=True) }}
+      {{ ui.input('Description', 'narration', f.narration, required=True, cls='span') }}
+    </div>
+    <table class="table u-mt-12px">
+      <thead><tr><th>Account</th><th class="r">Debit</th><th class="r">Credit</th><th>Line memo</th></tr></thead>
+      <tbody>
+      {% for i in slots %}
+      <tr>
+        <td><label class="sr-only" for="line_{{ i }}_account">Line {{ i + 1 }} account</label><select class="select" id="line_{{ i }}_account" name="line_{{ i }}_account"><option value="">{{ 'Choose an account' if i < 2 else '' }}</option>{% for v, l in accounts %}<option value="{{ v }}" {% if f['line_' ~ i ~ '_account'] == v|string %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+        <td class="r"><input class="input r" name="line_{{ i }}_debit" value="{{ f['line_' ~ i ~ '_debit'] or '' }}" inputmode="decimal" aria-label="Line {{ i + 1 }} debit"></td>
+        <td class="r"><input class="input r" name="line_{{ i }}_credit" value="{{ f['line_' ~ i ~ '_credit'] or '' }}" inputmode="decimal" aria-label="Line {{ i + 1 }} credit"></td>
+        <td><input class="input" name="line_{{ i }}_memo" value="{{ f['line_' ~ i ~ '_memo'] or '' }}" aria-label="Line {{ i + 1 }} memo"></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="grid-form u-mt-12px">{{ ui.submit('Post Entry', '/team/ledger/journal') }}</div>
+  </form>
+</section>
+{% endblock %}
