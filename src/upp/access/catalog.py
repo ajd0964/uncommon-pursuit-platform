@@ -22,6 +22,7 @@ yet; widgets show a named frame)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 RIGHTS = ("enable", "view", "add", "edit", "delete")
@@ -1155,8 +1156,8 @@ def modules(door: str | None = None) -> list[tuple[str, list[Feature]]]:
 
 
 # Which feature guards each team path (decision 0038). The first pattern that matches wins,
-# so the more specific come first. A GET needs View; a POST that retires, removes or
-# withdraws needs Delete; any other POST needs Add or Edit. Paths no pattern names (Today,
+# so the more specific come first. A GET needs View; a destructive POST (DESTRUCTIVE below)
+# needs Delete; any other POST needs Add or Edit. Paths no pattern names (Today,
 # search, the scope selector and photos) are open to every team member; the records behind
 # them stay under row-level security. A filed document is opened only with View on the
 # feature that owns its kind (decision 0073, checked in the document route itself).
@@ -1248,6 +1249,14 @@ GUARDS: tuple[tuple[str, str], ...] = (
 )
 
 
+# Deletion is a permissions feature (owner, 2026-12-10, decision 0074): every action that
+# retires, removes, withdraws, revokes, voids, cancels, ends, discards, reopens, deletes or
+# reverses a record needs the Delete right. Nothing is erased; Delete governs undoing.
+DESTRUCTIVE = re.compile(
+    r"/(retire|remove|withdraw|revoke|void|cancel|end|discard|reopen|delete|reverse)$"
+)
+
+
 def guard_for(path: str, method: str) -> tuple[str, str] | None:
     """(feature, rights any of which suffice) for a team request, or None if open."""
     import re
@@ -1256,7 +1265,7 @@ def guard_for(path: str, method: str) -> tuple[str, str] | None:
         if re.match(pattern, path):
             if method in ("GET", "HEAD"):
                 return key, "V"
-            if re.search(r"/(retire|remove|withdraw|revoke)$", path):
+            if DESTRUCTIVE.search(path):
                 return key, "D"
             return key, "AE"
     return None
