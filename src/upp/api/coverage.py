@@ -146,6 +146,14 @@ PLAN: dict[str, tuple[str, tuple[str, ...]]] = {
             "acct.vendor_portal",
         ),
     ),
+    "API-12": (
+        "The data entry screens of decision 0076 (prospects, stays, custom field definitions)",
+        (
+            "leasing.prospects",
+            "leasing.reservations",
+            "admin.fields",
+        ),
+    ),
 }
 
 PENDING: dict[str, str] = {key: pr for pr, (_, keys) in PLAN.items() for key in keys}
