@@ -13,7 +13,7 @@
 {% if results %}
 <section class="pcard flat" aria-live="polite">
   <header><h2>What Was Loaded</h2><span class="mini">{{ results|selectattr('status', 'equalto', 'loaded')|list|length }} of {{ results|length }}</span></header>
-  <div class="tscroll"><table class="t compact">
+  <div class="tscroll" tabindex="0"><table class="t compact">
     <thead><tr><th>File</th><th>Result</th><th>Detail</th></tr></thead>
     <tbody>{% for r in results %}<tr><td>{{ r.filename }}</td><td>{% if r.status == 'loaded' %}<span class="pill ok">Loaded</span>{% elif r.status == 'already' %}<span class="pill">Already Loaded</span>{% else %}<span class="pill attn">Refused</span>{% endif %}</td><td class="wrap">{{ r.message }}</td></tr>{% endfor %}</tbody>
   </table></div>
@@ -42,7 +42,7 @@
 <section class="pcard flat">
   <header><h2>Documents</h2><span class="mini">{{ docs|length }} current</span></header>
   {% if docs %}
-  <div class="tscroll"><table class="t compact">
+  <div class="tscroll" tabindex="0"><table class="t compact">
     <thead><tr><th>Document</th><th>Title</th><th class="r">Version</th><th>Dated</th><th class="r">Passages</th><th>Loaded</th><th>File Fingerprint</th></tr></thead>
     <tbody>
       {% for d in docs %}

@@ -14,7 +14,7 @@
 
 <section class="pcard flat">
   <header><h2>Gap to Benchmark by Property</h2><span class="mini">Ours less the industry figure; plum is behind, open is ahead</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Property</th>{% for m in headline %}<th class="r{{ ' hp' if loop.index > 4 else '' }}" data-sort="num">{{ m.label }}</th>{% endfor %}<th class="r" data-sort="num">Gaps</th></tr></thead>
     <tbody>
@@ -36,7 +36,7 @@
 <section class="pcard flat">
   <header><h2>Largest Gaps Across the Portfolio</h2><span class="mini">One line per gap, ranked by what closing it is worth · gaps overlap, so they are ranked, never added</span></header>
   {% if data.gaps %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Property</th><th>Metric</th><th class="r">Ours</th><th class="r">Benchmark</th><th class="hp">Against</th><th class="r">Worth</th><th>First Action</th></tr></thead>
     <tbody>
@@ -61,7 +61,7 @@
 
 <section class="pcard flat">
   <header><h2>Sources</h2><span class="mini">Public sources load freely; a licensed source loads only once its licence is marked held</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t compact">
     <thead><tr><th>Source</th><th>Kind</th><th class="hp">Terms</th><th class="hp">Cost</th><th class="r">Figures</th><th>Latest</th><th></th></tr></thead>
     <tbody>
@@ -123,7 +123,7 @@
 <section class="pcard flat">
   <header><h2>Recent Figures</h2><span class="mini">Newest first; figures are never changed, a correction is a new figure</span></header>
   {% if recent %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t compact">
     <thead><tr><th>Metric</th><th>Class</th><th>Region</th><th class="hp">Size</th><th>Statistic</th><th class="r">Value</th><th>Period</th><th class="hp">Published</th><th>Confidence</th><th class="hp">Source and Citation</th></tr></thead>
     <tbody>

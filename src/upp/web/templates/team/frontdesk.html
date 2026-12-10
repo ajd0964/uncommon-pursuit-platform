@@ -37,7 +37,7 @@
   <section class="pcard flat">
     <header><h2>Waiting at the Desk</h2><span class="mini">Oldest first</span></header>
     {% if waiting %}
-    <div class="tscroll"><table class="t compact sortable">
+    <div class="tscroll" tabindex="0"><table class="t compact sortable">
       <thead><tr><th>Home Site</th><th>Household</th><th>Held At</th><th class="r">Waiting</th><th>Told</th><th>Reach</th><th></th></tr></thead>
       <tbody>{% for k in waiting %}{% set r = reach.get(k.agreement_id) %}
         <tr id="p-{{ k.id }}">
@@ -62,7 +62,7 @@
   <section class="pcard flat">
     <header><h2>Left the Desk · 14 Days</h2><span class="mini">{{ recent|length }} package{{ '' if recent|length == 1 else 's' }}</span></header>
     {% if recent %}
-    <div class="tscroll"><table class="t compact sortable">
+    <div class="tscroll" tabindex="0"><table class="t compact sortable">
       <thead><tr><th>Home Site</th><th>Carrier</th><th>Arrived</th><th>How</th><th>Collected By</th><th>When</th></tr></thead>
       <tbody>{% for k in recent %}<tr><td>{{ k.site or '—' }}</td><td>{{ carrier_words[k.carrier] }}</td><td>{{ k.received_at|day('short') }}</td><td>{{ outcome_words[k.outcome] }}</td><td>{{ k.handed_to or '—' }}</td><td>{{ k.closed_at|day('short') }} {{ k.closed_at|clock(tz) }}</td></tr>{% endfor %}</tbody>
     </table></div>

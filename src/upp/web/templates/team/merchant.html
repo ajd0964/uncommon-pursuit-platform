@@ -39,7 +39,7 @@
 <section class="pcard">
   <header><h2>Owners and Control</h2><span class="mini">Everyone owning 25% or more, and at least one person who controls the business</span></header>
   {% if owners %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Name</th><th>Title</th><th class="r">Owns</th><th>Controls</th><th></th></tr></thead>
     <tbody>{% for o in owners %}<tr><td>{{ o.name }}</td><td>{{ o.title or '' }}</td><td class="r num">{{ '%g'|format(o.ownership_pct) }}%</td><td>{{ 'Yes' if o.controls else 'No' }}</td>

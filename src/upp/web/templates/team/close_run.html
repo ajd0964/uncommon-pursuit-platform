@@ -32,7 +32,7 @@
 
 <section class="pcard flat">
   <header><h2>Tasks</h2><span class="mini">In procedure order · open a task to see its workpaper</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Code</th><th>Task</th><th class="hp">Phase</th><th>Prepared By</th><th>Result</th><th class="hp">Due</th><th>State</th></tr></thead>
     <tbody>
@@ -83,7 +83,7 @@
     <h3 class="sub">Proposed Matches</h3>
     <div class="assist-bar">{% if r.state != 'certified' and t.state not in ('signed_off', 'not_applicable') and me.can('acct.year_end' if r.kind == 'year' else 'acct.close', 'A') %}<form method="post" action="/team/close/{{ r.id }}/propose">{% include "team/_csrf.html" %}<input type="hidden" name="task_id" value="{{ t.id }}"><button class="btn small quiet" type="submit">Propose Matches</button></form>{% endif %}<span class="hint">For each bank line the bank's own matching left open: the same amount within 10 days, nearest first; then a day's postings that add to it; then two or three postings that add to it exactly. Nothing is matched until you accept.{% if ai_on.A25 %} AI explains each proposal (register A25).{% endif %}</span></div>
     {% if ms %}
-    <div class="tscroll"><table class="t"><thead><tr><th>Bank Line</th><th>Postings</th><th>Why</th><th>Decision</th></tr></thead><tbody>
+    <div class="tscroll" tabindex="0"><table class="t"><thead><tr><th>Bank Line</th><th>Postings</th><th>Why</th><th>Decision</th></tr></thead><tbody>
     {% for p in ms %}<tr>
       <td>{{ p.posted_on|day('short') }} · {{ p.description }}<br><b>{{ p.amount|money }}</b> <span class="mini">{{ p.bank_account }} ending {{ p.account_last4 }}</span></td>
       <td class="mini wrap">{% for x in p.postings or [] %}{{ x.posted_on|day('short') }} · {{ x.narration }} · <b>{{ x.amount|money }}</b><br>{% endfor %}</td>

@@ -38,7 +38,7 @@
 <section class="pcard flat">
   <header><h2>Preventive Schedule</h2><span class="mini">{{ rows|length }} shown · overdue first, then by due date</span></header>
   {% if rows %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Work</th><th data-sort="text">Equipment</th><th class="hp">Property</th><th class="hp">How Often</th><th data-sort="text">Due</th><th data-sort="text">State</th><th class="hp">Who</th></tr></thead>
     <tbody>
@@ -59,7 +59,7 @@
 
 <section class="pcard" id="forecast">
   <header><h2>Replacement Forecast</h2><span class="mini">Community-owned equipment, by the year its planning life runs out</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Year</th><th class="r">Pieces</th><th class="r">Cost on File</th><th class="r hp">Without a Cost</th><th class="hp">What</th></tr></thead>
     <tbody>

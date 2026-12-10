@@ -213,11 +213,21 @@ def _task_id(form) -> uuid.UUID:
         raise close.Refused("No such task.") from e
 
 
+def _task_in(request: Request, run_id: uuid.UUID, form) -> uuid.UUID:
+    """The posted task, refused unless it belongs to this close (the route checked only the
+    close, and the ledger role can reach every property's tasks)."""
+    task_id = _task_id(form)
+    _agent_in_run(request, run_id, task_id)
+    return task_id
+
+
 @router.post("/{run_id}/prepare")
 async def prepare(request: Request, run_id: uuid.UUID):
     def step(form, who):
         if form.get("task_id"):
-            close.prepare(_ledger(request), _task_id(form), actor=f"party:{who['party']}")
+            close.prepare(
+                _ledger(request), _task_in(request, run_id, form), actor=f"party:{who['party']}"
+            )
         else:
             close.prepare_all(_ledger(request), run_id, actor=f"party:{who['party']}")
         return "close_prepared"
@@ -229,7 +239,10 @@ async def prepare(request: Request, run_id: uuid.UUID):
 async def sign_off(request: Request, run_id: uuid.UUID):
     def step(form, who):
         close.sign_off(
-            _ledger(request), _task_id(form), by_party=who["party"], note=form.get("note")
+            _ledger(request),
+            _task_in(request, run_id, form),
+            by_party=who["party"],
+            note=form.get("note"),
         )
         return "close_signed"
 
@@ -240,7 +253,10 @@ async def sign_off(request: Request, run_id: uuid.UUID):
 async def return_task(request: Request, run_id: uuid.UUID):
     def step(form, who):
         close.return_task(
-            _ledger(request), _task_id(form), by_party=who["party"], note=form.get("note", "")
+            _ledger(request),
+            _task_in(request, run_id, form),
+            by_party=who["party"],
+            note=form.get("note", ""),
         )
         return "close_returned"
 
@@ -251,7 +267,10 @@ async def return_task(request: Request, run_id: uuid.UUID):
 async def not_applicable(request: Request, run_id: uuid.UUID):
     def step(form, who):
         close.not_applicable(
-            _ledger(request), _task_id(form), by_party=who["party"], reason=form.get("note", "")
+            _ledger(request),
+            _task_in(request, run_id, form),
+            by_party=who["party"],
+            reason=form.get("note", ""),
         )
         return "close_na"
 
@@ -267,7 +286,7 @@ async def explain(request: Request, run_id: uuid.UUID):
             raise close.Refused("No such line.") from e
         close.explain(
             _ledger(request),
-            _task_id(form),
+            _task_in(request, run_id, form),
             account,
             by_party=who["party"],
             explanation=form.get("explanation", ""),

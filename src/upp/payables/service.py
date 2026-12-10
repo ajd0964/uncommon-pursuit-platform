@@ -428,6 +428,15 @@ def set_origination(
         raise Refused("The bank's routing number is not right.")
     with engine.begin() as conn:
         set_context(conn, actor=actor)
+        own = conn.execute(
+            text(
+                "SELECT 1 FROM ledger.bank_account WHERE id = :f AND entity_id = :p "
+                "AND purpose = 'operating' AND closed_on IS NULL"
+            ),
+            {"f": funding_account_id, "p": property_id},
+        ).first()
+        if own is None:
+            raise Refused("Pay from an open operating account of this property.")
         conn.execute(
             text(
                 "INSERT INTO payables.origination (property_id, rail, funding_account_id, "
@@ -1439,6 +1448,7 @@ def return_payment(
     on: date,
     by_party=None,
     sender: Sender | None = None,
+    run_id=None,
 ) -> None:
     """The vendor's bank sent a payment back. Its invoices return to stage 3 (entered), the
     books put the amount back in Vendor payables, the vendor is told, and a closed or invalid
@@ -1450,7 +1460,9 @@ def return_payment(
         conn = s.connection()
         set_context(conn, actor=_actor(by_party))
         p = _one(conn, "SELECT * FROM payables.payment WHERE id = :p FOR UPDATE", p=payment_id)
-        if p is None or p["status"] not in ("issued", "paid"):
+        if p is None or (run_id is not None and p["run_id"] != run_id):
+            raise Refused("That payment is not part of this payment request.")
+        if p["status"] not in ("issued", "paid"):
             raise Refused("Only a payment that was issued can come back.")
         r = run(conn, p["run_id"])
         v = vendor(conn, p["vendor_id"])

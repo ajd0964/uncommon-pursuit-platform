@@ -18,7 +18,7 @@
       {% endfor %}
     </div>
   </details>
-  <form class="gsearch" method="get" action="/team/search" role="search"><label class="sr-only" for="topsearch">Search the portfolio</label>
+  <form class="gsearch" method="get" action="/team/search" role="search" aria-label="Search the portfolio"><label class="sr-only" for="topsearch">Search the portfolio</label>
     <input id="topsearch" type="search" name="q" value="{{ q or '' }}" placeholder="Search properties, households, home sites, requests" autocomplete="off"></form>
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>

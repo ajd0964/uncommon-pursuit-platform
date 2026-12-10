@@ -14,7 +14,7 @@
 <section class="pcard flat">
   <header><h2>Notes for the Office</h2><span class="mini">{{ office|length }} in 90 days · newest first · notes made into requests are in <a href="/team/requests">Service</a></span></header>
   {% if office %}
-  <div class="tscroll"><table class="t">
+  <div class="tscroll" tabindex="0"><table class="t">
     <thead><tr><th>Note</th><th>{{ 'Asset · site' if many_assets else 'Site' }}</th><th class="hp">Check</th><th class="hp">Inspection</th><th>Noted</th><th class="hp">Photo</th></tr></thead>
     <tbody>{% for n in office %}
       <tr><td class="wrap">{{ n.words }} <span class="mini">{{ n.by_name }}</span></td>
@@ -31,7 +31,7 @@
 <section class="pcard flat">
   <header><h2>Inspections</h2><span class="mini">{{ walks|length }} in 90 days</span></header>
   {% if walks %}
-  <div class="tscroll"><table class="t">
+  <div class="tscroll" tabindex="0"><table class="t">
     <thead><tr><th>Route</th><th class="hp">Inspected by</th><th>Started</th><th>Status</th><th class="r">Home sites</th><th class="r">Notes</th><th class="r hp">Requests made</th></tr></thead>
     <tbody>{% for w in walks %}
       <tr><td><a class="n" href="/field/walks/{{ w.id }}">{% if many_assets %}<span class="code">{{ w.shortcode }}</span> {% endif %}{{ w.route }}</a></td>

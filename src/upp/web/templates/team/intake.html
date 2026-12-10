@@ -14,7 +14,7 @@
 <section class="pcard flat">
   <header><h2>Waiting To Be Filed</h2><span class="mini">Oldest first</span></header>
   {% if waiting %}
-  <div class="tscroll"><table class="t compact">
+  <div class="tscroll" tabindex="0"><table class="t compact">
     <thead><tr><th>Reached Us</th><th>How</th><th>From</th><th>Their Words</th><th>AI</th></tr></thead>
     <tbody>{% for n in waiting %}<tr>
       <td><a class="link" href="/team/intake/{{ n.id }}">{{ n.received_at|day('short') }} {{ n.received_at|clock(tz) }}</a></td>
@@ -29,7 +29,7 @@
 
 <section class="pcard flat">
   <header><h2>Recently Decided</h2></header>
-  <div class="tscroll"><table class="t compact">
+  <div class="tscroll" tabindex="0"><table class="t compact">
     <thead><tr><th>Reached Us</th><th>Decided</th><th>By</th><th>Outcome</th><th>Their Words</th></tr></thead>
     <tbody>{% for n in done %}<tr>
       <td>{{ n.received_at|day('short') }} {{ n.received_at|clock(tz) }}</td>

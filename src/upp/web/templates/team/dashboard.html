@@ -55,7 +55,7 @@
       {% if c.more %}<p class="pbody mini">{{ c.more }} more on the portfolio overview.</p>{% endif %}
       {% else %}<p class="pbody">Nothing on the watch list. Every rule is clear today.</p>{% endif %}
     {% elif w.key in ('c.assets', 'c.properties') %}
-      <div class="tscroll"><table class="t compact"><thead><tr><th>Property</th><th class="r">Occ.</th><th class="r">Open balance</th><th class="r">Service</th></tr></thead><tbody>
+      <div class="tscroll" tabindex="0"><table class="t compact"><thead><tr><th>Property</th><th class="r">Occ.</th><th class="r">Open balance</th><th class="r">Service</th></tr></thead><tbody>
       {% for a in c.rows %}<tr><td><a href="/team/scope/{{ a.id }}?next=/team/dashboard">{{ a.name }}</a> <span class="code">{{ a.shortcode }}</span></td><td class="r">{{ pct(a.occupancy) }}</td><td class="r">{{ whole(a.owed) }}</td><td class="r">{{ a.open }}{% if a.late %} <span class="pill urgent">{{ a.late }} late</span>{% endif %}</td></tr>{% endfor %}
       </tbody></table></div>
     {% elif w.key == 'c.occupancy_class' %}
@@ -83,7 +83,7 @@
       {% else %}<p class="pbody">No eviction matters open.</p>{% endif %}
     {% elif w.key == 'c.noi' %}
       {% if not c.t.expense %}<p class="pbody nym-note">NOI is not yet meaningful: no expenses are posted for {{ c.t.year }}. Income is shown as posted.</p>{% endif %}
-      <div class="tscroll"><table class="t compact"><thead><tr><th>Property</th><th class="r">Income {{ c.t.year }}</th><th class="r">Expense</th><th class="r">NOI</th><th class="r">Charges / month</th></tr></thead><tbody>
+      <div class="tscroll" tabindex="0"><table class="t compact"><thead><tr><th>Property</th><th class="r">Income {{ c.t.year }}</th><th class="r">Expense</th><th class="r">NOI</th><th class="r">Charges / month</th></tr></thead><tbody>
       {% for a in c.rows %}<tr><td>{{ a.name }} <span class="code">{{ a.shortcode }}</span></td><td class="r">{{ whole(a.income) }}</td><td class="r">{{ whole(a.expense) }}</td><td class="r">{{ whole(a.income - a.expense) if c.t.expense else '—' }}</td><td class="r">{{ whole(a.monthly_charges) }}</td></tr>{% endfor %}
       <tr class="grp"><td>Total</td><td class="r">{{ whole(c.t.income) }}</td><td class="r">{{ whole(c.t.expense) }}</td><td class="r">{{ whole(c.t.income - c.t.expense) if c.t.expense else '—' }}</td><td class="r">{{ whole(c.t.monthly_charges) }}</td></tr>
       </tbody></table></div>

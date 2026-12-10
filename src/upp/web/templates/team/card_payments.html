@@ -40,7 +40,7 @@
 <section class="pcard flat">
   <header><h2>Deposits</h2><span class="mini">Newest first</span></header>
   {% if deposits %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Deposited</th><th data-sort="text">Batch</th><th class="r" data-sort="num">Gross</th><th class="r" data-sort="num">Fees</th><th class="r" data-sort="num">Net to bank</th><th class="r hp" data-sort="num">Lines</th><th class="r" data-sort="num">Exceptions</th></tr></thead>
     <tbody>{% for x in deposits %}<tr>
@@ -58,7 +58,7 @@
 <section class="pcard flat">
   <header><h2>Recent Card Payments</h2><span class="mini">Newest first</span></header>
   {% if recent %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">When</th><th data-sort="text">Home Site</th><th>Card</th><th class="r" data-sort="num">Amount</th><th data-sort="text">Status</th><th class="hp">Reference</th><th></th></tr></thead>
     <tbody>{% for i in recent %}<tr>
@@ -82,7 +82,7 @@
   <div class="pbody">
     <p class="bc-counts"><span><b>{{ risk.sales }}</b> card sales</span><span><b>{{ '%.2f'|format(risk.dispute_ratio * 100) }}%</b> charged back{% if risk.over %} <span class="pill urgent">Over the {{ '%.2f'|format(risk.watch * 100) }}% watch line</span>{% endif %}</span><span><b>{{ '%.2f'|format(risk.refund_ratio * 100) }}%</b> refunded</span><span><b>{{ risk.held }}</b> held by a rule</span></p>
   </div>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Rule</th><th>Setting</th></tr></thead>
     <tbody>{% for code, r in rules.items() %}<tr>

@@ -67,7 +67,7 @@
 <section class="pcard flat">
   <header><h2>Households</h2><span class="mini">{{ owing|length }} of {{ count }}{% if owing|length != count %} shown{% endif %} · sorted by balance</span></header>
   {% if owing %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Household · site</th><th class="hp">Status</th><th class="r">Balance</th><th>Promise</th>{% for k, label in buckets %}<th class="r hp">{{ label|replace(' days', '')|replace('Not yet due', 'Not due')|replace('Over 90', '90+') }}</th>{% endfor %}<th class="r hp">Carried</th><th class="r hp">Months</th><th class="hp">Last payment</th></tr></thead>
     <tbody>

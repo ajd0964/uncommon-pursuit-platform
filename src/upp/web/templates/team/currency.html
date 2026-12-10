@@ -20,7 +20,7 @@
 <section class="pcard flat">
   <header><h2>Foreign-Currency Accounts</h2><span class="mini">Restated at the closing rate on {{ on|day('short') }} (ASC 830-20-35-2); non-monetary accounts keep their historical rate</span></header>
   {% if preview %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Account</th><th data-sort="text">Currency</th><th class="r" data-sort="num">Foreign Balance</th><th class="r" data-sort="num">Closing Rate</th><th class="r" data-sort="num">Carrying</th><th class="r" data-sort="num">Restated</th><th class="r" data-sort="num">Gain Or Loss</th></tr></thead>
     <tbody>
@@ -49,7 +49,7 @@
 {% if translated %}
 <section class="pcard flat">
   <header><h2>Trial Balance In {{ translated.reporting }}</h2><span class="mini">Assets and liabilities at closing, income and expense at the year's average, equity at historical rates (ASC 830-30-45-3)</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Account</th><th class="r" data-sort="num">{{ translated.functional }}</th><th data-sort="text">Basis</th><th class="r" data-sort="num">Rate</th><th class="r" data-sort="num">{{ translated.reporting }}</th></tr></thead>
     <tbody>
@@ -67,7 +67,7 @@
 <section class="pcard flat">
   <header><h2>Rates</h2><span class="mini">One unit of the base buys the rate in the quote · append-only · the latest recorded for a day stands · a rate older than seven days is refused</span></header>
   {% if rates %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Date</th><th data-sort="text">Pair</th><th data-sort="text">Kind</th><th class="r" data-sort="num">Rate</th><th data-sort="text">Source</th><th data-sort="text">Recorded</th></tr></thead>
     <tbody>

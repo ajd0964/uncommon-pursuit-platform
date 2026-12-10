@@ -17,7 +17,7 @@
 
 {% macro booking_rows(bookings, show, amenity_col=True) -%}
 {% if bookings %}
-<div class="tscroll">
+<div class="tscroll" tabindex="0">
 <table class="t">
   <thead><tr><th data-sort="text">Booking</th>{% if amenity_col %}<th data-sort="text">Amenity</th>{% endif %}<th data-sort="text">When</th><th class="hp">Length</th><th data-sort="text">Household</th><th class="hp">Reach</th><th class="r" data-sort="num">Fee</th><th class="hp">Deposit</th><th>Status</th></tr></thead>
   <tbody>

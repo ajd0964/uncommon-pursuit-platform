@@ -30,7 +30,7 @@
 <section class="pcard flat">
   <header><h2>Requests</h2><span class="mini">{{ rows|length }} shown · clock words carry the state, not colour alone</span></header>
   {% if rows %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Subject</th><th class="hp">Category</th><th>{{ 'Asset · site' if many_assets else 'Site' }}</th><th class="hp">Opened</th><th>Clock</th><th class="hp">Assigned</th><th class="hp">Status</th></tr></thead>
     <tbody>

@@ -6,6 +6,7 @@ expense into retained earnings. Synthetic community."""
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import date, datetime, time
 from decimal import Decimal
 
@@ -81,6 +82,14 @@ def test_controller_closes_a_month_in_the_console(world):
     c.post(f"{url}/prepare", data={"csrf": token})
     page = c.get(url).text
     assert "Ready For Review" in page and "Bank Reconciliation Agent" in page
+    # A task is acted on only through its own close (QA 2026-12-09).
+    for step in ("prepare", "sign-off", "return", "not-applicable"):
+        r = c.post(
+            f"{url}/{step}",
+            data={"csrf": token, "task_id": str(uuid.uuid4()), "note": "x"},
+            follow_redirects=False,
+        )
+        assert "not%20part%20of%20this%20close" in r.headers["location"], step
     c.post(f"{url}/soft-close", data={"csrf": token})
     assert q(world, "SELECT close.month_state(:e, '2026-11-01')", e=world["prop"]) == "soft_closed"
 
