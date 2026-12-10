@@ -466,6 +466,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             documents_for,
             household,
             lease_summary,
+            openable,
             site_of,
             statement_lines,
         )
@@ -553,7 +554,7 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             home_site=site_of(d, agreement_id),
             today_local=today_local,
             lease=lease_summary(d, agreement_id),
-            documents=documents_for(d, agreement_id),
+            documents=openable(d, documents_for(d, agreement_id)),
             deposit=deposit,
             requests=requests,
             **_copilot(d, a["property_id"], agreement_id),
