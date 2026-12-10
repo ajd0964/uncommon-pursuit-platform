@@ -27,7 +27,6 @@ SPACE_TYPES = (
     ("hotel_room", "Room", "Rooms", True),
     ("retail_suite", "Retail Suite", "Retail Suites", True),
     ("office_suite", "Office Suite", "Office Suites", True),
-    ("event_space", "Event Space", "Event Spaces", True),
     ("building", "Building", "Buildings", False),
     ("phase", "Phase", "Phases", False),
     ("section", "Section", "Sections", False),
@@ -35,6 +34,7 @@ SPACE_TYPES = (
 )
 SPACE_WORDS = {k: s for k, s, _p, _r in SPACE_TYPES}
 SPACE_PLURAL = {k: p for k, _s, p, _r in SPACE_TYPES}
+# Event spaces and amenity spaces are kept on the Amenities screen, not with the units.
 RENTABLE = tuple(k for k, _s, _p, r in SPACE_TYPES if r)
 STRUCTURE = tuple(k for k, _s, _p, r in SPACE_TYPES if not r)
 
@@ -44,7 +44,7 @@ CLASS_SPACES = {
     "manufactured_housing": ("lot", "rv_site", "home", "cottage"),
     "multifamily": ("apartment", "home", "retail_suite"),
     "mixed_use": ("apartment", "retail_suite", "office_suite"),
-    "hospitality": ("hotel_room", "cottage", "event_space", "rv_site"),
+    "hospitality": ("hotel_room", "cottage", "rv_site"),
 }
 
 # What the units of a class are called together, on the rail and the units screen.
@@ -75,7 +75,6 @@ DEFAULT_MODES = {
     "hotel_room": ("nightly",),
     "retail_suite": ("commercial",),
     "office_suite": ("commercial",),
-    "event_space": ("event",),
 }
 
 # Occupancy agreements made from the household and lease screens, the mode each needs, and

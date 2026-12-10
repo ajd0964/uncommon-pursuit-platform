@@ -177,7 +177,7 @@ SELECT
       AND EXISTS (SELECT 1 FROM agreement.agreement_space x WHERE x.agreement_id = a.id))
       AS residents,
   (SELECT count(*) FROM inventory.space s WHERE s.property_id = ANY(:p)
-      AND inventory.is_rentable(s.space_type) AND s.space_type <> 'amenity'
+      AND inventory.is_rentable(s.space_type) AND s.space_type NOT IN ('amenity', 'event_space')
       AND s.retired_at IS NULL) AS sites,
   (SELECT count(*) FROM service.service_issue i WHERE i.property_id = ANY(:p)
       AND i.status IN ('open', 'responded')) AS requests,

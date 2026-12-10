@@ -1036,7 +1036,7 @@ SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code, c.id AS
         ORDER BY lower(x.during) DESC LIMIT 1) oc ON true
   LEFT JOIN agreement.agreement a ON a.id = oc.agreement_id
  WHERE s.property_id = ANY(:props) AND inventory.is_rentable(s.space_type)
-   AND s.space_type <> 'amenity' AND s.retired_at IS NULL
+   AND s.space_type NOT IN ('amenity', 'event_space') AND s.retired_at IS NULL
 """.replace("__SITE_KIND__", SITE_KIND)
 
 
@@ -1182,7 +1182,7 @@ def site_detail(request: Request, space_id: uuid.UUID):
                 dict(r)
                 for r in d.rows(
                     "SELECT id, code FROM inventory.space WHERE property_id = :p "
-                    "AND inventory.is_rentable(space_type) AND space_type <> 'amenity' "
+                    "AND inventory.is_rentable(space_type) AND space_type NOT IN ('amenity', 'event_space') "
                     "AND retired_at IS NULL",
                     p=prop["id"],
                 )

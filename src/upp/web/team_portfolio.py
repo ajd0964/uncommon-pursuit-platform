@@ -542,7 +542,7 @@ UNION ALL
         || s.code, e.shortcode, '/team/sites/' || s.id
    FROM inventory.space s JOIN entity.entity e ON e.id = s.property_id
   WHERE s.property_id = ANY(:p) AND inventory.is_rentable(s.space_type)
-    AND s.space_type <> 'amenity' AND s.retired_at IS NULL
+    AND s.space_type NOT IN ('amenity', 'event_space') AND s.retired_at IS NULL
     AND (s.code ILIKE :q OR ('home site ' || s.code) ILIKE :q OR coalesce(s.name, '') ILIKE :q)
   ORDER BY s.code LIMIT 25)
 UNION ALL
