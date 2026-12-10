@@ -230,7 +230,7 @@ def _home_values(d, form: dict) -> dict:
 
 
 def _form_page(request, d, *, home=None, problem=None, f=None, status=200, site=None):
-    prop = _prop(d)
+    _prop(d)  # a property is chosen first
     resp = page(
         request,
         "team/home_form.html",

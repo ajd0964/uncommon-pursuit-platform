@@ -252,7 +252,8 @@ def assets_page(request: Request, show: str = "all", q: str = ""):
         )
         sites = d.rows(
             "SELECT id, code FROM inventory.space WHERE property_id = ANY(:p) "
-            "AND inventory.is_rentable(space_type) AND space_type NOT IN ('amenity', 'event_space') "
+            "AND inventory.is_rentable(space_type) AND space_type NOT IN ('amenity', "
+            "'event_space') "
             "AND retired_at IS NULL ORDER BY code",
             p=d.team_properties,
         )

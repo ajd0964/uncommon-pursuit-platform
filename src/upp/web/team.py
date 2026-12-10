@@ -227,7 +227,8 @@ def nav_counts(d: Door) -> dict:
 
 RESIDENTS_SQL = """
 SELECT a.id, a.reference, a.status, a.property_id, a.activated_at,
-       coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)), ' & '
+       coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name,
+           p.family_name)), ' & '
                                    ORDER BY ap.id)
                    FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id
                   WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names,
@@ -307,7 +308,8 @@ def today(request: Request):
         requests = d.rows(
             "SELECT i.id, i.summary, i.category, i.status, i.response_due, i.resolution_due, "
             "c.response_late, c.resolution_late, i.agreement_id, "
-            "(SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM identity.party p "
+            "(SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) "
+            "FROM identity.party p "
             " WHERE p.id = i.party_id) AS who, "
             "(SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
             " ON sp.id = s.space_id WHERE s.agreement_id = i.agreement_id LIMIT 1) AS site "
@@ -323,7 +325,8 @@ def today(request: Request):
         )
         welcome = d.rows(
             "SELECT a.id, a.activated_at, "
-            "(SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)), ' & ') FROM "
+            "(SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)), ' & ') FROM "
             " agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
             " WHERE ap.agreement_id = a.id AND ap.role = 'lessee') AS names, "
             "(SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
@@ -452,7 +455,8 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
         a = _agreement_or_404(d, agreement_id)
         version = d.row("SELECT * FROM agreement.current_version(:a)", a=agreement_id)
         signers = d.rows(
-            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS name, s.signed_at, "
+            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)) AS name, s.signed_at, "
             "s.method FROM agreement.agreement_party ap JOIN identity.party p "
             "ON p.id = ap.party_id LEFT JOIN agreement.signature s ON s.party_id = p.id "
             "AND s.term_version_id = :v WHERE ap.agreement_id = :a AND ap.role = 'lessee' "
@@ -696,7 +700,8 @@ def _summary(words: str) -> str:
 
 REQUEST_SQL = """
 SELECT i.*, c.response_late, c.resolution_late, cat.name AS category_name,
-       (SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM identity.party p
+       (SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM
+           identity.party p
          WHERE p.id = i.party_id) AS who,
        (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
            ON sp.id = s.space_id WHERE s.agreement_id = i.agreement_id LIMIT 1) AS site
@@ -710,9 +715,11 @@ SERVICE_SQL = """
 SELECT i.id, i.summary, i.status::text AS status, i.category, cat.name AS category_name,
        i.reported_at, i.response_due, i.responded_at, i.resolution_due, i.resolved_at,
        c.response_late, c.resolution_late, i.property_id, e.shortcode,
-       (SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM identity.party p
+       (SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM
+           identity.party p
          WHERE p.id = i.party_id) AS who,
-       (SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM identity.party p
+       (SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) FROM
+           identity.party p
          WHERE p.id = i.assigned_to) AS assigned,
        (SELECT sp.code FROM inventory.space sp WHERE sp.id = i.space_id) AS space,
        (SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp
@@ -871,7 +878,8 @@ def request_detail(request: Request, issue_id: uuid.UUID):
         if i is None:
             raise HTTPException(404, "No such request at your community.")
         events = d.rows(
-            "SELECT e.kind, e.note, e.at, coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS who "
+            "SELECT e.kind, e.note, e.at, coalesce(p.organization_name, concat_ws(' ', "
+            "p.given_name, p.family_name)) AS who "
             "FROM service.issue_event e LEFT JOIN identity.party p ON p.id = e.by_party "
             "WHERE e.issue_id = :i ORDER BY e.at",
             i=issue_id,
@@ -1090,7 +1098,8 @@ def sign_in_access_for(d: Door, parties: list) -> list[dict]:
     return [
         dict(r)
         for r in d.rows(
-            "SELECT ua.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS name, ua.disabled_at, "
+            "SELECT ua.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)) AS name, ua.disabled_at, "
             "coalesce(ua.locked_until > now(), false) AS locked FROM identity.user_account ua "
             "JOIN identity.party p ON p.id = ua.party_id WHERE ua.party_id = ANY(:ps) "
             "ORDER BY p.family_name, p.given_name",

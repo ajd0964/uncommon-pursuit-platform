@@ -1,0 +1,57 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}New Lease{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/residents', 'Residents'), (None, 'New Lease')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Leasing</p>
+    <h1 class="serif">New Lease</h1>
+    <p class="facts-line"><span>A vacant unit, the people on the lease, the term and the charges. It is saved as a draft for review and signature.</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="/team/households">
+    {% include "team/_csrf.html" %}
+    <p class="form-rule">The Unit And The Lease</p>
+    {{ ui.select('Unit', 'space_id', units, f.space_id, blank='Choose a vacant unit', hint='Only units with no one on them from today on') }}
+    {{ ui.select('Kind of lease', 'lease_type', lease_types, f.lease_type or (lease_types[0][0] if lease_types else '')) }}
+
+    {% for i in lessee_slots %}
+    <p class="form-rule">{{ 'On The Lease' if i == 0 else 'Also On The Lease' }}{% if i > 0 %} <span class="muted">(optional)</span>{% endif %}</p>
+    {{ ui.select('Who', 'lessee_' ~ i ~ '_kind', party_kinds, f['lessee_' ~ i ~ '_kind'] or 'person') }}
+    {{ ui.input('First name', 'lessee_' ~ i ~ '_given', f['lessee_' ~ i ~ '_given'], attrs='autocomplete="off"') }}
+    {{ ui.input('Last name', 'lessee_' ~ i ~ '_family', f['lessee_' ~ i ~ '_family'], attrs='autocomplete="off"') }}
+    {{ ui.input('Or the company name', 'lessee_' ~ i ~ '_org', f['lessee_' ~ i ~ '_org'], hint='When the lease is held by a company') }}
+    {{ ui.input('Email', 'lessee_' ~ i ~ '_email', f['lessee_' ~ i ~ '_email'], type='email') }}
+    {{ ui.input('Phone', 'lessee_' ~ i ~ '_phone', f['lessee_' ~ i ~ '_phone'], type='tel') }}
+    {% endfor %}
+
+    <p class="form-rule">Others Living There <span class="muted">(optional)</span></p>
+    {% for i in occupant_slots %}
+    {{ ui.input('First name', 'occupant_' ~ i ~ '_given', f['occupant_' ~ i ~ '_given'], attrs='autocomplete="off"') }}
+    {{ ui.input('Last name', 'occupant_' ~ i ~ '_family', f['occupant_' ~ i ~ '_family'], attrs='autocomplete="off"') }}
+    {% endfor %}
+
+    <p class="form-rule">Term</p>
+    {{ ui.input('First day', 'starts_on', f.starts_on or today, type='date', required=True) }}
+    {{ ui.select('Term', 'term', terms, f.term or '12') }}
+    {{ ui.input('Last day', 'ends_on', f.ends_on, type='date', hint='Only when the term ends on a date you give') }}
+    {{ ui.select('Notice to leave', 'notice_days', notice, f.notice_days or '30') }}
+
+    <p class="form-rule">Rent And Deposit</p>
+    {{ ui.input('Monthly rent', 'rent', f.rent, attrs='inputmode="decimal"', required=True) }}
+    {{ ui.select('Due on', 'due_day', due_days, f.due_day or '1') }}
+    {{ ui.input('Security deposit', 'deposit', f.deposit, attrs='inputmode="decimal"', hint='Held in trust when received') }}
+
+    <p class="form-rule">Other Monthly Charges <span class="muted">(optional)</span></p>
+    {% for i in charge_slots %}
+    {{ ui.select('Charge', 'charge_' ~ i ~ '_code', charge_codes, f['charge_' ~ i ~ '_code'], blank='None') }}
+    {{ ui.input('Amount', 'charge_' ~ i ~ '_amount', f['charge_' ~ i ~ '_amount'], attrs='inputmode="decimal"') }}
+    {{ ui.select('Bills to', 'charge_' ~ i ~ '_account', accounts, f['charge_' ~ i ~ '_account'], blank='The lease\'s rent account') }}
+    {% endfor %}
+    {{ ui.submit('Draft Lease', '/team/residents') }}
+  </form>
+</section>
+{% endblock %}

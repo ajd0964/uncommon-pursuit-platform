@@ -1221,7 +1221,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/entities", "admin.entities"),
     (r"^/team/prospects", "leasing.prospects"),
     (r"^/team/stays", "leasing.reservations"),
-    (r"^/team/households/new", "leasing.leases"),
+    (r"^/team/households(/new)?$", "leasing.leases"),
     (r"^/team/sites", "units.sites"),
     (r"^/team/assets/equipment/[^/]+/(plans|reading)", "service.preventive"),
     (r"^/team/assets", "units.equipment"),

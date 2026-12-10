@@ -1,7 +1,7 @@
 {% extends "team/base.html" %}
 {% block title %}Residents{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Residents</h1><p class="sub">{{ rows|length }} {{ 'person' if rows|length == 1 else 'households' }}{% if show == 'owing' %} with an open balance{% elif show == 'waiting' %} waiting on a lease{% elif show == 'past' %}, past and away{% endif %}</p></div></header>
+<header class="head"><div><h1>Residents</h1><p class="sub">{{ rows|length }} {{ 'person' if rows|length == 1 else 'households' }}{% if show == 'owing' %} with an open balance{% elif show == 'waiting' %} waiting on a lease{% elif show == 'past' %}, past and away{% endif %}</p></div>{% if me.can('leasing.leases', 'A') %}<p class="actions"><a class="btn small" href="/team/households/new">New Lease</a></p>{% endif %}</header>
 
 <form method="get" action="/team/residents" class="filterbar" role="search">
   <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, home site or lease" autocomplete="off"></label>

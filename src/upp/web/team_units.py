@@ -152,7 +152,7 @@ class _Form(dict):
     """A posted form that keeps every value of a repeated field (the occupancy modes)."""
 
     def __init__(self, raw):
-        super().__init__({k: raw.get(k) for k in raw.keys()})
+        super().__init__({k: raw.get(k) for k in raw})
         self._multi = raw
 
     def getlist(self, key):

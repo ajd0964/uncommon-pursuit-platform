@@ -239,7 +239,8 @@ def _community(d: Door, prop: dict) -> dict:
         p=prop["id"],
     )
     team = d.rows(
-        "SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS name, lower(r.valid) AS since "
+        "SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS "
+        "name, lower(r.valid) AS since "
         "FROM identity.party_role r JOIN identity.party p ON p.id = r.party_id "
         "WHERE r.entity_id = :p AND r.role = 'team_member' AND r.valid @> now() "
         "ORDER BY lower(r.valid)",
@@ -1072,7 +1073,8 @@ SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code, c.id AS
        (SELECT pa.code FROM inventory.space pa WHERE pa.id = s.parent_id) AS parent_code,
        oc.agreement_id, oc.lower_at,
        a.status, a.reference,
-       coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)), ' & '
+       coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name,
+           p.family_name)), ' & '
                                    ORDER BY ap.id)
                    FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id
                   WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names,
@@ -1193,7 +1195,8 @@ def site_detail(request: Request, space_id: uuid.UUID):
         home = None
         if s["home_id"]:
             home = d.row(
-                "SELECT h.*, hp.valid, coalesce(coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)), "
+                "SELECT h.*, hp.valid, coalesce(coalesce(p.organization_name, concat_ws(' ', "
+                "p.given_name, p.family_name)), "
                 "e.display_name, e.legal_name) AS owner FROM inventory.home h "
                 "JOIN inventory.home_placement hp ON hp.home_id = h.id AND hp.lot_id = :s "
                 "AND hp.valid @> current_date "
@@ -1220,7 +1223,8 @@ def site_detail(request: Request, space_id: uuid.UUID):
         history = d.rows(
             "SELECT oc.agreement_id, lower(oc.during) AS from_at, upper(oc.during) AS to_at, "
             "oc.released_at, oc.reason::text AS reason, a.reference, a.status, "
-            "coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)), ' & ') "
+            "coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', "
+            "p.given_name, p.family_name)), ' & ') "
             " FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
             " WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names "
             "FROM inventory.occupancy_claim oc LEFT JOIN agreement.agreement a "
@@ -1238,7 +1242,8 @@ def site_detail(request: Request, space_id: uuid.UUID):
                 dict(r)
                 for r in d.rows(
                     "SELECT id, code FROM inventory.space WHERE property_id = :p "
-                    "AND inventory.is_rentable(space_type) AND space_type NOT IN ('amenity', 'event_space') "
+                    "AND inventory.is_rentable(space_type) AND space_type NOT IN ('amenity', "
+                    "'event_space') "
                     "AND retired_at IS NULL",
                     p=prop["id"],
                 )
@@ -1370,7 +1375,8 @@ def lease_detail(request: Request, agreement_id: uuid.UUID):
         )
         current = versions[0] if versions else None
         signers = d.rows(
-            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS name, "
+            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)) AS name, "
             "lower(ap.valid) AS since, s.signed_at, s.method FROM agreement.agreement_party ap "
             "JOIN identity.party p ON p.id = ap.party_id LEFT JOIN agreement.signature s "
             "ON s.party_id = p.id AND s.term_version_id = :v "
@@ -1479,7 +1485,8 @@ def household(d: Door, agreement_id: uuid.UUID) -> list[dict]:
     people = [
         dict(r)
         for r in d.rows(
-            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS name, "
+            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)) AS name, "
             "p.preferred_name, ap.role::text AS role, lower(ap.valid) AS since "
             "FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
             "WHERE ap.agreement_id = :a AND (upper_inf(ap.valid) OR upper(ap.valid) > "

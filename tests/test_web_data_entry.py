@@ -246,3 +246,135 @@ def test_a_home_is_added_placed_measured_finished_and_moved(world):
     edit = team.get(f"{url}/edit")
     assert edit.status_code == 200 and 'value="28" selected' in edit.text
     assert team.get(f"{url}/more").status_code == 200
+
+
+def _vacant_site(world):
+    return q(
+        world,
+        "SELECT s.id FROM inventory.space s WHERE s.space_type = 'lot' AND s.retired_at IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM inventory.occupancy_claim oc WHERE oc.space_id = s.id "
+        "AND oc.released_at IS NULL AND (upper_inf(oc.during) OR upper(oc.during) > now())) "
+        "ORDER BY s.code LIMIT 1",
+    )
+
+
+def test_a_lease_is_drafted_on_a_vacant_site_and_its_people_and_charges_edited(world):
+    team = client(world, TEAM)
+    site = _vacant_site(world)
+    assert site is not None
+    page = team.get(f"/team/households/new?space={site}")
+    assert page.status_code == 200, page.text
+    assert f'value="{site}" selected' in page.text
+    form = {
+        "space_id": str(site),
+        "lease_type": "lot_lease",
+        "lessee_0_kind": "person",
+        "lessee_0_given": "Avery",
+        "lessee_0_family": "Testlessee",
+        "lessee_0_email": "avery@example.test",
+        "lessee_0_phone": "555-0100",
+        "occupant_0_given": "Rowan",
+        "occupant_0_family": "Testlessee",
+        "starts_on": "2027-01-01",
+        "term": "12",
+        "notice_days": "30",
+        "rent": "650",
+        "due_day": "1",
+        "deposit": "5000",
+        "charge_0_code": "water",
+        "charge_0_amount": "45",
+    }
+    # Michigan caps a deposit at one and a half months' rent.
+    r = post(team, "/team/households/new", "/team/households", form)
+    assert r.status_code == 422
+    assert "months' rent" in text_of(r.text).replace("&#39;", "'")
+    r = post(team, "/team/households/new", "/team/households", {**form, "deposit": "650"})
+    assert r.status_code == 303, text_of(r.text)[:2000]
+    aid = r.headers["location"].split("/")[3].split("?")[0]
+    assert q(world, "SELECT status::text FROM agreement.agreement WHERE id = :a", a=aid) == "draft"
+    assert (
+        q(
+            world,
+            "SELECT upper(term) FROM agreement.term_version WHERE agreement_id = :a",
+            a=aid,
+        ).isoformat()
+        == "2028-01-01"
+    )
+    charges = dict(
+        (
+            q(
+                world,
+                "SELECT string_agg(code || '=' || ledger_account, ';' ORDER BY code) FROM "
+                "agreement.charge_schedule WHERE agreement_id = :a",
+                a=aid,
+            )
+        )
+        .replace("=", ";")
+        .split(";")[i : i + 2]
+        for i in range(0, 6, 2)
+    )
+    assert charges == {
+        "lot_rent": "Lot rent",
+        "water": "Lot rent",
+        "security_deposit": "Security deposits held",
+    }
+
+    # People: the occupant's name is corrected and a guarantor added.
+    people = team.get(f"/team/residents/{aid}/people")
+    assert people.status_code == 200
+    occupant = q(
+        world,
+        "SELECT p.id FROM agreement.agreement_party ap JOIN identity.party p ON p.id = "
+        "ap.party_id WHERE ap.agreement_id = :a AND ap.role = 'occupant'",
+        a=aid,
+    )
+    r = post(
+        team,
+        f"/team/residents/{aid}/people",
+        f"/team/residents/{aid}/people/{occupant}",
+        {"given": "Rowen", "family": "Testlessee", "phone": "555-0101"},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert q(world, "SELECT given_name FROM identity.party WHERE id = :p", p=occupant) == "Rowen"
+    r = post(
+        team,
+        f"/team/residents/{aid}/people",
+        f"/team/residents/{aid}/people",
+        {"role": "guarantor", "new_0_given": "Sam", "new_0_family": "Backer"},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+
+    # Terms: the draft moves a month and the water charge changes in place.
+    terms = team.get(f"/team/residents/{aid}/lease/terms")
+    assert terms.status_code == 200
+    r = post(
+        team,
+        f"/team/residents/{aid}/lease/terms",
+        f"/team/residents/{aid}/lease/terms",
+        {"starts_on": "2027-02-01", "last_day": "2028-01-31", "notice_days": "60"},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    water = q(
+        world,
+        "SELECT id FROM agreement.charge_schedule WHERE agreement_id = :a AND code = 'water'",
+        a=aid,
+    )
+    r = post(
+        team,
+        f"/team/residents/{aid}/lease/terms",
+        f"/team/residents/{aid}/lease/charges/{water}",
+        {"amount": "50", "due_day": "1"},
+    )
+    assert r.status_code == 303, text_of(r.text)[:1500]
+    assert (
+        str(q(world, "SELECT amount FROM agreement.charge_schedule WHERE id = :i", i=water))
+        == "50.00"
+    )
+    assert (
+        q(
+            world, "SELECT lower(effective) FROM agreement.charge_schedule WHERE id = :i", i=water
+        ).isoformat()
+        == "2027-02-01"
+    )
+    # The unit is no longer offered for a new lease.
+    assert str(site) not in team.get("/team/households/new").text
