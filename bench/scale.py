@@ -46,10 +46,11 @@ NIGHT = date(2026, 12, 1)
 
 # Targets: a ruling held for the owner's veto (decision 0070).
 TARGETS = {
-    "rent_run_minutes": 60.0,  # every monthly line in the portfolio, start to finish
-    "night_audit_minutes": 30.0,  # every room in house, every hotel
-    "close_property_seconds": 60.0,  # one property's month-end agent tasks
-    "page_p95_ms": 1500.0,  # any team console page, portfolio scope
+    "rent_run_minutes": 30.0,  # every monthly line in the portfolio, start to finish
+    "night_audit_minutes": 15.0,  # every room in house, every hotel
+    "close_property_seconds": 10.0,  # one property's month-end agent tasks
+    "page_one_community_ms": 1500.0,  # any team console page, one community
+    "page_portfolio_ms": 3000.0,  # any team console page, portfolio scope
 }
 
 

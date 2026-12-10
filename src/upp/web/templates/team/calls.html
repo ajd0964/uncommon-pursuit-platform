@@ -29,7 +29,7 @@
 <section class="pcard flat">
   <header><h2>Call Log</h2><span class="mini">{{ rows|length }} shown · {{ recorded }} recorded · {{ heard }} transcribed · newest first</span></header>
   {% if rows %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">When</th><th data-sort="text">With</th><th data-sort="text">Record</th><th>Direction</th><th class="r" data-sort="num">Length</th><th>Recording</th><th class="hp">What Was Said</th></tr></thead>
     <tbody>

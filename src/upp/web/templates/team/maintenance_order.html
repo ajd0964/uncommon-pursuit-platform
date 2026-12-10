@@ -31,7 +31,7 @@
 <div class="stack-lg">
 <section class="pcard flat">
   <header><h2>Lines</h2><span class="mini">{{ lines|length }} · {{ (lines|sum(attribute='amount'))|money }}</span></header>
-  <div class="tscroll"><table class="t">
+  <div class="tscroll" tabindex="0"><table class="t">
     <thead><tr><th>#</th><th>Item</th><th class="hp">Into</th><th class="r">Ordered</th><th class="r">Received</th><th class="r">Cost Each</th><th class="r">Amount</th></tr></thead>
     <tbody>
     {% for l in lines %}
@@ -61,7 +61,7 @@
 {% if o.status in ('ordered', 'received', 'closed') %}
 <section class="pcard" id="invoice">
   <header><h2>Vendor Invoices</h2><span class="mini">Matched three ways: ordered, received, invoiced · sent to accounting the day it is entered</span></header>
-  {% if invoices %}<div class="tscroll"><table class="t">
+  {% if invoices %}<div class="tscroll" tabindex="0"><table class="t">
     <thead><tr><th>Invoice</th><th>Dated</th><th class="r">Amount</th><th class="r">Received</th><th class="r">Difference</th><th>Match</th></tr></thead>
     <tbody>{% for v in invoices %}
       <tr><td>{{ v.invoice_number }}</td><td>{{ v.invoice_date|day('short') }}</td><td class="r">{{ v.amount|money }}</td><td class="r">{{ v.received_value|money }}</td><td class="r">{{ v.variance|money if v.variance else '' }}</td>

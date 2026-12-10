@@ -48,7 +48,7 @@
 <section class="pcard flat">
   <header><h2>Sent</h2><span class="mini">Newest first</span></header>
   {% if history %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">When</th><th data-sort="text">To</th><th>By</th><th class="hp">About</th><th>Message</th><th class="r" data-sort="num">People</th><th class="r hp" data-sort="num">Sent</th><th class="r hp" data-sort="num">Not sent</th></tr></thead>
     <tbody>{% for b in history %}<tr>

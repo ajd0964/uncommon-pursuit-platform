@@ -282,7 +282,7 @@ FEATURES: tuple[Feature, ...] = (
         "F04.05",
         "partial",
         "VAE",
-        route="/team/renewals",
+        route="",
     ),
     _f(
         "leasing.moves",
@@ -603,7 +603,7 @@ FEATURES: tuple[Feature, ...] = (
         "partial",
         "VAED",
         "posts the reversing entry",
-        "/team/ledger/entries",
+        "",
     ),
     _f(
         "acct.trial_balance",
@@ -625,7 +625,7 @@ FEATURES: tuple[Feature, ...] = (
         "F05.06",
         "partial",
         "VAE",
-        route="/team/bank-reconciliation",
+        route="",
     ),
     _f(
         "acct.payables",
@@ -658,7 +658,7 @@ FEATURES: tuple[Feature, ...] = (
         "F05.07 F07.01",
         "live",
         "VAE",
-        route="/team/payables/vendors",
+        route="",
     ),
     _f(
         "acct.budgets",
@@ -793,7 +793,7 @@ FEATURES: tuple[Feature, ...] = (
         "F01.13",
         "live",
         "V",
-        route="/team/activity",
+        route="",
     ),
     # AI (decision 0054): every AI draft waits here for a named person; nothing is sent,
     # posted, paid or recorded on AI's word (D16 §03 Question 1, D24 §11).
@@ -828,7 +828,7 @@ FEATURES: tuple[Feature, ...] = (
         "partial",
         "VAED",
         "ends the assignment on a date",
-        "/team/admin/people",
+        "",
     ),
     # The team copilot (decision 0058): the brief before an interaction, read from the
     # household's own record (D04 §03). Add asks for a brief; it is read, never kept on the
@@ -963,7 +963,7 @@ FEATURES: tuple[Feature, ...] = (
         "F02.08",
         "live",
         "VE",
-        route="/account/reach",
+        route="/account#reach",
     ),
     _f(
         "resident.review",
@@ -1182,6 +1182,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/portfolio", "portfolio.overview"),
     (r"^/team/reports", "insight.reports"),
     (r"^/team/surveys", "insight.surveys"),
+    (r"^/team/survey-responses", "insight.surveys"),
     # Answering a poll the team was asked is open to every team member (decision 0045).
     (r"^/team/polls(?!/answer/)", "insight.polls"),
     (r"^/team/front-desk", "service.frontdesk"),

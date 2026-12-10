@@ -6,6 +6,7 @@ and returns. Synthetic community and vendors; simulated bank and network; no mon
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -425,6 +426,20 @@ def test_void_reverses_an_entered_invoice(world):
     assert account_balance(world, "Vendor payables") == before
 
 
+def test_funding_account_must_be_the_propertys_own_operating_account(world):
+    other = q(
+        world,
+        "SELECT id FROM ledger.bank_account WHERE entity_id <> :p OR purpose <> 'operating' "
+        "LIMIT 1",
+        p=world["prop"],
+    )
+    for wrong in [x for x in (other, uuid.uuid4()) if x is not None]:
+        with pytest.raises(ap.Refused, match="operating account of this property"):
+            ap.set_origination(
+                world["ledger"], property_id=world["prop"], rail="ach", funding_account_id=wrong
+            )
+
+
 def test_network_rail_pays_enrolled_vendors_by_ach_and_others_by_check(world):
     ap.set_origination(
         world["ledger"],
@@ -499,7 +514,12 @@ def test_a_returned_payment_reopens_its_invoices_and_retires_a_closed_account(wo
     ap.mark_paid(world["ledger"], run, on=DAY + timedelta(25))
     pay = q(world, "SELECT id FROM payables.payment WHERE run_id = :r", r=run)
     payables_before = account_balance(world, "Vendor payables")
-    ap.return_payment(world["ledger"], pay, code="R02", on=DAY + timedelta(27))
+    # A payment is returned only through its own payment request (QA 2026-12-09).
+    with pytest.raises(ap.Refused, match="not part of this payment request"):
+        ap.return_payment(
+            world["ledger"], pay, code="R02", on=DAY + timedelta(27), run_id=uuid.uuid4()
+        )
+    ap.return_payment(world["ledger"], pay, code="R02", on=DAY + timedelta(27), run_id=run)
     assert status(world, b) == "entered"
     assert account_balance(world, "Vendor payables") - payables_before == Decimal("-500.00")
     assert (

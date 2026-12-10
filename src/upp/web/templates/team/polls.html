@@ -35,7 +35,7 @@
   <section class="pcard flat">
     <header><h2>Every Poll</h2><span class="mini">Drafts first, then newest</span></header>
     {% if items %}
-    <div class="tscroll">
+    <div class="tscroll" tabindex="0">
     <table class="t">
       <thead><tr><th data-sort="text">Question</th><th class="hp" data-sort="text">Asked</th><th data-sort="text">State</th><th class="r" data-sort="num">Answered</th><th class="r hp" data-sort="num">Rate</th><th class="hp">Leading</th></tr></thead>
       <tbody>{% for x in items %}<tr>

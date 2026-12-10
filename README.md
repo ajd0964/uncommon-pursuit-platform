@@ -68,7 +68,7 @@ To see the doors on synthetic Kingsbrook data (development only):
 createdb upp_demo
 export DATABASE_URL=postgresql+psycopg://upp:upp@localhost:5432/upp_demo
 uv run alembic upgrade head
-uv run python -m upp.web.demo        # prints the sign-ins; password "welcome home"
+uv run python -m upp.web.demo        # prints the sign-ins; password "welcome home to kingsbrook"
 uv run uvicorn upp.web.app:create_app --factory --port 8077
 ```
 

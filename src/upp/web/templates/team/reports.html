@@ -37,7 +37,7 @@
       <a class="btn small" href="/team/reports/{{ rep.key }}.csv{% if month %}?month={{ month.strftime('%Y-%m') }}{% endif %}" download>Export CSV</a>
     </form>
     <div class="tf">File name on export <span class="filename">{{ rep.file }}</span></div>
-    <div class="tscroll">
+    <div class="tscroll" tabindex="0">
     <table class="t num">
       <thead><tr>{% for label, align in rep.columns %}<th{% if align %} class="{{ align }}"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>

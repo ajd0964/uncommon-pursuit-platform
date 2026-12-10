@@ -57,7 +57,7 @@
     <section class="pcard">
       <header><h2>Ledger</h2><span class="mini">Newest first · resident receivable</span><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">{{ 'All %d lines'|format(line_count) if line_count != 1 else 'Statement' }}</a></header>
       {% if recent %}
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t">
         <thead><tr><th>Date</th><th class="hp">Type</th><th>Description</th><th class="hp">Entry</th><th class="r">Charge</th><th class="r">Payment</th><th class="r">Balance</th><th class="hp">By</th></tr></thead>
         <tbody>
@@ -81,7 +81,7 @@
     <section class="pcard" id="service">
       <header><h2>Service</h2><span class="mini">{{ requests|length }} requests</span></header>
       {% if requests %}
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t">
         <thead><tr><th>Subject</th><th class="hp">Category</th><th>Opened</th><th>Clock</th><th>Status</th></tr></thead>
         <tbody>{% for r in requests %}<tr><td class="wrap"><a class="n" href="/team/requests/{{ r.id }}">{{ r.summary }}</a></td><td class="hp">{{ r.category|replace('_', ' ')|capitalize }}</td><td>{{ r.reported_at|day('short') }}</td><td>{% if r.response_late %}<span class="pill urgent">Late</span>{% elif r.responded_at %}<span class="pill ok">On time</span>{% elif r.response_due %}<span class="pill">Running</span>{% else %}<span class="mini">No clock</span>{% endif %}</td><td>{{ r.status|replace('_', ' ')|capitalize }}</td></tr>{% endfor %}</tbody>

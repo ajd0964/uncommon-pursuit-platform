@@ -19,7 +19,7 @@
     <section class="pcard" id="pm">
       <header><h2>Preventive Maintenance</h2><span class="mini">{{ pm_done.done }} done{% if pm_done.last %} · last {{ pm_done.last|day('short') }}{% endif %}{% if pm_done.overdue %} · <b>{{ pm_done.overdue }} overdue</b>{% endif %}</span></header>
       {% if plans %}
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t"><thead><tr><th>Work</th><th>How Often</th><th>Due</th><th>State</th><th class="hp">Who</th><th></th></tr></thead><tbody>
       {% for r in plans %}<tr><td class="wrap">{% if r.open_issue %}<a class="n" href="/team/requests/{{ r.open_issue }}">{{ r.template }}</a>{% else %}{{ r.template }}{% endif %}</td><td>{{ r.every_words }}</td>
         <td>{% if r.due_on %}{{ r.due_on|day('short') }}{% elif r.next_meter is not none %}At {{ '{:,.0f}'.format(r.next_meter) }} {{ r.meter_unit }}{% else %}<span class="mini">After a reading</span>{% endif %}</td>

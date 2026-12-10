@@ -48,7 +48,7 @@
 <section class="pcard flat">
   <header><h2>Invoices</h2><span class="mini">{{ bills|length }} shown · by due date</span></header>
   {% if bills %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Vendor</th><th data-sort="text">Invoice</th><th class="hp">Property</th><th data-sort="text">Dated</th><th data-sort="text">Due</th><th class="r" data-sort="num">Amount</th><th data-sort="text">Stage</th></tr></thead>
     <tbody>

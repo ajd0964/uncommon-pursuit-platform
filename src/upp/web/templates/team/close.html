@@ -20,7 +20,7 @@
 
 <section class="pcard flat">
   <header><h2>Periods</h2><span class="mini">Open · Soft Closed (close adjustments only) · Locked (nothing posts)</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr>{% for p in periods|reverse %}<th class="r">{{ p.month.strftime('%b %y') }}</th>{% endfor %}</tr></thead>
     <tbody><tr>{% for p in periods|reverse %}<td class="r"><span class="pill {{ pstate[p.state] }}">{{ words[p.state] }}</span></td>{% endfor %}</tr></tbody>
@@ -31,7 +31,7 @@
 <section class="pcard flat">
   <header><h2>Closes</h2><span class="mini">Agents prepare · a person signs off each task · a person certifies and locks</span></header>
   {% if runs %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Entity</th><th data-sort="text">Close</th><th data-sort="text">Period</th><th data-sort="text">Books</th><th class="r" data-sort="num">Signed Off</th><th class="r" data-sort="num">For Review</th><th class="r" data-sort="num">Exceptions</th><th data-sort="text">Next Due</th><th data-sort="text">State</th></tr></thead>
     <tbody>

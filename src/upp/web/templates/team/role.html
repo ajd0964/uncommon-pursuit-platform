@@ -17,7 +17,7 @@
   <div class="colstack">
     <section class="pcard">
       <header><h2>Permissions</h2><span class="mini">Enable switches a feature on or off and keeps its rights. Delete retires, withdraws, cancels or reverses; nothing is erased.</span></header>
-      <div class="tscroll"><table class="t compact perm">
+      <div class="tscroll" tabindex="0"><table class="t compact perm">
         <thead><tr><th>Feature</th><th class="c">Enable</th>{% for x in 'VAED' %}<th class="c">{{ right_words[x] }}</th>{% endfor %}<th>Status</th><th class="hp">Register</th><th class="hp">Delete Means</th></tr></thead>
         <tbody>
         {% for mod, feats in modules %}

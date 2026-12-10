@@ -20,7 +20,7 @@
 
 <section class="pcard flat">
   <header><h2>Lines</h2><span class="mini">{{ lines|length }} in the file</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Reference</th><th data-sort="text">Kind</th><th class="r" data-sort="num">Amount</th><th class="r" data-sort="num">Fee</th><th data-sort="text">Home Site</th><th>Card</th><th data-sort="text">Result</th></tr></thead>
     <tbody>{% for l in lines %}<tr>

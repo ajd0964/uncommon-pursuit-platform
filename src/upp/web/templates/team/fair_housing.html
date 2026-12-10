@@ -24,7 +24,7 @@
 <section class="pcard flat" id="requests">
   <header><h2>Reasonable Accommodation Log</h2><span class="mini">Oldest response date first · never a diagnosis</span></header>
   {% if reqs %}
-  <div class="tscroll"><table class="t compact sortable">
+  <div class="tscroll" tabindex="0"><table class="t compact sortable">
     <thead><tr><th>Received</th><th>Person</th><th>Site</th><th>Asked For</th><th>How</th><th>Respond By</th><th>Status</th></tr></thead>
     <tbody>{% for r in reqs %}<tr>
       <td data-v="{{ r.received_at.isoformat() }}">{{ r.received_at|day('short') }}</td>
@@ -42,7 +42,7 @@
 <section class="pcard flat" id="animals">
   <header><h2>Animals in Homes</h2><span class="mini">Assistance animals carry no pet rent, fee, deposit or breed rule (D17; D22)</span></header>
   {% if animals %}
-  <div class="tscroll"><table class="t compact sortable">
+  <div class="tscroll" tabindex="0"><table class="t compact sortable">
     <thead><tr><th>Site</th><th>Name</th><th>Animal</th><th>Kind</th><th class="r">Monthly</th><th class="r">Deposit</th><th></th></tr></thead>
     <tbody>{% for a in animals %}<tr><td>{{ a.site or '' }}</td><td>{{ a.name }}</td><td>{{ a.species }}{% if a.description %} · <span class="mini">{{ a.description }}</span>{% endif %}</td>
       <td>{% if a.kind == 'assistance' %}<span class="pill ok">Assistance animal</span>{% else %}Pet{% endif %}</td>
@@ -76,7 +76,7 @@
 <section class="pcard flat" id="wording">
   <header><h2>Wording Held and Flagged</h2><span class="mini">Broadcasts, messages, the Digest, surveys, polls, amenities and the community description</span></header>
   {% if held %}
-  <div class="tscroll"><table class="t compact">
+  <div class="tscroll" tabindex="0"><table class="t compact">
     <thead><tr><th>When</th><th>Where</th><th>Outcome</th><th>Words</th><th>Why</th><th>By</th></tr></thead>
     <tbody>{% for w in held %}<tr><td>{{ w.checked_at|day('short') }}</td><td>{{ w.surface|capitalize }}</td><td>{% if w.outcome == 'held' %}<span class="pill attn">Held</span>{% else %}<span class="pill">Flagged</span>{% endif %}</td>
       <td class="mini">{{ w.excerpt|truncate(160) }}</td><td class="mini">{% for f in w.findings %}<b>“{{ f.matched }}”</b> {{ f.why }} <i>{{ f.instead }}</i>{% if not loop.last %}<br>{% endif %}{% endfor %}</td><td class="mini">{{ w.checked_by or '' }}</td></tr>{% endfor %}</tbody>
@@ -88,7 +88,7 @@
   <header><h2>Protected Class Registry</h2><span class="mini">Federal, state and local, each with its source (D17 S-17){% if registry.pending %} · {{ registry.pending }} awaiting counsel's review{% endif %}</span></header>
   {% for g in registry.gaps %}<p class="pbody mini"><span class="pill attn">Open</span> {{ g }}</p>{% endfor %}
   {% for f in registry.found %}<p class="pbody mini">{{ f }}</p>{% endfor %}
-  <div class="tscroll"><table class="t compact">
+  <div class="tscroll" tabindex="0"><table class="t compact">
     <thead><tr><th>Protected class</th><th>Level</th><th>Applies</th><th>Source</th><th>Read</th><th>Status</th></tr></thead>
     <tbody>{% for r in registry.rows %}<tr><td>{{ r.protected_class }}</td><td>{{ r.level|capitalize }}{% if r.level in ('county', 'municipal') %} · {{ r.place.split('/', 1)[1] }}{% endif %}</td><td class="mini">{{ r.applies_when or 'Every home' }}</td>
       <td class="mini">{% if r.source_url %}<a href="{{ r.source_url }}" rel="noopener">{{ r.source_citation }}</a>{% else %}{{ r.source_citation }}{% endif %}</td><td class="mini">{{ r.verified_on|day('short') }}</td>
@@ -173,7 +173,7 @@
 <section class="pcard flat" id="training">
   <header><h2>Annual Training</h2><span class="mini">At hire, then every year (D02)</span></header>
   {% if training %}
-  <div class="tscroll"><table class="t compact sortable">
+  <div class="tscroll" tabindex="0"><table class="t compact sortable">
     <thead><tr><th>Team member</th><th>Last trained</th><th>Due</th></tr></thead>
     <tbody>{% for t in training %}<tr><td>{{ t.name }}</td><td>{{ t.last_on|day('short') if t.last_on else 'Not on file' }}</td><td>{% if t.current %}{{ t.due_on|day('short') }}{% else %}<span class="pill attn">Due</span>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>

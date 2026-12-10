@@ -26,7 +26,7 @@
 
 <section class="pcard flat">
   <header><h2>Comp Set</h2><span class="mini">Latest reading of each; stale readings are shown and left out of the market</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Property</th><th class="hp" data-sort="text">Operator</th><th class="r" data-sort="num">Miles</th><th class="r hp" data-sort="num">Sites</th><th class="r hp" data-sort="num">Built</th><th class="r" data-sort="num">Rent</th><th class="r" data-sort="num">Our gap</th><th class="r" data-sort="num">Occupancy</th><th data-sort="text">Observed</th><th class="hp">Source</th><th></th></tr></thead>
     <tbody>
@@ -116,7 +116,7 @@
   <section class="pcard flat">
     <header><h2>Recent Readings</h2><span class="mini">Newest first; readings are never changed, a new one is added</span></header>
     {% if recent %}
-    <div class="tscroll">
+    <div class="tscroll" tabindex="0">
     <table class="t compact">
       <thead><tr><th>Observed</th><th>Comp</th><th class="r">Rent</th><th class="r">Occupancy</th><th class="hp">Source</th></tr></thead>
       <tbody>{% for r in recent %}<tr><td>{{ r.observed_on|day('short') }}</td><td>{{ r.name }}</td><td class="r num">{{ r.rent|money if r.rent is not none else '' }}</td><td class="r">{{ pct(r.occupancy_pct) if r.occupancy_pct is not none else '' }}</td><td class="hp">{{ source_words[r.source] }}{% if r.source_note %} <span class="mini">{{ r.source_note }}</span>{% endif %}</td></tr>{% endfor %}</tbody>

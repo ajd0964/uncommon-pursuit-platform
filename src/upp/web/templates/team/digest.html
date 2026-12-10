@@ -50,7 +50,7 @@
   </section>
   <section class="pcard flat">
     <header><h2>The Last 30 Evenings</h2><span class="mini">Newest first</span></header>
-    <div class="tscroll"><table class="t compact sortable">
+    <div class="tscroll" tabindex="0"><table class="t compact sortable">
       <thead><tr><th>For</th><th>Status</th><th class="r">Entries</th><th class="r">Reached</th><th>Sent</th><th>By</th></tr></thead>
       <tbody>{% for h in hist %}<tr><td>{{ h.day.strftime('%a') }} {{ h.day|day('short') }}</td><td>{% if h.sent %}<span class="pill ok">Sent</span>{% elif h.missed %}<span class="pill urgent">Missed</span>{% else %}<span class="mini">Not yet due</span>{% endif %}</td><td class="r num">{{ h.entries or '' }}</td><td class="r num">{{ h.reached or '' }}</td><td>{% if h.sent_at %}{{ h.sent_at|clock(tz) }}{% endif %}</td><td>{{ h.by or '' }}</td></tr>{% endfor %}</tbody>
     </table></div>

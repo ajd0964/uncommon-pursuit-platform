@@ -41,7 +41,7 @@
     <section class="pcard flat" id="calendar">
       <header><h2>Calendar</h2><span class="mini">Week of {{ first|day('short') }} · every unit</span><span class="sp"></span>
         <nav class="vs inhead" aria-label="Week"><a href="/team/amenities/{{ a.id }}?week={{ prev_week.isoformat() }}#calendar">Previous</a><a href="/team/amenities/{{ a.id }}#calendar" {% if first <= today < next_week %}aria-current="true"{% endif %}>This Week</a><a href="/team/amenities/{{ a.id }}?week={{ next_week.isoformat() }}#calendar">Next</a></nav></header>
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t wk">
         <thead><tr><th>Unit</th>{% for d in days %}<th {% if d == today %}class="is-today"{% endif %}>{{ d.strftime('%a') }} <span class="mini">{{ d.strftime('%b') }} {{ d.day }}</span></th>{% endfor %}</tr></thead>
         <tbody>
@@ -57,7 +57,7 @@
     {% if a.access == 'rent' %}
     <section class="pcard flat" id="roster">
       <header><h2>Unit Roster</h2><span class="mini">Who holds each unit today</span></header>
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t">
         <thead><tr><th data-sort="text">Unit</th><th data-sort="text">Household</th><th class="hp">Reach</th><th>Since</th><th class="r">Monthly</th><th></th></tr></thead>
         <tbody>

@@ -37,7 +37,7 @@
 
 <section class="pcard flat">
   <header><h2>The AI Strategy Register</h2><span class="mini">{{ register|length }} features · v01, 2026-12-08</span></header>
-  <div class="tscroll"><table class="t compact sortable">
+  <div class="tscroll" tabindex="0"><table class="t compact sortable">
     <thead><tr><th>No.</th><th>Feature</th><th>Module</th><th>Level</th><th>Built By</th><th>{{ prop.name }}</th><th>Every Property</th><th>Canon</th>{% if me.can('admin.ai', 'E') %}<th>Switch</th>{% endif %}</tr></thead>
     <tbody>{% for f in register %}{% set s = sw.features.get(f.code, {}) %}<tr>
       <td>{{ f.code }}</td>

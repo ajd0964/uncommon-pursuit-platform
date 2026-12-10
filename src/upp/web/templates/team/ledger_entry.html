@@ -13,7 +13,7 @@
 <div class="cols c75">
   <section class="pcard">
     <header><h2>Lines</h2><span class="mini">{{ 'Balanced' if debits == credits else 'Not balanced' }}</span></header>
-    <div class="tscroll">
+    <div class="tscroll" tabindex="0">
     <table class="t">
       <thead><tr><th>Account</th><th class="hp">Asset</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead>
       <tbody>
@@ -39,7 +39,7 @@
 
 <section class="pcard flat">
   <header><h2>Integrity</h2><span class="mini">Each line's place in the ledger's SHA-256 chain (ADR 0002)</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th>Line</th><th class="r">Sequence</th><th>Previous digest</th><th>Digest</th><th>Link</th></tr></thead>
     <tbody>

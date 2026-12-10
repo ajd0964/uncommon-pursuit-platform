@@ -12,7 +12,7 @@
 
 <section class="pcard flat">
   <header><h2>Coverage</h2><span class="mini">Resident door strings with an approved translation · the rest show in English</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Language</th><th data-sort="text">Offered</th><th class="r" data-sort="num">Approved</th><th class="r" data-sort="num">Of</th><th class="r" data-sort="num">Coverage</th><th></th></tr></thead>
     <tbody>
@@ -34,7 +34,7 @@
 <section class="pcard flat">
   <header><h2>Waiting For Review</h2><span class="mini">{{ drafts|length }} draft{{ '' if drafts|length == 1 else 's' }}{% if misses %} · shown in English {{ misses }} time{{ '' if misses == 1 else 's' }} since the last restart for want of one{% endif %}</span></header>
   {% if drafts %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">English</th><th data-sort="text">Draft</th><th data-sort="text">From</th><th></th></tr></thead>
     <tbody>

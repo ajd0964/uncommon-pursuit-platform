@@ -35,7 +35,7 @@
 <section class="pcard flat">
   <header><h2>Orders</h2><span class="mini">{{ rows|length }} shown · newest first</span></header>
   {% if rows %}
-  <div class="tscroll"><table class="t">
+  <div class="tscroll" tabindex="0"><table class="t">
     <thead><tr><th data-sort="text">Order</th><th data-sort="text">Vendor</th><th class="hp">Requested By</th><th class="r hp">Lines</th><th class="r" data-sort="num">Total</th><th data-sort="text">State</th><th class="hp">Approval</th></tr></thead>
     <tbody>
     {% for r in rows %}

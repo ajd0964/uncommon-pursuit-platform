@@ -28,7 +28,7 @@
     <section class="pcard flat" id="follow-ups">
       <header><h2>Follow-Ups</h2><span class="mini">Below the standard first, oldest due first</span></header>
       {% if follow %}
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t">
         <thead><tr><th data-sort="text">Due</th><th data-sort="text">Household</th><th>Why</th><th class="hp">Survey</th><th class="hp">For</th><th></th></tr></thead>
         <tbody>{% for f in follow %}<tr id="f-{{ f.id }}">
@@ -53,7 +53,7 @@
     <section class="pcard flat">
       <header><h2>Latest Responses</h2><span class="mini">In their own words, newest first</span></header>
       {% if recent %}
-      <div class="tscroll">
+      <div class="tscroll" tabindex="0">
       <table class="t">
         <thead><tr><th data-sort="text">When</th><th data-sort="text">Household</th><th class="hp">Survey</th><th class="r" data-sort="num">Recommend</th><th class="r hp" data-sort="num">Rating</th><th>Their Words</th></tr></thead>
         <tbody>{% for r in recent %}<tr>

@@ -34,7 +34,7 @@
 <section class="pcard flat">
   <header><h2>Equipment</h2><span class="mini">{{ gear|length }} shown · by kind, then where it sits</span></header>
   {% if gear %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">What</th><th data-sort="text">Where</th><th class="hp">Owned by</th><th class="hp">Make and model</th><th class="hp">Serial</th><th class="hp" data-sort="text">Installed</th><th data-sort="text">Warranty</th><th class="r">Requests</th></tr></thead>
     <tbody>
@@ -58,7 +58,7 @@
 {% if homes %}
 <section class="pcard flat">
   <header><h2>Homes</h2><span class="mini">{{ homes|length }} placed · from the home register</span></header>
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Home site</th><th class="hp">Maker</th><th class="r hp" data-sort="num">Year</th><th class="hp">Serial</th><th class="hp">Title</th><th>Owned by</th><th class="hp">Placed</th><th class="r hp">Requests</th></tr></thead>
     <tbody>

@@ -83,7 +83,7 @@
   <section class="pcard flat">
     <header><h2>Answers</h2><span class="mini">Newest first, with the person's name{% if answers|length < tally.answered %} · latest {{ answers|length }} of {{ tally.answered }}{% endif %}</span></header>
     {% if answers %}
-    <div class="tscroll">
+    <div class="tscroll" tabindex="0">
     <table class="t">
       <thead><tr><th data-sort="text">When</th><th data-sort="text">Who</th><th data-sort="text">Answer</th><th class="hp" data-sort="text">By</th></tr></thead>
       <tbody>{% for a in answers %}<tr>

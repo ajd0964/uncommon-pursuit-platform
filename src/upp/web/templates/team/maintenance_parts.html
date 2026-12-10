@@ -46,7 +46,7 @@
 <section class="pcard flat">
   <header><h2>Stock on Hand</h2><span class="mini">{{ rows|length }} shown · by category, then name</span></header>
   {% if rows %}
-  <div class="tscroll">
+  <div class="tscroll" tabindex="0">
   <table class="t">
     <thead><tr><th data-sort="text">Part</th><th data-sort="text" class="hp">SKU</th><th data-sort="text">Stockroom</th><th class="hp">Bin</th><th class="r" data-sort="num">On Hand</th><th class="r hp">Min · Reorder · Max</th><th class="r hp">Avg Cost</th><th class="r" data-sort="num">Value</th><th data-sort="text">State</th><th class="hp">Vendor</th></tr></thead>
     <tbody>
@@ -85,7 +85,7 @@
 <section class="pcard" id="moves">
   <header><h2>Recent Movements</h2><span class="mini">The last 25 · every change to stock is kept</span></header>
   {% if moves %}
-  <div class="tscroll"><table class="t">
+  <div class="tscroll" tabindex="0"><table class="t">
     <thead><tr><th>When</th><th>What</th><th>Part</th><th class="r">Qty</th><th class="r">Value</th></tr></thead>
     <tbody>
     {% for m in moves %}

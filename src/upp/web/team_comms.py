@@ -310,7 +310,9 @@ def broadcast_detail(request: Request, broadcast_id: uuid.UUID):
 
 def _public_url(request: Request) -> str:
     base = get_secret("PUBLIC_URL")
-    path = request.url.path
+    # Twilio signs the whole URL it called, query string included (the call notice carries
+    # ?p=...), so the URL checked must keep it.
+    path = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return (base.rstrip("/") + path) if base else str(request.url)
 
 

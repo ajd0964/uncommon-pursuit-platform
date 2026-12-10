@@ -22,7 +22,7 @@
   <div class="colstack">
     <section class="pcard">
       <header><h2>Tokens</h2><span class="mini">Yours{% if me.can('admin.api', 'D') %}, and everyone's you administer{% endif %}</span></header>
-      <div class="tscroll"><table class="t compact">
+      <div class="tscroll" tabindex="0"><table class="t compact">
         <thead><tr><th>Name</th><th>Holder</th><th>Kind</th><th>Rights</th><th>Ends</th><th>Last Used</th><th>Status</th><th></th></tr></thead>
         <tbody>
         {% for t in tokens %}
@@ -44,7 +44,7 @@
     </section>
     <section class="pcard">
       <header><h2>Recent Calls</h2><span class="mini">Every call is recorded: who, which token, what it needed and how it ended. Never what was sent.</span></header>
-      <div class="tscroll"><table class="t compact">
+      <div class="tscroll" tabindex="0"><table class="t compact">
         <thead><tr><th>When</th><th>Token</th><th>Call</th><th>Needed</th><th class="r">Status</th><th class="r">Time</th></tr></thead>
         <tbody>
         {% for c in calls %}
