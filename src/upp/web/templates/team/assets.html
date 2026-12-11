@@ -81,8 +81,7 @@
     {% include "team/_csrf.html" %}
     <label class="field"><span class="label">What it is</span><select class="select" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">Owned by</span><select class="select" name="owned_by"><option value="community">Community</option><option value="resident">Resident</option></select></label>
-    <label class="field"><span class="label">Home site</span><input class="input" name="site" list="sitecodes" value="{{ add_site }}" autocomplete="off"><span class="hint">The site number, or leave empty and name the place</span></label>
-    <datalist id="sitecodes">{% for s in sites %}<option value="{{ s.code }}">{% endfor %}</datalist>
+    <label class="field"><span class="label">Unit</span><select class="select" name="site"><option value="">Not in a unit; a place, named below</option>{% for s in sites %}<option value="{{ s.code }}" {% if add_site == s.code %}selected{% endif %}>{{ s.code }}</option>{% endfor %}</select><span class="hint">Choose the unit, or leave this and name the place</span></label>
     <label class="field"><span class="label">Or a place on the property</span><input class="input" name="place" autocomplete="off"><span class="hint">For example Clubhouse laundry</span></label>
     <label class="field"><span class="label">Make</span><input class="input" name="make" autocomplete="off"></label>
     <label class="field"><span class="label">Model</span><input class="input" name="model" autocomplete="off"></label>

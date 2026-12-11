@@ -594,8 +594,17 @@ async def send_one(request: Request, agreement_id: uuid.UUID):
         try:
             with d.session.begin_nested():
                 send_lease(d.session, agreement_id, actor=f"party:{d.party_id}")
-        except SigningRefused:
-            return go(f"/team/residents/{agreement_id}")
+        except SigningRefused as why:
+            # Say why it was not sent (decision 0082), never a silent return to the page.
+            words = str(why)
+            key = (
+                "signed"
+                if "already signed" in words
+                else "no_signer"
+                if "no resident" in words
+                else "not_waiting"
+            )
+            return go(f"/team/residents/{agreement_id}?problem={key}")
         events.lease_sent(d.session, events.sender_of(request), agreement_id)
     return go(f"/team/residents/{agreement_id}", "sent")
 

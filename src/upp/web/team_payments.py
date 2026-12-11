@@ -172,7 +172,7 @@ def _refused(request: Request, problem: str):
 FLASHES.update(
     {
         "merchant_saved": ("ok", "Saved. The list on the right shows anything still needed."),
-        "owner_added": ("ok", "Person added."),
+        "merchant_owner_added": ("ok", "Person added."),
         "owner_removed": ("ok", "Person removed."),
         "cards_on": ("ok", "Card payments are on. Residents can pay by card from the portal."),
         "cards_off": ("ok", "Card payments are off. Bank transfer and the office still work."),
@@ -237,7 +237,7 @@ async def onboarding_save(request: Request):
 
 @router.post("/team/card-payments/onboarding/owners")
 async def owner_add(request: Request):
-    return await _onboarding_post(request, onboarding.add_owner, "owner_added")
+    return await _onboarding_post(request, onboarding.add_owner, "merchant_owner_added")
 
 
 @router.post("/team/card-payments/onboarding/owners/{owner_id}/remove")

@@ -4,6 +4,7 @@ provider's inbound parse webhook."""
 from __future__ import annotations
 
 import hmac
+import re
 import uuid
 from email.utils import getaddresses, parseaddr
 
@@ -20,9 +21,11 @@ from upp.web.core import FLASHES, form_of, go, page, transaction
 from upp.web.team import _base, properties, team_door
 
 router = APIRouter()
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 FLASHES.update(
     {
+        "mailbox_added": ("ok", "Mailbox added. Email from this community is sent from it."),
         "email_sent": ("ok", "Email sent. It is on the thread and the record."),
         "email_logged": (
             "ok",
@@ -143,8 +146,9 @@ def _who_has(d, address: str) -> list[dict]:
 
 
 @router.get("/team/inbox")
-def inbox(request: Request, folder: str = "open", box: str = "", q: str = ""):
+def inbox(request: Request, folder: str = "open", box: str = "", q: str = "", problem: str = ""):
     with team_door(request) as d:
+        here = properties(d)
         folder = folder if folder in dict(E.FOLDERS) else "open"
         boxes = d.rows(
             "SELECT b.*, (SELECT count(*) FROM comms.email_thread t WHERE t.mailbox_id = b.id "
@@ -169,7 +173,37 @@ def inbox(request: Request, folder: str = "open", box: str = "", q: str = ""):
             kinds=E.RECORD_KINDS,
             q=q,
             live=type(sender(request)) is not Sender,
+            prop_box=E.mailbox(d.session, here[0]["id"]) if len(here) == 1 else True,
+            mailbox_problem=MAILBOX_PROBLEMS.get(problem),
         )
+
+
+MAILBOX_PROBLEMS = {
+    "address": "Give a whole email address, such as office@community.example.",
+    "taken": "That address is already a mailbox here.",
+}
+
+
+@router.post("/team/inbox/mailboxes")
+async def add_mailbox(request: Request):
+    """A community's own mailbox (decision 0082): before this, only the demonstration setup
+    wrote comms.mailbox, so a new community could not send or receive email."""
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        here = properties(d)
+        if len(here) != 1:
+            return go("/team/inbox")
+        address = (form.get("address") or "").strip().lower()
+        label = (form.get("label") or "").strip()[:80] or here[0]["name"]
+        if not EMAIL.match(address):
+            return go("/team/inbox?problem=address#mailbox")
+        if d.value("SELECT 1 FROM comms.mailbox WHERE address = :a", a=address):
+            return go("/team/inbox?problem=taken#mailbox")
+        d.session.execute(
+            text("INSERT INTO comms.mailbox (property_id, address, label) VALUES (:p, :a, :l)"),
+            {"p": here[0]["id"], "a": address, "l": label},
+        )
+    return go("/team/inbox", "mailbox_added")
 
 
 @router.get("/team/inbox/new")

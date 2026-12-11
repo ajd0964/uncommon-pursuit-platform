@@ -87,7 +87,7 @@
     <label class="field"><span class="label">Kind</span><select class="input" name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k|capitalize }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">Date</span><input class="input" type="date" name="as_of" value="{{ on.isoformat() }}" required></label>
     <label class="field"><span class="label">Rate</span><input class="input num" name="rate" inputmode="decimal" required></label>
-    <label class="field"><span class="label">Source</span><input class="input" name="source" placeholder="Federal Reserve H.10" required></label>
+    <label class="field"><span class="label">Source</span><select class="select" name="source" required>{% for w in ('Federal Reserve H.10', 'European Central Bank reference rate', 'Bank of Canada daily rate', 'Bank of Mexico FIX rate', 'Our bank\'s quoted rate', 'Contract rate') %}<option value="{{ w }}">{{ w }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">Reference</span><input class="input" name="source_ref"></label>
     <div class="field span"><button class="btn small" type="submit">Record Rate</button></div>
   </form>

@@ -655,12 +655,12 @@ FEATURES: tuple[Feature, ...] = (
     _f(
         "acct.bank_rec",
         "Accounting",
-        "Bank Reconciliation",
+        "Bank Accounts And Reconciliation",
         T,
         "F05.06",
         "partial",
         "VAE",
-        route="",
+        route="/team/ledger/banks",
     ),
     _f(
         "acct.payables",
@@ -860,10 +860,10 @@ FEATURES: tuple[Feature, ...] = (
         "Team Members And Access",
         T,
         "F01.05 F10.05",
-        "partial",
+        "live",
         "VAED",
         "ends the assignment on a date",
-        "",
+        "/team/admin/people",
     ),
     # The team copilot (decision 0058): the brief before an interaction, read from the
     # household's own record (D04 §03). Add asks for a brief; it is read, never kept on the
@@ -1178,6 +1178,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/experience/canon/load", "admin.canon"),
     (r"^/team/experience", "experience.delivery"),
     (r"^/team/admin/roles", "admin.roles"),
+    (r"^/team/admin/people", "admin.people"),
     (r"^/team/admin/api", "admin.api"),
     (r"^/team/admin/fields", "admin.fields"),
     (r"^/team/inspections", "service.inspections"),
@@ -1219,6 +1220,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),
     (r"^/team/ledger/(journal|accounts)", "acct.journal"),
+    (r"^/team/ledger/banks", "acct.bank_rec"),
     (r"^/team/ledger", "acct.gl"),
     (r"^/team/community/books", "acct.trial_balance"),
     (r"^/team/community/statement", "acct.gl"),

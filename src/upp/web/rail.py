@@ -214,6 +214,7 @@ TREE: tuple[Section, ...] = (
                     Entry("journal", "Journal Entries", "/team/ledger/journal"),
                     Entry("chart", "Chart Of Accounts", "/team/ledger/accounts"),
                     Entry("books", "Trial Balance", "/team/community/books", "books"),
+                    Entry("banks", "Bank Accounts", "/team/ledger/banks", "banks"),
                 ),
             ),
             Entry(
@@ -287,6 +288,7 @@ TREE: tuple[Section, ...] = (
         "admin",
         "Administration",
         (
+            Entry("people", "Team Members And Access", "/team/admin/people", "people"),
             Entry("roles", "Roles And Permissions", "/team/admin/roles", "roles"),
             Entry("ai_controls", "AI Controls", "/team/ai/controls", "ai_controls"),
             Entry("api", "API Access", "/team/admin/api", "api"),
@@ -352,6 +354,8 @@ FEATURES = {
     "surveys": "insight.surveys",
     "polls": "insight.polls",
     "roles": "admin.roles",
+    "people": "admin.people",
+    "banks": "acct.bank_rec",
     "ask": "ai.copilot",
     "ai": "ai.review",
     "ai_controls": "admin.ai",

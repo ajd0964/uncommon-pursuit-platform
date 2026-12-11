@@ -78,7 +78,7 @@
         <label class="field"><span class="label">Household</span><select class="input" name="agreement_id" required><option value="">Choose a home site</option>{% for h in homes %}<option value="{{ h.id }}">{{ h.site }} · {{ h.names }}</option>{% endfor %}</select></label>
         <div class="row2">
           <label class="field"><span class="label">Carrier</span><select class="input" name="carrier">{% for k, l in carriers %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <label class="field"><span class="label">Held At</span><input class="input" name="held_at" maxlength="80" value="Community office" required autocomplete="off"></label>
+          <label class="field"><span class="label">Held At</span><select class="select" name="held_at" required>{% for w in ('Community office', 'Package room', 'Parcel lockers', 'Front desk', 'Clubhouse', 'Maintenance shop') %}<option value="{{ w }}">{{ w }}</option>{% endfor %}</select></label>
         </div>
         <div class="row2">
           <label class="field"><span class="label">Tracking</span><input class="input num" name="tracking" maxlength="60" autocomplete="off"></label>
