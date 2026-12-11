@@ -9,7 +9,7 @@
     <h1 class="serif">Assets</h1>
     <p class="facts-line"><span><b>{{ counts.homes }}</b> homes</span><span><b>{{ counts.all - counts.homes }}</b> pieces of equipment in service</span><span>{{ prop.name if scope else 'Every property under your access' }}</span></p>
   </div>
-  <div class="actions"><a class="btn small" href="#add">Add equipment</a></div>
+  <div class="actions"><a class="btn small" href="#add">Add Equipment</a></div>
 </header>
 
 {% if problem == 'equipment' %}<p class="note guidance u-mb-20px" role="alert">Choose what it is and who owns it, and place it at one home site of this community or at a named place, not both. A warranty cannot end before it was installed.</p>{% endif %}
@@ -90,7 +90,7 @@
     <label class="field"><span class="label">Label</span><input class="input" name="label" autocomplete="off"><span class="hint">Optional, for example a number on the machine</span></label>
     <label class="field"><span class="label">Installed on</span><input class="input" type="date" name="installed_on" max="{{ today.isoformat() }}"></label>
     <label class="field"><span class="label">Warranty until</span><input class="input" type="date" name="warranty_until"></label>
-    <div class="field span"><button class="btn small" type="submit">Add to the register</button></div>
+    <div class="field span"><button class="btn small" type="submit">Add To The Register</button></div>
   </form>
 </section>
 {% endblock %}

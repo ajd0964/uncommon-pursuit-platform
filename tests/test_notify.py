@@ -1,4 +1,4 @@
-"""The notification center (decision 0078): kinds and defaults, quiet hours, the inbox on
+"""The notification center (decision 0079): kinds and defaults, quiet hours, the inbox on
 every door, settings, web push to RFC 8291, held deliveries released by run_due, the team's
 log behind comms.notifications, and the API. Synthetic community only."""
 

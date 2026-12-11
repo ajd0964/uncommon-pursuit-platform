@@ -891,7 +891,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
 
 
 def _notifications(plain: Engine, prop, logins, team_token: str) -> None:
-    """A few notifications already in the bell (decision 0078): what the day's events would
+    """A few notifications already in the bell (decision 0079): what the day's events would
     have written, so every door opens with something to read. Nothing is sent outside."""
     from upp.notify import events
     from upp.notify import service as notify

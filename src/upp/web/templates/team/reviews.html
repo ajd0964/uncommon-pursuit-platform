@@ -38,7 +38,7 @@
           <form method="post" action="/team/community/reviews/{{ r.id }}/reply">
             {% include "team/_csrf.html" %}
             <label class="field"><span class="label">Your reply</span><textarea class="textarea" name="response" rows="3" maxlength="4000" required></textarea><span class="hint">{% if r.source == 'resident' %}The resident sees this in their portal.{% else %}Recorded here; post the same words on {{ source_words[r.source] }}.{% endif %} A reply is recorded once.</span></label>
-            <div class="field"><button class="btn small" type="submit">Record reply</button></div>
+            <div class="field"><button class="btn small" type="submit">Record Reply</button></div>
           </form>
         </details>
         {% endif %}
@@ -68,7 +68,7 @@
             <label class="field"><span class="label">Rating</span><input class="input num" name="rating" inputmode="decimal" placeholder="4.3" required autocomplete="off"></label>
             <label class="field"><span class="label">Number of reviews</span><input class="input num" name="review_count" inputmode="numeric" required autocomplete="off"></label>
           </div>
-          <div class="field"><button class="btn small" type="submit">Record rating</button></div>
+          <div class="field"><button class="btn small" type="submit">Record Rating</button></div>
         </form>
         <p class="mini u-mt-6px">A reading counts for {{ fresh_days }} days.</p>
       </div>
@@ -88,7 +88,7 @@
           </div>
           <label class="field"><span class="label">Review</span><textarea class="textarea" name="body" rows="3" maxlength="4000"></textarea></label>
           <label class="field"><span class="label">Link</span><input class="input" name="link" placeholder="https://" autocomplete="off"></label>
-          <div class="field"><button class="btn small" type="submit">Add review</button></div>
+          <div class="field"><button class="btn small" type="submit">Add Review</button></div>
         </form>
       </div>
     </section>

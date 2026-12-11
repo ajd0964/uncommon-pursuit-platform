@@ -72,9 +72,9 @@ def test_desk_shows_packages_with_their_clocks(world):
         'href="/team/front-desk" aria-current="page">Front Desk<span class="count">3</span>' in page
     )
     # The Amazon box came 50 minutes ago and nobody was told: past the D02 §06 30 minutes.
-    assert "Past 30 min" in page and "Tell now" in page
+    assert "Past 30 min" in page and "Tell Now" in page
     # The envelope has waited three days: the 48-hour follow-up is due.
-    assert "Send follow-up" in page
+    assert "Send Follow-Up" in page
     assert "Perishable" in page
     # Call, Text and Email on every household shown.
     assert page.count(">Call<") >= 3 and page.count(">Email<") >= 3

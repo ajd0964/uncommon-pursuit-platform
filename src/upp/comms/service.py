@@ -101,7 +101,12 @@ def contact(s: Session, party_id: uuid.UUID, channel: str) -> str | None:
         ).scalar()
         if v:
             return v
-    return None
+    # A vendor's business number and email live on its register row (decisions 0026, 0078).
+    column = {"sms": "phone", "voice": "phone", "email": "email"}[channel]
+    return s.execute(
+        text(f"SELECT {column} FROM service.vendor WHERE party_id = :p AND retired_at IS NULL"),
+        {"p": party_id},
+    ).scalar()
 
 
 def may_reach(s: Session, party_id: uuid.UUID, purpose: str, channel: str) -> bool:

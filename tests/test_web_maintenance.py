@@ -188,7 +188,9 @@ def test_the_equipment_page_carries_lifecycle_meter_and_the_vendor_to_call(world
     assert "equipment_updated" in r.headers["location"]
     page = c.get(f"/team/assets/equipment/{gen}").text
     assert (
-        "Preferred Vendor" in page and 'href="/team/calls/dial?to=' in page and 'href="sms:' in page
+        "Preferred Vendor" in page
+        and 'href="/team/calls/dial?to=' in page
+        and 'href="/team/texts?to=v:' in page
     )
     assert "/team/inbox/new?to=" in page and "$15,000" in page and "15 years" in page
 
@@ -263,7 +265,7 @@ def test_preventive_work_is_skipped_from_the_console_with_a_reason(world):
     )
     t = csrf(c, f"/team/requests/{issue}")
     page = c.get(f"/team/requests/{issue}").text
-    assert "Work it in Field Mode" in page and "Skip this time" in page
+    assert "Work It In Field Mode" in page and "Skip this time" in page
     r = c.post(
         f"/team/requests/{issue}/pm-skip", data={"csrf": t, "why": ""}, follow_redirects=False
     )

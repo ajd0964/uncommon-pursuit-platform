@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{# The confirmation page (decision 0078): shown when a console form arrives without its
+   confirmation, which is every form sent without script. It carries every field forward. #}
+{% block title %}Please Confirm · {{ action }}{% endblock %}
+{% block door %}console inst{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/console.css">{% endblock %}
+{% block body %}
+<main id="main" class="page confirm-page">
+  <section class="card confirm-card{% if destructive %} danger{% endif %}" aria-labelledby="confirm-title">
+    <p class="eyebrow">{{ record }}</p>
+    <h1 id="confirm-title" class="serif">Please Confirm: {{ action }}</h1>
+    {% if files %}
+    <p class="sub">This form has a file attached, which cannot be carried to this page. Go back and confirm there; the dialog will ask before anything is saved.</p>
+    <div class="actions"><a class="btn" href="{{ back }}">Go Back</a></div>
+    {% else %}
+    <p class="sub">{% if destructive %}This takes the record out of use. It stays on the audit trail and cannot be undone from here.{% else %}Nothing is saved until you confirm. The change is recorded on the audit trail under your name.{% endif %}</p>
+    {% if summary %}
+    <dl class="facts confirm-facts">{% for k, v in summary %}<div><dt>{{ k }}</dt><dd>{{ v|truncate(140) }}</dd></div>{% endfor %}</dl>
+    {% endif %}
+    <form method="post" action="{{ target }}" class="actions">
+      {% for k, v in fields %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="_confirmed" value="1">
+      <a class="btn quiet" href="{{ back }}">Go Back</a>
+      <button class="btn{% if destructive %} danger{% endif %}" type="submit" autofocus>{{ action }}</button>
+    </form>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

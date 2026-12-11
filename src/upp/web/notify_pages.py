@@ -1,4 +1,4 @@
-"""The bell, the inbox and the settings on every door (decision 0078), and the team's
+"""The bell, the inbox and the settings on every door (decision 0079), and the team's
 delivery log.
 
 /notifications and /notifications/settings belong to the signed-in person whatever door

@@ -8,7 +8,7 @@
     <h1 class="serif">Fair Housing</h1>
     <p class="facts-line"><span>One standard for every person (Founding Charter §07)</span><span>Every request welcomed, in any form</span><span>Decided by the Principal with counsel</span></p>
   </div>
-  <div class="actions no-print"><a class="btn small" href="/team/fair-housing/requests/new">Record a request</a></div>
+  <div class="actions no-print"><a class="btn small" href="/team/fair-housing/requests/new">Record A Request</a></div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -67,7 +67,7 @@
       <label class="field"><span class="label">Pet fee, one time</span><input class="input num" name="one_time_fee" inputmode="decimal" value="{{ form.one_time_fee or '' }}"></label>
       <label class="field"><span class="label">Pet deposit</span><input class="input num" name="deposit" inputmode="decimal" value="{{ form.deposit or '' }}"><span class="hint">Pets only. Never for an assistance animal.</span></label>
     </div>
-    <div class="field"><button class="btn small quiet" type="submit">Add to the register</button></div>
+    <div class="field"><button class="btn small quiet" type="submit">Add To The Register</button></div>
   </form>
   {% endif %}
 </section>
@@ -163,7 +163,7 @@
       <label class="field"><span class="label">Shown by</span><select class="select" name="method" required>{% for k, l in fh.AGE_METHODS %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
       <label class="field"><span class="label">At least one occupant 55 or over</span><select class="select" name="occupant_55_plus"><option value="yes">Yes</option><option value="no">No</option></select><span class="hint">Never a date of birth.</span></label>
     </div>
-    <div class="field"><button class="btn small quiet" type="submit">Record verification</button></div>
+    <div class="field"><button class="btn small quiet" type="submit">Record Verification</button></div>
   </form>
   {% endif %}
 </section>
@@ -185,7 +185,7 @@
       <label class="field"><span class="label">Completed</span><input class="input" type="date" name="completed_on" value="{{ today.isoformat() }}" required></label>
       <label class="field"><span class="label">Given by</span><input class="input" name="provider" maxlength="120" required></label>
     </div>
-    <div class="field"><button class="btn small quiet" type="submit">Record training</button></div>
+    <div class="field"><button class="btn small quiet" type="submit">Record Training</button></div>
   </form>
   {% endif %}
 </section>

@@ -26,21 +26,22 @@
 <nav class="tabbar" id="console-rail" aria-label="Console">
   <a href="/team/dashboard" {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
   {% set back = request.url.path|urlencode %}
+  {% macro rail_entry(e, back) -%}
+      {% if e.children %}<div class="ritem d{{ e.depth }}{% if not e.open %} folded{% endif %}{% if e.holds %} holds{% endif %}">{% endif %}
+      {% set cls = (('rail-only' if e.rail_only else '') ~ (' sub d' ~ e.depth if e.depth else '')).strip() %}<a{% if cls %} class="{{ cls }}"{% endif %} href="{{ e.href }}"{% if e.current %} aria-current="page"{% endif %}>{{ e.label }}{% if e.count is not none %}<span class="count">{{ e.count }}</span>{% endif %}</a>
+      {% if e.children %}
+        <a class="fold" href="/team/rail/fold?key={{ e.key }}&amp;next={{ back }}" role="button" data-fold="{{ e.key }}" aria-controls="rk-{{ e.key }}" aria-expanded="{{ 'true' if e.open else 'false' }}" title="{{ 'Hide' if e.open else 'Show' }} pages under {{ e.label }}"><span class="sr-only">{{ 'Hide' if e.open else 'Show' }} pages under {{ e.label }}</span><i class="rchev" aria-hidden="true"></i></a>
+        <div class="rkids" id="rk-{{ e.key }}" role="group" aria-label="{{ e.label }}">
+          {% for k in e.children %}{{ rail_entry(k, back) }}{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+  {%- endmacro %}
   {% for sec in rail_tree(request.url.path, nav, request.cookies.get(rail_fold_cookie), nc, assets, prop.name if prop else None, me.can) %}
   <div class="rgroup{% if not sec.open %} folded{% endif %}">
     <a class="section" id="rs-{{ sec.key }}" href="/team/rail/fold?key={{ sec.key }}&amp;next={{ back }}" role="button" data-fold="{{ sec.key }}" aria-controls="rl-{{ sec.key }}" aria-expanded="{{ 'true' if sec.open else 'false' }}">{{ sec.label }}<i class="rchev" aria-hidden="true"></i></a>
     <div class="rlinks" id="rl-{{ sec.key }}" role="group" aria-labelledby="rs-{{ sec.key }}">
-      {% for e in sec.entries %}
-      {% if e.children %}<div class="ritem{% if not e.open %} folded{% endif %}{% if e.holds %} holds{% endif %}">{% endif %}
-      <a{% if e.rail_only %} class="rail-only"{% endif %} href="{{ e.href }}"{% if e.current %} aria-current="page"{% endif %}>{{ e.label }}{% if e.count is not none %}<span class="count">{{ e.count }}</span>{% endif %}</a>
-      {% if e.children %}
-        <a class="fold" href="/team/rail/fold?key={{ e.key }}&amp;next={{ back }}" role="button" data-fold="{{ e.key }}" aria-controls="rk-{{ e.key }}" aria-expanded="{{ 'true' if e.open else 'false' }}" title="{{ 'Hide' if e.open else 'Show' }} pages under {{ e.label }}"><span class="sr-only">{{ 'Hide' if e.open else 'Show' }} pages under {{ e.label }}</span><i class="rchev" aria-hidden="true"></i></a>
-        <div class="rkids" id="rk-{{ e.key }}" role="group" aria-label="{{ e.label }}">
-          {% for k in e.children %}<a class="rail-only sub" href="{{ k.href }}"{% if k.current %} aria-current="page"{% endif %}>{{ k.label }}</a>{% endfor %}
-        </div>
-      </div>
-      {% endif %}
-      {% endfor %}
+      {% for e in sec.entries %}{{ rail_entry(e, back) }}{% endfor %}
     </div>
   </div>
   {% endfor %}

@@ -18,7 +18,7 @@ The QA pass (decision 0072) found two gaps:
 
 ## Decision
 
-1. **Each payables table follows the record it belongs to** (migration 0068), as
+1. **Each payables table follows the record it belongs to** (migration 0070), as
    `payables.ach_authorization` already did: a vendor's terms, bank accounts and notices are
    visible to the application role where the vendor is; a payment where its payment request
    is; a bill's lines and payment links where the bill is.

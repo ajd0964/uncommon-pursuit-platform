@@ -386,13 +386,16 @@ def today(request: Request):
 @router.get("/residents")
 def resident_list(request: Request, q: str = "", show: str = "all"):
     with team_door(request) as d:
-        rows = residents(d, q=q.strip(), show=show)
+        from upp.web import views
+
+        rows, vb = views.bar(request, d, views.RESIDENTS, residents(d, q=q.strip(), show=show))
         return page(
             request,
             "team/residents.html",
             d,
             **_base(d, "residents"),
             rows=rows,
+            vb=vb,
             q=q,
             show=show,
             status_words=STATUS_WORDS,
@@ -796,6 +799,9 @@ def request_list(request: Request, show: str = "open", category: str = ""):
         shown = [r for r in rows if SERVICE_SHOW[show](r)]
         if category:
             shown = [r for r in shown if r["category"] == category]
+        from upp.web import views
+
+        shown, vb = views.bar(request, d, views.REQUESTS, shown)
         rank = {"urgent": 0, "attn": 1, "": 2, "ok": 3}
         far = datetime.max.replace(tzinfo=UTC)
         shown.sort(
@@ -854,6 +860,7 @@ def request_list(request: Request, show: str = "open", category: str = ""):
             d,
             **ctx,
             rows=shown,
+            vb=vb,
             show=show,
             category=category,
             categories_seen=sorted(cats.values(), key=lambda c: (-c["open"], c["name"])),

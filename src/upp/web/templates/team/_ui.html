@@ -35,7 +35,7 @@
 
 {# Color labels on a record (decision 0075). #}
 {% macro labels(ls) -%}
-{% if ls %}<span class="lbls">{% for l in ls %}<span class="lbl"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4.5" fill="{{ l.hex }}" stroke="rgba(0,0,0,.2)" stroke-width="1"/></svg>{{ l.name }}</span>{% endfor %}</span>{% endif %}
+{% if ls %}<span class="lbls">{% for l in ls %}<span class="clbl"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4.5" fill="{{ l.hex }}" stroke="rgba(0,0,0,.2)" stroke-width="1"/></svg>{{ l.name }}</span>{% endfor %}</span>{% endif %}
 {%- endmacro %}
 
 {# Custom fields grouped by section, each a collapsible group (decision 0075). #}

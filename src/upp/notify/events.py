@@ -1,4 +1,4 @@
-"""What the platform tells people about, event by event (decision 0078).
+"""What the platform tells people about, event by event (decision 0079).
 
 Each function here is called from the route or service that made the event happen, looks
 up what the words need, and hands one `emit` to the service. Every call is quiet: a

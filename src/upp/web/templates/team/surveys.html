@@ -9,6 +9,7 @@
     <h1 class="serif">Surveys</h1>
     <p class="facts-line"><span><b>{{ s.invited }}</b> invited and <b>{{ s.responses }}</b> answered in the last {{ s.days }} days</span><span>Answers go to the team with the person's name, so every one can be followed up</span></p>
   </div>
+  <div class="actions">{% if me.can('insight.surveys', 'A') %}<a class="btn small" href="#new-survey">New Survey</a>{% endif %}</div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -42,7 +43,7 @@
               {% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team/surveys#follow-ups">
               <label class="field"><span class="label">What happened</span><select class="input" name="outcome">{% for k, l in outcomes[f.kind] %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
               <label class="field"><span class="label">Note</span><textarea class="textarea" name="note" rows="2" maxlength="2000" {% if f.kind == 'recovery' %}required{% endif %}></textarea><span class="hint">{% if f.kind == 'recovery' %}Confirm satisfaction with them in person or by phone before you mark it resolved.{% else %}"If you ever have a moment to share your experience on Google, it means a great deal to the team."{% endif %}</span></label>
-              <div class="field"><button class="btn small" type="submit">Close follow-up</button></div>
+              <div class="field"><button class="btn small" type="submit">Close Follow-Up</button></div>
             </form></details></td>
         </tr>{% endfor %}</tbody>
       </table>
@@ -87,7 +88,7 @@
       <div class="pbody">
         {% if not items %}
         <p class="mini">No surveys yet. The standard set asks after move-in, after a service request, before renewal, each quarter and once a year, and after a guest stay, in questions drawn from the Seven Standards.</p>
-        <form method="post" action="/team/surveys/standard" class="u-mt-6px">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Put the Standard Set Live</button></form>
+        <form method="post" action="/team/surveys/standard" class="u-mt-6px">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Put The Standard Set Live</button></form>
         {% else %}
         <form method="post" action="/team/surveys/run">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send Surveys Owed Today</button></form>
         <p class="mini u-mt-6px">The server also sends them on its own schedule. Run as often as you like; no one is asked twice for the same reason.</p>
@@ -111,12 +112,12 @@
     </section>
 
     <section class="pcard">
-      <header><h2>New Survey of Your Own</h2></header>
+      <header><h2 id="new-survey">New Survey of Your Own</h2></header>
       <div class="pbody">
         <form method="post" action="/team/surveys/new">
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="120" placeholder="Pool Hours This Summer" required autocomplete="off"></label>
-          <div class="field"><button class="btn quiet small" type="submit">Start a Draft</button></div>
+          <div class="field"><button class="btn quiet small" type="submit">Start A Draft</button></div>
         </form>
       </div>
     </section>

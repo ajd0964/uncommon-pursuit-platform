@@ -79,7 +79,9 @@ from upp.web import (
     team_vendors,
     team_walks,
     vendor_door,
+    views,
 )
+from upp.web.confirm import ConfirmFirst
 from upp.web.core import (
     COOKIE,
     HERE,
@@ -155,6 +157,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.state.engine = engine or make_engine()
     app.state.ledger = ledger or ledger_engine()
     catalog.bind(app.state.engine)
+    app.add_middleware(ConfirmFirst)  # inside Language: its page speaks the chosen language
     app.add_middleware(Language)
     app.add_middleware(SecurityHeaders)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -278,6 +281,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_ledger.router)
     app.include_router(team_reports.router)
     app.include_router(team_walks.router)
+    app.include_router(views.router)  # saved views on every register (decision 0078)
     app.include_router(team_legal.router)
     app.include_router(team_collections.router)
     app.include_router(team_comms.router)

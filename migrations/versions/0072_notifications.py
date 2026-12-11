@@ -1,4 +1,4 @@
-"""The notification center (decision 0078).
+"""The notification center (decision 0079).
 
 One notification row per person per event, shown behind the bell on every door and carried
 out of the platform by email, text or web push according to the person's own choices, the
@@ -30,8 +30,8 @@ Create Date: 2026-12-10
 
 from alembic import op
 
-revision = "0071"
-down_revision = "0070"
+revision = "0072"
+down_revision = "0071"
 branch_labels = None
 depends_on = None
 
@@ -64,7 +64,7 @@ def upgrade() -> None:
         saved_at      timestamptz
     );
     COMMENT ON TABLE notify.notification IS
-        'One notification to one person about one event (decision 0078). Written once; only '
+        'One notification to one person about one event (decision 0079). Written once; only '
         'read_at, done_at and saved_at move. Never deleted.';
     CREATE INDEX notification_inbox ON notify.notification (party_id, created_at DESC);
     CREATE INDEX notification_unread ON notify.notification (party_id)
@@ -113,7 +113,7 @@ def upgrade() -> None:
     );
     COMMENT ON TABLE notify.delivery IS
         'One attempt to carry a notification out of the platform on one channel, with what '
-        'happened to it (decision 0078). Status moves forward only.';
+        'happened to it (decision 0079). Status moves forward only.';
     CREATE INDEX delivery_notification ON notify.delivery (notification_id);
     CREATE INDEX delivery_due ON notify.delivery (status, send_after)
         WHERE status IN ('held', 'bundled', 'queued');
@@ -150,7 +150,7 @@ def upgrade() -> None:
         CHECK ((quiet_start IS NULL) = (quiet_end IS NULL))
     );
     COMMENT ON TABLE notify.setting IS
-        'A person''s notification schedule (decision 0078): quiet hours at their property, '
+        'A person''s notification schedule (decision 0079): quiet hours at their property, '
         'the hour of their daily summary email, and a pause.';
     CREATE TRIGGER setting_audit AFTER INSERT OR UPDATE ON notify.setting
         FOR EACH ROW EXECUTE FUNCTION governance.audit_row();

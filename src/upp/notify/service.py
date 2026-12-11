@@ -1,4 +1,4 @@
-"""Writing, routing and reading notifications (decision 0078).
+"""Writing, routing and reading notifications (decision 0079).
 
 `emit` is the one way a notification comes into being. It writes the in-app row for each
 recipient in their language, decides the outside channels from the person's preferences

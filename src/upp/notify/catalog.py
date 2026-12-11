@@ -1,4 +1,4 @@
-"""Every kind of notification the platform sends (decision 0078), as data.
+"""Every kind of notification the platform sends (decision 0079), as data.
 
 A kind names its category, its priority, the channels it takes by default on each door, and
 the Register text it is written in (D16 v80 Rule 5 and the Register-Compliant Example

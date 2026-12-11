@@ -202,7 +202,7 @@ ALLOWED = {
     "web/app.py",
     "web/resident.py",
     "web/team_locale.py",
-    "notify/service.py",  # a notification is written in the person's language (decision 0078)
+    "notify/service.py",  # a notification is written in the person's language (decision 0079)
 }
 
 

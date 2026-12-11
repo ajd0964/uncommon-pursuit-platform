@@ -83,7 +83,8 @@ def test_call_text_and_email_sit_together_on_the_header(world):
     page = c.get(f"/team/residents/{a}").text
     header = page.split('<nav class="rtabs"')[0]
     assert re.search(r'href="/team/calls/dial\?to=\+1313555\d{4}"[^>]*>Call<', header)
-    assert re.search(r'href="sms:\+1313555\d{4}"[^>]*>Text<', header)
+    # Text stays inside the platform (decision 0078): the Text page, addressed by number.
+    assert re.search(r'href="/team/texts\?phone=\+1313555\d{4}"[^>]*>Text<', header)
     assert 'href="/team/inbox/new?to=' in header or "No email on file" in header
 
 
@@ -101,7 +102,7 @@ def test_a_landline_only_household_cannot_be_texted(world):
         )
     header = c.get(f"/team/residents/{a}").text.split('<nav class="rtabs"')[0]
     assert 'href="/team/calls/dial?to=' in header
-    assert 'href="sms:' not in header
+    assert 'href="/team/texts?phone=' not in header
     assert "No mobile number on file" in header
 
 

@@ -8,7 +8,7 @@
     <h1 class="serif">Parts</h1>
     <p class="facts-line"><span><b>{{ counts.all }}</b> stock line{{ '' if counts.all == 1 else 's' }}</span><span>{{ rooms|length }} stockroom{{ '' if rooms|length == 1 else 's' }}</span><span>At weighted average cost</span></p>
   </div>
-  <div class="actions"><a class="btn small quiet" href="#count">Record a count</a><a class="btn small" href="#add">Add part</a></div>
+  <div class="actions"><a class="btn small quiet" href="#count">Record A Count</a><a class="btn small" href="#add">Add Part</a></div>
 </header>
 {% include "team/_maintenance_tabs.html" %}
 {% set problems = {
@@ -73,7 +73,7 @@
   {% for v in reorder %}
     <div class="pbody">
       <p><b>{% if v.vendor_id %}<a href="/team/vendors/{{ v.vendor_id }}">{{ v.vendor }}</a>{% else %}No preferred vendor{% endif %}</b><span class="mini"> · {{ v.lines|length }} line{{ '' if v.lines|length == 1 else 's' }} · about {{ v.value|money }}</span></p>
-      {% if v.vendor_id %}<div class="actions u-mb-10px"><form method="post" action="/team/maintenance/orders-from-reorder">{% include "team/_csrf.html" %}<input type="hidden" name="vendor_id" value="{{ v.vendor_id }}"><button class="btn small" type="submit">Start an order</button></form>{% if v.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ v.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ v.phone|dial }}">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="/team/inbox/new?to={{ v.email|urlencode }}">Email</a>{% endif %}</div>{% endif %}
+      {% if v.vendor_id %}<div class="actions u-mb-10px"><form method="post" action="/team/maintenance/orders-from-reorder">{% include "team/_csrf.html" %}<input type="hidden" name="vendor_id" value="{{ v.vendor_id }}"><button class="btn small" type="submit">Start An Order</button></form>{% if v.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ v.phone|dial }}">Call</a><a class="btn small quiet" href="/team/texts?to=v:{{ v.id }}#new">Text</a>{% endif %}{% if v.email %}<a class="btn small quiet" href="/team/inbox/new?to={{ v.email|urlencode }}">Email</a>{% endif %}</div>{% endif %}
       <table class="t"><tbody>
       {% for r in v.lines %}<tr><td class="wrap">{{ r.name }} <span class="mini">{{ r.stockroom }}</span></td><td class="r">{{ r.suggest|int }} {{ r.unit }}</td></tr>{% endfor %}
       </tbody></table>
@@ -110,7 +110,7 @@
     <label class="field"><span class="label">Counted</span><input class="input" name="counted" inputmode="decimal" required autocomplete="off"></label>
     <label class="field"><span class="label">Cost per unit</span><input class="input" name="unit_cost" inputmode="decimal" autocomplete="off"><span class="hint">For a line's first count only</span></label>
     <label class="field span"><span class="label">Reason</span><input class="input" name="reason" autocomplete="off" placeholder="Monthly cycle count"><span class="hint">Needed for a recount</span></label>
-    <div class="field span"><button class="btn small" type="submit">Save count</button></div>
+    <div class="field span"><button class="btn small" type="submit">Save Count</button></div>
   </form>
 </section>
 
@@ -121,7 +121,7 @@
     <label class="field span"><span class="label">From</span><select class="select" name="line">{% for r in lines if r.on_hand > 0 %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }} ({{ r.on_hand|qty }} on hand)</option>{% endfor %}</select></label>
     <label class="field"><span class="label">To</span><select class="select" name="to_stockroom">{% for s in rooms %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">Quantity</span><input class="input" name="quantity" inputmode="decimal" required autocomplete="off"></label>
-    <div class="field span"><button class="btn small" type="submit">Move parts</button></div>
+    <div class="field span"><button class="btn small" type="submit">Move Parts</button></div>
   </form>
 </section>
 </div>
@@ -136,7 +136,7 @@
     <label class="field"><span class="label">Minimum</span><input class="input" name="min_qty" inputmode="decimal" value="0"></label>
     <label class="field"><span class="label">Reorder point</span><input class="input" name="reorder_point" inputmode="decimal" value="0"></label>
     <label class="field"><span class="label">Maximum</span><input class="input" name="max_qty" inputmode="decimal" value="0"></label>
-    <div class="field span"><button class="btn small" type="submit">Save levels</button></div>
+    <div class="field span"><button class="btn small" type="submit">Save Levels</button></div>
   </form>
 </section>
 
@@ -147,7 +147,7 @@
     {% include "team/_csrf.html" %}
     <label class="field"><span class="label">Name</span><input class="input" name="name" required autocomplete="off" placeholder="Maintenance shop"></label>
     <label class="field"><span class="label">Kind</span><select class="select" name="kind">{% for k, l in room_kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-    <div class="field span"><button class="btn small quiet" type="submit">Add stockroom</button></div>
+    <div class="field span"><button class="btn small quiet" type="submit">Add Stockroom</button></div>
   </form>
 </section>
 </div>
@@ -172,7 +172,7 @@
     <label class="field"><span class="label">Maximum</span><input class="input" name="max_qty" inputmode="decimal" value="0"></label>
     <label class="field"><span class="label">Counted now</span><input class="input" name="count" inputmode="decimal" value="0"></label>
     <label class="field"><span class="label">Cost per unit</span><input class="input" name="unit_cost" inputmode="decimal" autocomplete="off"><span class="hint">What one cost, from the receipt</span></label>
-    <div class="field span"><button class="btn small" type="submit">Add part</button></div>
+    <div class="field span"><button class="btn small" type="submit">Add Part</button></div>
   </form>
   {% else %}<p class="pbody mini">Add a stockroom first.</p>{% endif %}
 </section>

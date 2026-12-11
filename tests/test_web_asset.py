@@ -125,7 +125,7 @@ def test_the_open_balance_by_age_adds_up_to_what_households_owe(world):
         p=kbx(world),
     )
     aged = body.split("Open Balance by Age", 1)[1]
-    assert f"Open balance {money(owed)} 100.0%" in aged
+    assert f"Open Balance {money(owed)} 100.0%" in aged
     # Opening balances carry no due date: shown on their own line, never guessed into a bucket.
     assert "Carried in at conversion" in aged
 

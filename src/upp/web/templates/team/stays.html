@@ -1,14 +1,14 @@
 {% extends "team/base.html" %}
 {% block title %}Stays{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Stays</h1><p class="sub">{{ today|day }} · {{ counts.arrivals }} arriving · {{ counts.in_house }} in house of {{ rooms }} rooms · {{ counts.departures }} leaving</p></div>
+<header class="ph"><div><h1 class="serif">Stays</h1><p class="facts-line">{{ today|day }} · {{ counts.arrivals }} arriving · {{ counts.in_house }} in house of {{ rooms }} rooms · {{ counts.departures }} leaving</p></div>
   <div class="actions">{% if me.can('leasing.reservations', 'A') and rooms %}<a class="btn small" href="/team/stays/new">Book A Stay</a>{% endif %}</div></header>
 <nav class="segments wrap" aria-label="Show">{% for k, l in shows %}<a href="/team/stays?show={{ k }}" {% if show == k %}aria-current="page"{% endif %}>{{ l }}{% if k in counts %} <span class="count">{{ counts[k] }}</span>{% endif %}</a>{% endfor %}</nav>
-<form method="get" action="/team/stays" class="filterbar" role="search">
+<form method="get" action="/team/stays" class="fbar" role="search">
   <input type="hidden" name="show" value="{{ show }}">
-  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Guest, room or confirmation" autocomplete="off"></label>
-  <button class="btn small apply" type="submit">Apply</button>
-  <a class="reset" href="/team/stays">Reset</a>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Guest, room or confirmation" autocomplete="off"></label>
+  <button class="btn small quiet apply" type="submit">Apply</button>
+  <span class="sp"></span><a class="link small" href="/team/stays">Reset</a>
 </form>
 {% if not rooms %}
 <div class="card quiet empty-state u-mt-24px"><p class="display">No rooms here take nightly stays.</p><p class="u-mt-8px"><a class="link" href="/team/sites/new">Add a room</a> with the nightly mode to start booking.</p></div>

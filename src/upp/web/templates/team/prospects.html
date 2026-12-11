@@ -1,15 +1,16 @@
 {% extends "team/base.html" %}
 {% block title %}Prospects{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Prospects</h1><p class="sub">{{ counts.open }} open · {{ counts.applied }} applied · {{ counts.leased }} leased · {{ counts.lost }} lost</p></div>
+<header class="ph"><div><h1 class="serif">Prospects</h1><p class="facts-line">{{ counts.open }} open · {{ counts.applied }} applied · {{ counts.leased }} leased · {{ counts.lost }} lost</p></div>
   <div class="actions">{% if me.can('leasing.prospects', 'A') %}<a class="btn small" href="/team/prospects/new">Add Prospect</a>{% endif %}</div></header>
 <nav class="segments wrap" aria-label="Stage">{% for k, l in stages %}<a href="/team/prospects?stage={{ k }}" {% if stage == k %}aria-current="page"{% endif %}>{{ l }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}</nav>
-<form method="get" action="/team/prospects" class="filterbar" role="search">
+<form method="get" action="/team/prospects" class="fbar" role="search">
   <input type="hidden" name="stage" value="{{ stage }}">
-  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name" autocomplete="off"></label>
-  <button class="btn small apply" type="submit">Apply</button>
-  <a class="reset" href="/team/prospects">Reset</a>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name" autocomplete="off"></label>
+  <button class="btn small quiet apply" type="submit">Apply</button>
+  <span class="sp"></span><a class="link small" href="/team/prospects">Reset</a>
 </form>
+{% if vb %}{% include "team/_viewbar.html" %}{% endif %}
 {% if not rows %}
 <div class="card quiet empty-state u-mt-24px"><p class="display">No prospects {{ 'match' if q else 'at this stage' }}.</p>{% if me.can('leasing.prospects', 'A') %}<p class="u-mt-8px"><a class="link" href="/team/prospects/new">Add a prospect</a></p>{% endif %}</div>
 {% else %}

@@ -1,4 +1,4 @@
-# 0078. The notification center
+# 0079. The notification center
 
 Date: 2026-12-11
 Status: accepted. The rulings below stand until the owner vetoes them.
@@ -58,9 +58,10 @@ sentence (decision 0053).
 ## Collision found on main
 
 Main at cf88ed0 carried two migrations numbered 0068 (home details, pull request 85; payables
-row security, pull request 86), so `alembic upgrade head` refused with multiple heads. This
-pull request renumbers the payables migration to 0070 (revises 0069) and its decision to
-0077, and takes 0071 and 0078 for itself.
+row security, pull request 86), so `alembic upgrade head` refused with multiple heads. Pull
+request 87 renumbered the payables migration to 0070 (decision 0077); pull request 89 then
+took 0071 and decision 0078 for the testing notes. This pull request takes migration 0072
+(revises 0071) and decision 0079.
 
 ## Rulings held for the owner's veto
 

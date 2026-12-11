@@ -1,7 +1,7 @@
 {% extends "team/base.html" %}
 {% block title %}Billing{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Billing</h1><p class="sub">Rent is billed from each signed lease's monthly charges.</p></div></header>
+<header class="ph"><div><h1 class="serif">Billing</h1><p class="facts-line">Rent is billed from each signed lease's monthly charges.</p></div></header>
 <div class="actions u-mb-24px" role="group" aria-label="Month">
   {% for m in months %}<a class="pill {{ 'dark' if m == chosen else '' }}" href="/team/billing?month={{ m.isoformat() }}" {% if m == chosen %}aria-current="true"{% endif %}>{{ m.strftime('%B %Y') }}</a>{% endfor %}
 </div>

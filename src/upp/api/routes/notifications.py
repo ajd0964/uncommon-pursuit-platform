@@ -1,4 +1,4 @@
-"""Notifications (catalog feature comms.notifications; decision 0078): the caller's own
+"""Notifications (catalog feature comms.notifications; decision 0079): the caller's own
 inbox, its states, their delivery settings and push devices, and for a team member with
 View on the feature, the delivery log at their properties.
 

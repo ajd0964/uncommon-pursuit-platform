@@ -8,6 +8,7 @@
     <h1 class="serif">Roles</h1>
     <p class="facts-line"><span><b>{{ roles|selectattr('retired_at', 'none')|list|length }}</b> roles in use</span><span>Each role grants Enable, View, Add, Edit and Delete per feature; its rail and dashboard follow</span></p>
   </div>
+  <div class="actions">{% if me.can('admin.roles', 'A') %}<a class="btn small" href="#new-role">New Role</a>{% endif %}</div>
 </header>
 <section class="pcard">
   <header><h2>What Each Role Can Do</h2><span class="mini">By module · letters are the rights held on any feature in it · n/m features enabled</span></header>
@@ -28,7 +29,7 @@
 </section>
 {% if me.can('admin.roles', 'A') %}
 <section class="pcard">
-  <header><h2>New Role</h2><span class="mini">Start empty or copy a role, then set its rights</span></header>
+  <header><h2 id="new-role">New Role</h2><span class="mini">Start empty or copy a role, then set its rights</span></header>
   <form class="pbody" method="post" action="/team/admin/roles">
     {% include "team/_csrf.html" %}
     <div class="row2">

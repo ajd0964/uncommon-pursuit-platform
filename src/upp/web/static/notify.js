@@ -1,4 +1,4 @@
-// Notification Settings (decision 0078): turning on web push for this device. Everything
+// Notification Settings (decision 0079): turning on web push for this device. Everything
 // else on the page is a plain form; this only appears where the browser can do push and
 // the server has its keys. Served from 'self' under the strict CSP.
 (function () {

@@ -1,4 +1,4 @@
-"""Releasing what waits (decision 0078): held texts and push once quiet hours end, and the
+"""Releasing what waits (decision 0079): held texts and push once quiet hours end, and the
 daily summary email at each person's hour.
 
 There is no job runner yet (E06), so `run_due` is run from the console (Notifications ›

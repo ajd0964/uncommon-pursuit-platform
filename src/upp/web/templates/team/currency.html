@@ -8,6 +8,7 @@
     <h1 class="serif">Currency</h1>
     {% if chosen %}<p class="facts-line"><span><b>{{ chosen.name }}</b></span><span>Functional <b>{{ functional }}</b></span><span>Reporting <b>{{ reporting }}</b></span><span>As of <b>{{ on|day }}</b></span></p>{% endif %}
   </div>
+  <div class="actions">{% if me.can('acct.currency', 'A') %}<a class="btn small" href="#rates">Add Rate</a>{% endif %}</div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -65,7 +66,7 @@
 {% endif %}
 
 <section class="pcard flat">
-  <header><h2>Rates</h2><span class="mini">One unit of the base buys the rate in the quote · append-only · the latest recorded for a day stands · a rate older than seven days is refused</span></header>
+  <header><h2 id="rates">Rates</h2><span class="mini">One unit of the base buys the rate in the quote · append-only · the latest recorded for a day stands · a rate older than seven days is refused</span></header>
   {% if rates %}
   <div class="tscroll" tabindex="0">
   <table class="t">

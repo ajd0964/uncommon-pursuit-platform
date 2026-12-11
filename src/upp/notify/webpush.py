@@ -1,4 +1,4 @@
-"""Web push, built on the standards and nothing else (decision 0078; owner 2026-12-09: build
+"""Web push, built on the standards and nothing else (decision 0079; owner 2026-12-09: build
 it ourselves where we can build it at the best quality).
 
 - RFC 8030: the application server POSTs the message to the subscription's push resource

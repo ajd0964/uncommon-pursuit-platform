@@ -73,7 +73,7 @@
           <label class="field"><span class="label">Source</span><select class="input" name="source">{% for k, l in sources %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">Note</span><input class="input" name="source_note" maxlength="300" autocomplete="off" placeholder="Who answered, or the link"></label>
         </div>
-        <div class="field"><button class="btn small" type="submit">Record reading</button></div>
+        <div class="field"><button class="btn small" type="submit">Record Reading</button></div>
       </form>
       {% else %}<p class="mini">Add a comp first.</p>{% endif %}
     </div>
@@ -95,7 +95,7 @@
           <label class="field"><span class="label">Sites or units</span><input class="input num" name="units" inputmode="numeric" autocomplete="off"></label>
           <label class="field"><span class="label">Year built</span><input class="input num" name="year_built" inputmode="numeric" maxlength="4" autocomplete="off"></label>
         </div>
-        <div class="field"><button class="btn small" type="submit">Add comp</button></div>
+        <div class="field"><button class="btn small" type="submit">Add Comp</button></div>
       </form>
     </div>
   </section>
@@ -109,7 +109,7 @@
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">File</span><input class="input" type="file" name="file" accept=".csv,text/csv"><span class="hint">Columns: {{ columns|join(', ') }}. Source is one of {{ sources|map('first')|join(', ') }}. Dates are YYYY-MM-DD.</span></label>
         <label class="field"><span class="label">Or paste its rows</span><textarea class="textarea" name="rows" rows="4" placeholder="{{ columns|join(',') }}"></textarea></label>
-        <div class="field"><button class="btn small" type="submit">Load readings</button></div>
+        <div class="field"><button class="btn small" type="submit">Load Readings</button></div>
       </form>
     </div>
   </section>

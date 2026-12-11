@@ -1,4 +1,4 @@
-{# The bell (decision 0078): the unread count and, on the console, the latest eight. #}
+{# The bell (decision 0079): the unread count and, on the console, the latest eight. #}
 {% set unread = notify_unread(me) if me else 0 %}
 {% if popover %}
 <details class="bell{% if unread %} has{% endif %}">

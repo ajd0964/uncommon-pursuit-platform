@@ -5,13 +5,13 @@
 {% block main %}
 {% set p = c.profile %}
 {% set st = statement %}
-<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><span>{{ c.class_words.split(' community')[0] }}</span><span>/</span><span aria-current="page">{{ p.display_name or p.legal_name }}</span></nav>
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span><a href="/team/properties">Properties</a><span>/</span><span aria-current="page">{{ p.display_name or p.legal_name }}</span></nav>
 <header class="ph">
   <div>
     <h1 class="serif">{{ p.display_name or p.legal_name }} <span class="code big">{{ p.shortcode }}</span></h1>
     <p class="facts-line"><span>{{ c.class_words }}</span><span>{% if p.address_on_file %}{{ p.address_line1 }}, {{ p.locality }}, {{ p.region }}{% else %}Address not yet on file{% endif %}</span><span><b>{{ c.total }}</b> home sites</span>{% if p.age_qualified is not none %}<span>{{ 'Age 55 and over' if p.age_qualified else 'All ages' }}</span>{% endif %}{% for o in c.owners[:1] %}<span>Owner <b>{{ o.shortcode }}</b> {{ '%g'|format(o.percentage) }}%</span>{% endfor %}{% if c.team %}<span>Team <b>{{ c.team[0].name }}</b>{% if c.team|length > 1 %} +{{ c.team|length - 1 }}{% endif %}</span>{% endif %}</p>
   </div>
-  <div class="actions no-print"><a class="btn quiet small" href="/team/community/edit">Edit details</a><a class="btn small" href="/team/community/statement.csv">Export statement</a></div>
+  <div class="actions no-print"><a class="btn quiet small" href="/team/community/edit">Edit Details</a><a class="btn small" href="/team/community/statement.csv">Export Statement</a></div>
 </header>
 
 <nav class="rtabs" aria-label="{{ p.display_name or p.legal_name }}">
@@ -31,14 +31,14 @@
 </nav>
 
 <section class="kpis k8" aria-label="Asset figures">
-  <div class="kpi"><p class="eyebrow">Occupied sites</p><p class="v">{{ c.occupied }} <span class="of">/ {{ c.total }}</span></p><p class="d">{{ c.vacant }} open today</p></div>
+  <div class="kpi"><p class="eyebrow">Occupied Sites</p><p class="v">{{ c.occupied }} <span class="of">/ {{ c.total }}</span></p><p class="d">{{ c.vacant }} open today</p></div>
   <div class="kpi"><p class="eyebrow">Occupancy</p><p class="v">{{ pct(c.occupancy) }}</p><p class="d">Physical, today</p></div>
-  <div class="kpi"><p class="eyebrow">Avg site charge</p><p class="v">{{ whole(roll.avg) if roll.avg is not none else '—' }}</p><p class="d">Monthly, per occupied site</p></div>
+  <div class="kpi"><p class="eyebrow">Avg Site Charge</p><p class="v">{{ whole(roll.avg) if roll.avg is not none else '—' }}</p><p class="d">Monthly, per occupied site</p></div>
   <div class="kpi"><p class="eyebrow">Income · {{ st.year }}</p><p class="v">{{ whole(st.income_total) }}</p><p class="d">Year to date, accrual</p></div>
   <div class="kpi"><p class="eyebrow">NOI · {{ st.year }}</p>{% if st.noi_meaningful %}<p class="v">{{ whole(st.noi) }}</p><p class="d">Margin {{ pct(st.margin) }}</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">No operating expenses posted</p>{% endif %}</div>
-  <div class="kpi"><p class="eyebrow">Open balance</p><p class="v">{{ whole(owed) }}</p><p class="d">{{ owing_count }} households{% if owed_share is not none %} · {{ pct(owed_share) }} of charges{% endif %}</p></div>
-  <div class="kpi"><p class="eyebrow">Deposits held</p><p class="v">{{ whole(c.deposits) }}</p><p class="d">In trust, per the ledger</p></div>
-  <div class="kpi"><p class="eyebrow">Service on time</p>{% if c.service.clocked >= 10 %}<p class="v">{{ pct(100 * c.service.met / c.service.clocked) }}</p><p class="d">{{ c.service.met }} of {{ c.service.clocked }} · D02 §06</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ c.service.clocked }} clocked; shown from 10</p>{% endif %}</div>
+  <div class="kpi"><p class="eyebrow">Open Balance</p><p class="v">{{ whole(owed) }}</p><p class="d">{{ owing_count }} households{% if owed_share is not none %} · {{ pct(owed_share) }} of charges{% endif %}</p></div>
+  <div class="kpi"><p class="eyebrow">Deposits Held</p><p class="v">{{ whole(c.deposits) }}</p><p class="d">In trust, per the ledger</p></div>
+  <div class="kpi"><p class="eyebrow">Service On Time</p>{% if c.service.clocked >= 10 %}<p class="v">{{ pct(100 * c.service.met / c.service.clocked) }}</p><p class="d">{{ c.service.met }} of {{ c.service.clocked }} · D02 §06</p>{% else %}<p class="v nym">Not yet meaningful</p><p class="d">{{ c.service.clocked }} clocked; shown from 10</p>{% endif %}</div>
 </section>
 
 <div class="cols c75">
@@ -81,7 +81,7 @@
         <thead><tr><th>Days past due</th><th class="r">Amount</th><th class="r hp">%</th><th class="r">HH</th></tr></thead>
         <tbody>
           {% for r in ag.rows if r.amount > 0 %}<tr><td class="wrap"><i class="swatch age-{{ r.key }}"></i>{{ r.label }}</td><td class="r">{{ r.amount|money }}</td><td class="r hp">{{ pct(r.share) }}</td><td class="r">{{ r.count }}</td></tr>{% endfor %}
-          <tr class="tot"><td><a href="/team/balances">Open balance</a></td><td class="r">{{ ag.owed|money }}</td><td class="r hp">100.0%</td><td class="r">{{ ag.count }}</td></tr>
+          <tr class="tot"><td><a href="/team/balances">Open Balance</a></td><td class="r">{{ ag.owed|money }}</td><td class="r hp">100.0%</td><td class="r">{{ ag.count }}</td></tr>
         </tbody>
       </table>
       {% if ag.rows|selectattr('key', 'equalto', 'carried')|list %}<p class="mini">Charges posted on the platform age by their due dates. Balances carried in at the November 30 conversion keep no due date and are not guessed into a bucket.</p>{% endif %}
@@ -117,7 +117,7 @@
       <div><dt>Homes on record</dt><dd>{{ c.homes.placed }}{% if c.homes.placed %} · {{ c.homes.resident_owned }} resident-owned, {{ c.homes.community_owned }} community-owned{% endif %}</dd></div>
       <div><dt>Cash in bank</dt><dd>{{ c.cash|money }}</dd></div>
       <div><dt>Resident receivables</dt><dd><a href="/team/balances">{{ c.receivable|money }}</a></dd></div>
-      <div><dt>Deposits held</dt><dd>{{ c.deposits|money }}</dd></div>
+      <div><dt>Deposits Held</dt><dd>{{ c.deposits|money }}</dd></div>
       <div><dt>Office</dt><dd>{{ p.office_phone or 'Not on file' }}</dd></div>
       <div><dt>Website</dt><dd>{% if p.website %}<a href="{{ p.website }}" rel="noopener noreferrer">{{ p.website.removeprefix('https://').rstrip('/') }}</a>{% else %}Not on file{% endif %}</dd></div>
       <div><dt>Jurisdiction</dt><dd>{{ p.jurisdiction }} · {{ p.time_zone.split('/')[-1]|replace('_', ' ') }}</dd></div>

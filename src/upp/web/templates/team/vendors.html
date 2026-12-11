@@ -9,7 +9,7 @@
     <h1 class="serif">Vendors</h1>
     <p class="facts-line"><span><b>{{ counts.all }}</b> on the register</span><span><b>{{ open_jobs }}</b> open work orders</span><span>{{ prop.name if scope else 'Every property under your access' }}</span></p>
   </div>
-  <div class="actions"><a class="btn small" href="#add">Add vendor</a></div>
+  <div class="actions"><a class="btn small" href="#add">Add Vendor</a></div>
 </header>
 
 {% if problem == 'vendor' %}<p class="note guidance u-mb-20px" role="alert">A vendor needs its business name and its trade, and an email, if given, must be a whole address.</p>{% endif %}
@@ -33,6 +33,7 @@
   <button class="btn quiet small" type="submit">Show</button>
   <span class="sp"></span>{% if q or trade or show != 'all' %}<a class="link small" href="/team/vendors">Reset</a>{% endif %}
 </form>
+{% if vb %}{% include "team/_viewbar.html" %}{% endif %}
 
 <section class="pcard flat">
   <header><h2>Vendor Register</h2><span class="mini">{{ vendors|length }} shown · by name</span></header>
@@ -65,10 +66,23 @@
     <label class="field"><span class="label">Trade</span><select class="select" name="trade">{% for k, l in trades %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">Phone</span><input class="input" name="phone" type="tel" autocomplete="off"></label>
     <label class="field"><span class="label">Email</span><input class="input" name="email" type="email" autocomplete="off"></label>
+    <label class="field"><span class="label">Fax</span><input class="input" name="fax" type="tel" autocomplete="off"></label>
+    <p class="form-rule">Mailing Address</p>
+    <label class="field span"><span class="label">Street address</span><input class="input" name="address_line1" autocomplete="off"></label>
+    <label class="field"><span class="label">Suite, unit or PO box</span><input class="input" name="address_line2" autocomplete="off"></label>
+    <label class="field"><span class="label">City</span><input class="input" name="city" autocomplete="off"></label>
+    <label class="field"><span class="label">State or province</span><select class="select" name="region"><option value="">Choose</option>{% for k, l in regions %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field"><span class="label">ZIP or postal code</span><input class="input" name="postal_code" autocomplete="off"></label>
+    <p class="form-rule">Primary Contact</p>
+    <label class="field"><span class="label">Contact name</span><input class="input" name="contact_name" autocomplete="off"></label>
+    <label class="field"><span class="label">Title</span><input class="input" name="contact_title" autocomplete="off"></label>
+    <label class="field"><span class="label">Contact phone</span><input class="input" name="contact_phone" type="tel" autocomplete="off"></label>
+    <label class="field"><span class="label">Contact email</span><input class="input" name="contact_email" type="email" autocomplete="off"></label>
+    <p class="form-rule">Compliance</p>
     <label class="field"><span class="label">License number</span><input class="input" name="license_number" autocomplete="off"></label>
     <label class="field"><span class="label">Insurance until</span><input class="input" type="date" name="insurance_until"><span class="hint">The date on its certificate of insurance</span></label>
     <label class="field"><span class="label">W-9</span><select class="select" name="w9_on_file"><option value="no">Not yet on file</option><option value="yes">On file</option></select></label>
-    <div class="field span"><button class="btn small" type="submit">Add to the register</button></div>
+    <div class="field span"><button class="btn small" type="submit">Add To The Register</button></div>
   </form>
 </section>
 {% endblock %}

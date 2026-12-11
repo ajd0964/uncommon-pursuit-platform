@@ -6,7 +6,13 @@ editor can later hide an entry by its key. What is folded is a display preferenc
 one cookie, read here so the page arrives already drawn the way it was left (no flash), and
 written by console.js in place or by /team/rail/fold without script.
 
-Defaults: a section is open, a page's sub-pages are closed. The cookie lists only the keys
+Ara 2026-12-10 (decision 0078): sections by function (Operate, Property, Marketing,
+Communications, Accounting, Portfolio, Insight, Administration), none named for a property,
+and pages nested to any depth, so the property's records read Properties > Units > Assets >
+Residents.
+
+Defaults: a section is open, a page's sub-pages are closed, except the Property hierarchy,
+which starts open. The cookie lists only the keys
 flipped from their default, so a new section or sub-page arrives in its default state."""
 
 from __future__ import annotations
@@ -30,6 +36,7 @@ class Entry:
     paths: tuple[str, ...] = ()  # extra paths that belong to this entry
     children: tuple[Entry, ...] = ()
     hide_zero: bool = False  # a count shown only when there is something to do
+    open_default: bool = False  # its sub-pages start open (the Property hierarchy)
 
 
 @dataclass(frozen=True)
@@ -52,41 +59,6 @@ TREE: tuple[Section, ...] = (
                 "experience",
                 children=(Entry("canon", "Canon Library", "/team/experience/canon", "canon"),),
             ),
-        ),
-    ),
-    Section(
-        "portfolio",
-        "Portfolio",
-        (
-            Entry("portfolio", "Overview", "/team/portfolio", nav="portfolio"),
-            Entry("properties", "Properties", "/team/properties", "properties", "properties"),
-            Entry("owners", "Owners", "/team/owners", "owners", "owners"),
-            Entry("entities", "Entities", "/team/entities", "entities"),
-            Entry(
-                "sites",
-                "Units",
-                "/team/sites",
-                "sites",
-                "sites",
-                rail_only=False,
-                paths=("/team/unit-types",),
-                children=(Entry("homes", "Homes", "/team/homes"),),
-            ),
-            Entry(
-                "residents",
-                "Residents",
-                "/team/residents",
-                "residents",
-                "residents",
-                False,
-                paths=("/team/households",),
-                children=(
-                    Entry("prospects", "Prospects", "/team/prospects", "prospects"),
-                    Entry("stays", "Stays", "/team/stays", "stays"),
-                ),
-            ),
-            Entry("vendors", "Vendors", "/team/vendors", "vendors", "vendors"),
-            Entry("assets", "Assets", "/team/assets", "assets", "assets"),
         ),
     ),
     Section(
@@ -119,6 +91,7 @@ TREE: tuple[Section, ...] = (
                     Entry("orders", "Purchase Orders", "/team/maintenance/orders"),
                 ),
             ),
+            Entry("vendors", "Vendors", "/team/vendors", "vendors", "vendors"),
             Entry(
                 "frontdesk",
                 "Front Desk",
@@ -126,8 +99,94 @@ TREE: tuple[Section, ...] = (
                 "frontdesk",
                 "packages",
                 hide_zero=True,
+                children=(Entry("stays", "Stays", "/team/stays", "stays"),),
             ),
             Entry("digest", "Daily Digest", "/team/digest", "digest"),
+        ),
+    ),
+    # Ara 2026-12-10: no section named for a property or an asset; the property's records
+    # read as one hierarchy, Property > Units > Assets > Residents (decision 0078).
+    Section(
+        "property",
+        "Property",
+        (
+            Entry(
+                "properties",
+                "Properties",
+                "/team/properties",
+                "properties",
+                "properties",
+                open_default=True,
+                children=(
+                    Entry(
+                        "sites",
+                        "Units",
+                        "/team/sites",
+                        "sites",
+                        "sites",
+                        rail_only=False,
+                        paths=("/team/unit-types",),
+                        open_default=True,
+                        children=(
+                            Entry(
+                                "assets",
+                                "Assets",
+                                "/team/assets",
+                                "assets",
+                                "assets",
+                                open_default=True,
+                                children=(
+                                    Entry("homes", "Homes", "/team/homes"),
+                                    Entry(
+                                        "residents",
+                                        "Residents",
+                                        "/team/residents",
+                                        "residents",
+                                        "residents",
+                                        False,
+                                        paths=("/team/households",),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            Entry(
+                "community",
+                "Property Overview",
+                "/team/community",
+                "community",
+                rail_only=False,
+                children=(
+                    Entry("sitemap", "Site Map", "/team/sitemap"),
+                    Entry("amenities", "Amenities", "/team/amenities", "amenities", "amenities"),
+                    Entry("community_benchmarks", "Benchmarks", "/team/community/benchmarks"),
+                    Entry(
+                        "fairhousing",
+                        "Fair Housing",
+                        "/team/fair-housing",
+                        "fairhousing",
+                        "accommodations",
+                        hide_zero=True,
+                    ),
+                ),
+            ),
+        ),
+    ),
+    Section(
+        "marketing",
+        "Marketing",
+        (
+            Entry("prospects", "Prospects", "/team/prospects", "prospects"),
+            Entry("reviews", "Reviews", "/team/community/reviews"),
+            Entry("market", "Market Comparables", "/team/community/market"),
+        ),
+    ),
+    Section(
+        "comms",
+        "Communications",
+        (
             Entry(
                 "inbox",
                 "Email",
@@ -135,40 +194,11 @@ TREE: tuple[Section, ...] = (
                 "inbox",
                 children=(Entry("signatures", "Signatures", "/team/signatures", "signatures"),),
             ),
+            Entry("texts", "Text", "/team/texts", "texts"),
             Entry("calls", "Calls", "/team/calls", "calls"),
             Entry("broadcasts", "Broadcasts", "/team/broadcasts", "broadcasts"),
             Entry("notifications", "Notifications", "/team/notifications", "notifications"),
             Entry("translations", "Translations", "/team/translations", "translations"),
-            Entry("billing", "Billing", "/team/billing", "billing"),
-        ),
-    ),
-    Section(
-        "property",
-        "{property}",
-        (
-            Entry(
-                "community",
-                "Community",
-                "/team/community",
-                "community",
-                rail_only=False,
-                children=(
-                    Entry("sitemap", "Site Map", "/team/sitemap"),
-                    Entry("reviews", "Reviews", "/team/community/reviews"),
-                    Entry("market", "Market", "/team/community/market"),
-                    Entry("community_benchmarks", "Benchmarks", "/team/community/benchmarks"),
-                ),
-            ),
-            Entry("amenities", "Amenities", "/team/amenities", "amenities", "amenities"),
-            Entry(
-                "fairhousing",
-                "Fair Housing",
-                "/team/fair-housing",
-                "fairhousing",
-                "accommodations",
-                hide_zero=True,
-            ),  # fmt: skip
-            Entry("balances", "Open Balance", "/team/balances", "balances", "owing"),
         ),
     ),
     Section(
@@ -181,9 +211,9 @@ TREE: tuple[Section, ...] = (
                 "/team/ledger",
                 "ledger",
                 children=(
-                    Entry("books", "Trial Balance", "/team/community/books", "books"),
                     Entry("journal", "Journal Entries", "/team/ledger/journal"),
                     Entry("chart", "Chart Of Accounts", "/team/ledger/accounts"),
+                    Entry("books", "Trial Balance", "/team/community/books", "books"),
                 ),
             ),
             Entry(
@@ -203,16 +233,43 @@ TREE: tuple[Section, ...] = (
                 ),
             ),
             Entry(
-                "close", "Month-End Close", "/team/close", "close", "close_waiting", hide_zero=True
-            ),  # fmt: skip
-            Entry("currency", "Currency", "/team/currency", "currency"),
-            Entry(
-                "card_payments",
-                "Card Payments",
-                "/team/card-payments",
-                "card_payments",
-                children=(Entry("onboarding", "Onboarding", "/team/card-payments/onboarding"),),
+                "balances",
+                "Accounts Receivable",
+                "/team/balances",
+                "balances",
+                "owing",
+                children=(
+                    Entry("billing", "Billing", "/team/billing", "billing"),
+                    Entry(
+                        "card_payments",
+                        "Card Payments",
+                        "/team/card-payments",
+                        "card_payments",
+                        children=(
+                            Entry("onboarding", "Onboarding", "/team/card-payments/onboarding"),
+                        ),
+                    ),
+                ),
             ),
+            Entry(
+                "close",
+                "Closing Periods",
+                "/team/close",
+                "close",
+                "close_waiting",
+                hide_zero=True,
+            ),
+            Entry("currency", "Currency", "/team/currency", "currency"),
+        ),
+    ),
+    Section(
+        "portfolio",
+        "Portfolio",
+        (
+            Entry("portfolio", "Overview", "/team/portfolio", nav="portfolio"),
+            Entry("owners", "Owners", "/team/owners", "owners", "owners"),
+            Entry("entities", "Entities", "/team/entities", "entities"),
+            Entry("benchmarks", "Benchmarks", "/team/benchmarks", "benchmarks"),
         ),
     ),
     Section(
@@ -220,16 +277,12 @@ TREE: tuple[Section, ...] = (
         "Insight",
         (
             Entry("reports", "Reports", "/team/reports", "reports"),
-            Entry("benchmarks", "Benchmarks", "/team/benchmarks", "benchmarks"),
             Entry("surveys", "Surveys", "/team/surveys", "surveys", "follow_ups", hide_zero=True),
             Entry("polls", "Polls", "/team/polls", "polls", "polls", hide_zero=True),
             Entry("ask", "Ask", "/team/ask", "ask"),
             Entry("ai", "AI Drafts", "/team/ai", "ai", "ai_drafts", hide_zero=True),
         ),
     ),
-)
-
-TREE = TREE + (
     Section(
         "admin",
         "Administration",
@@ -291,6 +344,7 @@ FEATURES = {
     "close": "acct.close",
     "currency": "acct.currency",
     "translations": "comms.translations",
+    "texts": "comms.messages",
     "card_payments": "pay.card",
     "onboarding": "pay.merchant",
     "reports": "insight.reports",
@@ -304,8 +358,17 @@ FEATURES = {
     "api": "admin.api",
 }
 
+
+def walk(entries: tuple[Entry, ...] | None = None) -> list[Entry]:
+    """Every entry at every depth, parents before their sub-pages."""
+    if entries is None:
+        return [x for sec in TREE for x in walk(sec.entries)]
+    return [x for e in entries for x in (e, *walk(e.children))]
+
+
 SECTION_KEYS = frozenset(s.key for s in TREE)
-PARENT_KEYS = frozenset(e.key for s in TREE for e in s.entries if e.children)
+PARENT_KEYS = frozenset(e.key for e in walk() if e.children)
+OPEN_KEYS = frozenset(e.key for e in walk() if e.children and e.open_default)
 FOLD_KEYS = SECTION_KEYS | PARENT_KEYS
 
 
@@ -345,48 +408,53 @@ def build(
     cookie: str | None,
     nc: dict,
     assets: list,
-    prop: str | None,
+    prop: str | None = None,
     can: Callable[[str], bool] | None = None,
 ) -> list[dict]:
-    """The rail as drawn for this page: each section and entry with its open state, the
-    current page marked, and each parent that holds the current page marked as holding it.
-    The deepest match wins, so Reviews is current on /team/community/reviews, not
-    Community. An entry whose feature the caller's roles cannot View is left out, its
-    sub-pages with it, and a section left empty is not drawn (decision 0040)."""
+    """The rail as drawn for this page: each section and entry, at any depth, with its open
+    state, the current page marked, and each parent that holds the current page marked as
+    holding it. The deepest page that owns the path wins, so Reviews is current on
+    /team/community/reviews and Trial Balance on /team/community/books. An entry whose
+    feature the caller's roles cannot View is left out, its sub-pages with it, and a
+    section left empty is not drawn (decision 0040). `prop` is kept for callers; no
+    section is named for a property any more (decision 0078)."""
     flips = flipped(cookie)
 
     def shown(entry: Entry) -> bool:
         feature = FEATURES.get(entry.key)
         return can is None or feature is None or bool(can(feature))
 
-    tree = []
-    for sec in TREE:
-        es = [(e, [c for c in e.children if shown(c)]) for e in sec.entries if shown(e)]
-        if es:
-            tree.append((sec, es))
+    def prune(entries: tuple[Entry, ...]) -> list[tuple[Entry, list]]:
+        """A page the caller cannot open is left out; its sub-pages they can open move up
+        to its place, so Amenities stays reachable for a role without the property page."""
+        out: list[tuple[Entry, list]] = []
+        for e in entries:
+            if shown(e):
+                out.append((e, prune(e.children)))
+            else:
+                out.extend(prune(e.children))
+        return out
 
-    def current(entry: Entry) -> bool:
-        return _owns(entry, path) or (entry.nav is not None and entry.nav == nav)
+    tree = [(sec, kept) for sec in TREE if (kept := prune(sec.entries))]
 
-    # One entry is current: a sub-page that owns the path beats its parent (Trial Balance
-    # lives under /team/community/books), then a page by path or by its nav key.
-    every = [(e, c) for _, es in tree for e, kids in es for c in kids]
-    chosen = next((c.key for _, c in every if _owns(c, path)), None)
+    def flat(nodes, depth=0):
+        for e, kids in nodes:
+            yield e, depth
+            yield from flat(kids, depth + 1)
+
+    every = [x for _, nodes in tree for x in flat(nodes)]
+    owners = [(e, d) for e, d in every if _owns(e, path)]
+    chosen = max(owners, key=lambda x: (len(x[0].href), x[1]))[0].key if owners else None
     if chosen is None:
-        chosen = next((e.key for _, es in tree for e, _k in es if current(e)), None)
-    if chosen is None:
-        chosen = next((c.key for _, c in every if c.nav and c.nav == nav), None)
+        chosen = next((e.key for e, _ in every if e.nav is not None and e.nav == nav), None)
 
-    sections = []
-    for s, es in tree:
-        entries = []
-        for e, children in es:
-            kids = [
-                {"key": c.key, "label": c.label, "href": c.href, "current": c.key == chosen}
-                for c in children
-            ]
-            holds = any(k["current"] for k in kids)
-            entries.append(
+    def draw(nodes, depth=0) -> list[dict]:
+        out = []
+        for e, kids in nodes:
+            children = draw(kids, depth + 1)
+            holds = any(k["current"] or k["holds"] for k in children)
+            default = e.open_default
+            out.append(
                 {
                     "key": e.key,
                     "label": e.label,
@@ -395,15 +463,22 @@ def build(
                     "count": _count(e, nc, assets),
                     "current": e.key == chosen,
                     "holds": holds,
-                    "children": kids,
-                    "open": bool(kids) and (holds or e.key == chosen or (e.key in flips)),
+                    "depth": depth,
+                    "children": children,
+                    "open": bool(children)
+                    and (holds or e.key == chosen or (default != (e.key in flips))),
                 }
             )
+        return out
+
+    sections = []
+    for s, nodes in tree:
+        entries = draw(nodes)
         holds = any(x["current"] or x["holds"] for x in entries)
         sections.append(
             {
                 "key": s.key,
-                "label": s.label.replace("{property}", prop or "Property"),
+                "label": s.label,
                 "entries": entries,
                 "holds": holds,
                 "open": holds or s.key not in flips,

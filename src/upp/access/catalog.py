@@ -592,7 +592,7 @@ FEATURES: tuple[Feature, ...] = (
         "removes an entry from an edition not yet sent",
         route="/team/digest",
     ),
-    # Built by the notification center PR (decision 0078): View reads the delivery log for
+    # Built by the notification center PR (decision 0079): View reads the delivery log for
     # the properties in scope, Edit releases what waits (held texts, due summaries). Every
     # signed-in person owns their inbox and settings without any grant.
     _f(
@@ -1191,6 +1191,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),
     (r"^/team/leases/", "leasing.leases"),
     (r"^/team/residents/[^/]+/(call|message|preference)", "comms.messages"),
+    (r"^/team/texts", "comms.messages"),
     (r"^/team/residents/[^/]+/activity", "residents.timeline"),
     (r"^/team/residents/[^/]+/request", "service.requests"),
     (r"^/team/residents", "residents.households"),
