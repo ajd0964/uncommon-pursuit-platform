@@ -448,6 +448,173 @@ def benchmark_variance(d: Door, scope: dict, month: date | None = None) -> dict:
     }
 
 
+# GAAP financial statements (decision 0081) ---------------------------------------------------
+
+
+def _gaap(d: Door, month: date):
+    from upp.ledger.statements import build
+
+    end = _next(month) - timedelta(days=1)
+    return build(d.session, d.team_properties, month, end), end
+
+
+def _gaap_basis(st, end: date, what: str) -> str:
+    return f"{what} · US GAAP, accrual" + (
+        f" · combined, intercompany eliminated ({_m(st.eliminated)[0]})" if st.combined else ""
+    )
+
+
+def _lines(rows: list[dict], xs, ncols: int) -> None:
+    for x in xs:
+        rows.append(_row([_t(x.name)] + [_m(x.amount)] + [("", "")] * (ncols - 2)))
+
+
+def balance_sheet(d: Door, scope: dict, month: date) -> dict:
+    """Assets, liabilities and equity at the end of the period, classified (ASC 210)."""
+    st, end = _gaap(d, month)
+    rows: list[dict] = []
+    for sec in (st.current_assets, st.noncurrent_assets):
+        rows.append(_row([_t(sec.title), ("", "")], "grp"))
+        _lines(rows, sec.lines, 2)
+        rows.append(_row([_t(f"Total {sec.title.lower()}"), _m(sec.total)], "tot"))
+    rows.append(_row([_t("Total assets"), _m(st.total_assets)], "tot"))
+    for sec in (st.current_liabilities, st.noncurrent_liabilities):
+        rows.append(_row([_t(sec.title), ("", "")], "grp"))
+        _lines(rows, sec.lines, 2)
+        rows.append(_row([_t(f"Total {sec.title.lower()}"), _m(sec.total)], "tot"))
+    rows.append(_row([_t("Total liabilities"), _m(st.total_liabilities)], "tot"))
+    rows.append(_row([_t("Equity"), ("", "")], "grp"))
+    _lines(rows, st.equity.lines, 2)
+    rows.append(_row([_t("Total equity"), _m(st.equity.total)], "tot"))
+    rows.append(
+        _row(
+            [_t("Total liabilities and equity"), _m(st.total_liabilities + st.equity.total)], "tot"
+        )
+    )
+    return {
+        "columns": [("", ""), (f"{end:%B} {end.day}, {end.year}", "r")],
+        "rows": rows,
+        "basis": _gaap_basis(st, end, f"At {end:%B} {end.day}, {end.year}"),
+        "stem": f"BalanceSheet{month:%b%Y}",
+        "note": "Assets equal liabilities and equity."
+        if st.balances
+        else "Assets do not equal liabilities and equity: open the trial balance.",
+    }
+
+
+def income_statement(d: Door, scope: dict, month: date) -> dict:
+    """Revenue, operating expenses, operating income, other income and expense, and net
+    income, for the month and the fiscal year to date."""
+    st, end = _gaap(d, month)
+    per, ytd = st.income["period"], st.income["year"]
+    rows: list[dict] = []
+
+    def section(key: str, title: str, total_label: str) -> None:
+        names = list(dict.fromkeys([x.name for x in ytd[key]] + [x.name for x in per[key]]))
+        if not names:
+            return
+        p = {x.name: x.amount for x in per[key]}
+        y = {x.name: x.amount for x in ytd[key]}
+        rows.append(_row([_t(title), ("", ""), ("", "")], "grp"))
+        for n in names:
+            rows.append(_row([_t(n), _m(p.get(n, ZERO)), _m(y.get(n, ZERO))]))
+        rows.append(
+            _row(
+                [
+                    _t(total_label),
+                    _m(sum(p.values(), ZERO)),
+                    _m(sum(y.values(), ZERO)),
+                ],
+                "tot",
+            )
+        )
+
+    section("revenue", "Revenue", "Total revenue")
+    section("operating_expense", "Operating expenses", "Total operating expenses")
+    rows.append(
+        _row(
+            [
+                _t("Operating income"),
+                _m(st.operating_income("period")),
+                _m(st.operating_income("year")),
+            ],
+            "tot",
+        )
+    )
+    section("other_income", "Other income", "Total other income")
+    section("other_expense", "Other expense", "Total other expense")
+    rows.append(
+        _row(
+            [_t("Net income"), _m(st.net_income("period")), _m(st.net_income("year"))],
+            "tot",
+        )
+    )
+    fy = st.fiscal_year_start
+    return {
+        "columns": [
+            ("", ""),
+            (f"{month:%B %Y}", "r"),
+            (f"{fy:%b %Y} to {end:%b %Y}", "r"),
+        ],
+        "rows": rows,
+        "basis": _gaap_basis(st, end, f"{month:%B %Y} and fiscal year to date"),
+        "stem": f"IncomeStatement{month:%b%Y}",
+        "note": "Operating income is revenue less operating expenses; other income and "
+        "expense (purchase discounts, exchange differences, finance charges) fall below it.",
+    }
+
+
+def changes_in_equity(d: Door, scope: dict, month: date) -> dict:
+    """Equity at the start of the month, net income, contributions and distributions, and
+    equity at the end (ASC 205-10-45-1A(d))."""
+    st, end = _gaap(d, month)
+    rows = []
+    for i, x in enumerate(st.equity_changes):
+        last = i in (0, len(st.equity_changes) - 1)
+        rows.append(_row([_t(x.name), _m(x.amount)], "tot" if last else ""))
+    tied = st.equity_changes[-1].amount == st.equity.total
+    return {
+        "columns": [("", ""), (f"{month:%B %Y}", "r")],
+        "rows": rows,
+        "basis": _gaap_basis(st, end, f"{month:%B %Y}"),
+        "stem": f"ChangesInEquity{month:%b%Y}",
+        "note": "Ends at the balance sheet's total equity."
+        if tied
+        else "Does not end at the balance sheet's total equity: open the trial balance.",
+    }
+
+
+def cash_flows(d: Door, scope: dict, month: date) -> dict:
+    """Cash and restricted cash from operating, investing and financing activities, by the
+    indirect method (ASC 230)."""
+    st, end = _gaap(d, month)
+    rows = []
+    net = ZERO
+    for key, title in (
+        ("operating", "Operating activities"),
+        ("investing", "Investing activities"),
+        ("financing", "Financing activities"),
+    ):
+        xs = st.cash_flows[key]
+        rows.append(_row([_t(title), ("", "")], "grp"))
+        _lines(rows, xs, 2)
+        total = sum((x.amount for x in xs), ZERO)
+        net += total
+        rows.append(_row([_t(f"Net cash from {title.lower()}"), _m(total)], "tot"))
+    rows.append(_row([_t("Net change in cash and restricted cash"), _m(net)], "tot"))
+    rows.append(_row([_t("Cash and restricted cash at the start"), _m(st.cash_opening)]))
+    rows.append(_row([_t("Cash and restricted cash at the end"), _m(st.cash_closing)], "tot"))
+    return {
+        "columns": [("", ""), (f"{month:%B %Y}", "r")],
+        "rows": rows,
+        "basis": _gaap_basis(st, end, f"{month:%B %Y} · indirect method"),
+        "stem": f"CashFlows{month:%b%Y}",
+        "note": "Ties to the change in cash and restricted cash on the balance sheet."
+        if st.cash_flows_tie
+        else "Does not tie to the change in cash: open the trial balance.",
+    }
+
+
 # The library -------------------------------------------------------------------------------
 # key: (group, title, builder, has a period)
 
@@ -458,6 +625,10 @@ LIBRARY = {
         operating_statement_12,
         True,
     ),
+    "balance-sheet": ("Financial", "Balance Sheet", balance_sheet, True),
+    "income-statement": ("Financial", "Income Statement", income_statement, True),
+    "changes-in-equity": ("Financial", "Statement Of Changes In Equity", changes_in_equity, True),
+    "cash-flows": ("Financial", "Statement Of Cash Flows", cash_flows, True),
     "trial-balance": ("Financial", "Trial balance", trial_balance, True),
     "aging": ("Receivables", "Aging by household", aging_by_household, False),
     "rent-roll": ("Occupancy and leasing", "Rent roll", rent_roll, False),
@@ -468,6 +639,10 @@ GROUPS = ["Financial", "Receivables", "Occupancy and leasing", "Service", "Bench
 # Where each report's own screen lives, for the reader who wants to act on a row.
 SCREENS = {
     "trial-balance": ("/team/ledger", "Open the general ledger"),
+    "balance-sheet": ("/team/ledger", "Open the general ledger"),
+    "income-statement": ("/team/ledger", "Open the general ledger"),
+    "changes-in-equity": ("/team/ledger", "Open the general ledger"),
+    "cash-flows": ("/team/ledger", "Open the general ledger"),
     "aging": ("/team/balances", "Open the open balance"),
     "rent-roll": ("/team/residents", "Open residents"),
     "response-clock": ("/team/requests", "Open service"),

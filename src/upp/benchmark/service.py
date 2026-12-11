@@ -35,8 +35,10 @@ from upp.market import service as market
 ZERO = Decimal(0)
 STALE_DAYS = 730  # a reading whose period ended more than two years ago is not compared
 MIN_PEERS = 3
-INCOME_TYPES = ("OPERATING_REVENUE", "NON_OPERATING_REVENUE")
-EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE", "OTHER_EXPENSE")
+# Net operating income takes operating revenue and operating expense only; non-operating
+# income and other expense fall below it, into net income (decision 0081).
+INCOME_TYPES = ("OPERATING_REVENUE",)
+EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE")
 CSV_COLUMNS = ("source", "metric", "asset_class", "region", "size_band", "statistic", "value",
                "period_start", "period_end", "published_on", "confidence", "citation")  # fmt: skip
 LONGEST_IMPORT = 5000

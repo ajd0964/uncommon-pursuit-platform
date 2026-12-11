@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-VERSION = "2026-12-09.1"
+VERSION = "2026-12-11.1"
 
 
 @dataclass(frozen=True)
@@ -33,8 +33,9 @@ MONTH: tuple[Step, ...] = (
         "cutoff",
         2,
         "D17 v94 §14 (invoices to the central accounting lead the same day); cohort: "
-        "Yardi pre-close (REdirect 2026-03-03)",
-        "No invoice received in the month is left unentered",
+        "Yardi pre-close (REdirect 2026-03-03); ASC 606-10-25-27 (a night is earned when "
+        "stayed, decision 0081)",
+        "No invoice received in the month is left unentered, and every night stayed is posted",
     ),
     Step(
         "M02",
