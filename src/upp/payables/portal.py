@@ -207,7 +207,7 @@ def invitation(s: Session, token: str, now: datetime) -> dict | None:
     row = (
         s.execute(
             text(
-                "SELECT i.id, i.user_account_id, a.login, a.mfa_required "
+                "SELECT i.id, i.user_account_id, i.door, a.login, a.mfa_required "
                 "FROM identity.invitation i "
                 "JOIN identity.user_account a ON a.id = i.user_account_id "
                 "WHERE i.token_hash = :h AND i.used_at IS NULL AND i.expires_at > :n "

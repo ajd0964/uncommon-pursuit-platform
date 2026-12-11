@@ -36,6 +36,7 @@ from upp.web import (
     team_amenities,
     team_api,
     team_assets,
+    team_banks,
     team_benchmarks,
     team_calls,
     team_close,
@@ -50,6 +51,7 @@ from upp.web import (
     team_fairhousing,
     team_fields,
     team_frontdesk,
+    team_help,
     team_homes,
     team_households,
     team_inbox,
@@ -64,6 +66,7 @@ from upp.web import (
     team_parts,
     team_payables,
     team_payments,
+    team_people,
     team_polls,
     team_portfolio,
     team_property_entry,
@@ -255,6 +258,8 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(security_pages.router)
     app.include_router(notify_pages.router)
     app.include_router(team_access.router)
+    app.include_router(team_people.router)
+    app.include_router(team_banks.router)
     app.include_router(team_api.router)
     app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)
@@ -292,6 +297,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_benchmarks.router)
     app.include_router(team_reviews.router)
     app.include_router(team_frontdesk.router)
+    app.include_router(team_help.router)
     app.include_router(team_digest.router)
     app.include_router(team_ai.router)
     app.include_router(team_copilot.router)

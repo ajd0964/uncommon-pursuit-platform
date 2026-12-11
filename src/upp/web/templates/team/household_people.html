@@ -30,7 +30,8 @@
       {{ ui.input('Phone', 'phone', p.contacts.get('voice'), type='tel') }}
       {{ ui.submit('Save') }}
     </form>
-    <p class="actions u-mt-8px"><a class="btn small quiet" href="/team/residents/{{ a.id }}/people/{{ p.id }}/more">More Details</a></p>
+    <p class="actions u-mt-8px"><a class="btn small quiet" href="/team/residents/{{ a.id }}/people/{{ p.id }}/more">More Details</a>
+      {% if p.kind != 'organization' %}{% if p.account and p.account.has_password %}<span class="pill ok">Signs In To The Portal</span>{% elif p.contacts.get('email') %}<form class="inline" method="post" action="/team/residents/{{ a.id }}/people/{{ p.id }}/invite" data-confirm="We email {{ p.contacts.get('email') }} a link to choose a password for the resident portal, good for seven days.">{% include "team/_csrf.html" %}<button class="btn small quiet" type="submit">{% if p.account %}Send A New Portal Link{% else %}Invite To The Resident Portal{% endif %}</button></form>{% if p.account and p.account.invite_expires %}<span class="mini">Invited; link good to {{ p.account.invite_expires|day }}</span>{% endif %}{% else %}<span class="mini">Add an email to invite them to the resident portal</span>{% endif %}{% endif %}</p>
     {% if p.role != 'lessee' and me.can('residents.households', 'D') %}
     <details class="u-mt-8px"><summary class="link small">Take Off The Household</summary>
       <form class="grid-form u-mt-8px" method="post" action="/team/residents/{{ a.id }}/people/{{ p.link_id }}/remove">{% include "team/_csrf.html" %}

@@ -34,6 +34,9 @@
 </nav>
 
 {% if problem == 'amount' %}<p class="note guidance u-mb-20px" role="alert">Please enter the amount received and how it was paid.</p>{% endif %}
+{% if problem == 'not_waiting' %}<p class="note guidance u-mb-20px" role="alert">This lease is not waiting for a signature, so it was not sent.</p>{% endif %}
+{% if problem == 'signed' %}<p class="note guidance u-mb-20px" role="alert">Someone has already signed this version; it can no longer change.</p>{% endif %}
+{% if problem == 'no_signer' %}<p class="note guidance u-mb-20px" role="alert">This lease has no one named to sign it. Add the resident on People first.</p>{% endif %}
 {% if problem == 'request' %}<p class="note guidance u-mb-20px" role="alert">Please choose what it is about, how it reached you, and write it in their words.</p>{% endif %}
 
 {% if a.status == 'pending_signature' %}

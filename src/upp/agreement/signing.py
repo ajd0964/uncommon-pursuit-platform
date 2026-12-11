@@ -77,11 +77,29 @@ def _row(session: Session, sql: str, **params):
     return session.execute(text(sql), params).mappings().one()
 
 
+LEASE_TITLES = {
+    "lot_lease": "Home Site Lease",
+    "residential_lease": "Residential Lease",
+    "commercial_lease": "Commercial Lease",
+    "seasonal_stay": "Seasonal Stay Agreement",
+}
+SPACE_WORDS = {
+    "lot": "home site",
+    "apartment": "apartment",
+    "home": "home",
+    "cottage": "cottage",
+    "rv_site": "RV site",
+    "hotel_room": "room",
+    "retail_suite": "retail suite",
+    "office_suite": "office suite",
+}
+
+
 def lease_terms(session: Session, agreement_id: uuid.UUID) -> dict:
     """Everything the lease document states, read from the agreement as it stands."""
     a = _row(
         session,
-        "SELECT a.id, a.reference, a.status, a.jurisdiction, a.property_id, "
+        "SELECT a.id, a.reference, a.type::text AS type, a.status, a.jurisdiction, a.property_id, "
         "coalesce(p.display_name, p.legal_name) AS community, i.legal_name AS issuer, "
         "pp.address_line1, pp.locality, pp.region, pp.postal_code "
         "FROM agreement.agreement a JOIN entity.entity p ON p.id = a.property_id "
@@ -92,7 +110,8 @@ def lease_terms(session: Session, agreement_id: uuid.UUID) -> dict:
     v = _row(session, "SELECT * FROM agreement.current_version(:a)", a=agreement_id)
     lessees = _rows(
         session,
-        "SELECT p.id, concat_ws(' ', p.given_name, p.family_name) AS name, ap.role "
+        "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+        "p.family_name)) AS name, ap.role "
         "FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
         "WHERE ap.agreement_id = :a AND ap.role IN ('lessee', 'occupant') "
         "AND ap.valid @> :d ORDER BY ap.role, ap.id",
@@ -101,11 +120,12 @@ def lease_terms(session: Session, agreement_id: uuid.UUID) -> dict:
     )
     site = session.execute(
         text(
-            "SELECT sp.code FROM agreement.agreement_space s JOIN inventory.space sp "
-            "ON sp.id = s.space_id WHERE s.agreement_id = :a ORDER BY sp.code LIMIT 1"
+            "SELECT sp.code, sp.space_type::text AS space_type FROM agreement.agreement_space s "
+            "JOIN inventory.space sp ON sp.id = s.space_id WHERE s.agreement_id = :a "
+            "ORDER BY sp.code LIMIT 1"
         ),
         {"a": agreement_id},
-    ).scalar_one_or_none()
+    ).one_or_none()
     charges = _rows(
         session,
         "SELECT code, description, amount, frequency, due_day FROM agreement.charge_schedule "
@@ -119,7 +139,12 @@ def lease_terms(session: Session, agreement_id: uuid.UUID) -> dict:
         "community": a["community"],
         "issuer": a["issuer"],
         "jurisdiction": a["jurisdiction"],
-        "home_site": site,
+        "home_site": site[0] if site else None,
+        # What the lease is called and what it leases (decision 0082): a lot lease is a Home
+        # Site Lease; an apartment, a suite or a seasonal stay is named for itself.
+        "type": a["type"],
+        "title": LEASE_TITLES.get(a["type"], "Lease"),
+        "space_word": SPACE_WORDS.get(site[1], "unit") if site else "unit",
         "version": v["version"],
         "kind": v["kind"],
         "starts_on": v["term"].lower,
@@ -178,7 +203,7 @@ def send_lease(session: Session, agreement_id: uuid.UUID, *, actor: str | None =
     doc = file_document(
         session,
         a["property_id"],
-        title=f"Home site lease {terms['reference']}, version {terms['version']}",
+        title=f"{terms['title']} {terms['reference']}, version {terms['version']}",
         media_type="text/html",
         content=content,
         retention_class="lease_agreement",

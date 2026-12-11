@@ -145,6 +145,7 @@ def welcome(request: Request, token: str):
         None,
         step="password" if inv else "gone",
         login=inv["login"] if inv else None,
+        door=inv["door"] if inv else None,
         token=token,
     )
 
@@ -158,7 +159,8 @@ async def welcome_password(request: Request, token: str):
         )
     try:
         with transaction(request.app.state.engine, "upp_auth") as s:
-            login = (portal.invitation(s, token, _now()) or {}).get("login")
+            inv = portal.invitation(s, token, _now()) or {}
+            login, door = inv.get("login"), inv.get("door")
             account, auth_id, secret = portal.set_password(
                 s, token, form.get("password") or "", _now()
             )
@@ -187,6 +189,7 @@ async def welcome_password(request: Request, token: str):
         step="code",
         token=token,
         auth_id=auth_id,
+        door=door,
         key=" ".join(key[i : i + 4] for i in range(0, len(key), 4)),
         uri=provisioning_uri(secret, login or ""),
     )

@@ -133,7 +133,9 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
     known = {f.key for f in catalog.FEATURES}
     assert set(rail.FEATURES.values()) <= known
     every = {e.key for e in rail.walk()}
-    assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today"}
+    # Today and Process Help are every team member's; each chart checks its own feature
+    # (decision 0080).
+    assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today", "help"}
 
     def no_books(feature):
         return feature not in {
@@ -152,6 +154,8 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
             "acct.billing",
             "residents.collections",
             "pay.merchant",
+            "acct.bank_rec",
+            "admin.people",
         }
 
     secs = rail.build("/team", "today", "", {}, [], None, no_books)

@@ -1,0 +1,64 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Team Members And Access{% endblock %}
+{% block main %}
+{{ ui.crumbs([(None, 'Administration'), (None, 'Team Members And Access')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration</p>
+    <h1 class="serif">Team Members And Access</h1>
+    <p class="facts-line"><span><b>{{ people|length }}</b> on the team</span><span><b>{{ people|selectattr('sign_in', 'eq', 'invited')|list|length }}</b> invited, not yet signed in</span><span>Who works where, and with which role</span></p>
+  </div>
+  {% if me.can('admin.people', 'A') %}<div class="actions"><a class="btn small" href="#add">Add Team Member</a></div>{% endif %}
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard flat">
+  <header><h2>Team Members</h2><span class="mini">A role gives its rights at each property listed beside it</span></header>
+  {% if people %}
+  <div class="tscroll" tabindex="0">
+  <table class="t">
+    <thead><tr><th data-sort="text">Name</th><th>Sign-In</th><th>Role And Property</th><th>Since</th><th></th></tr></thead>
+    <tbody>
+    {% for p in people %}
+      {% set rows = p.current or [none] %}
+      {% for a in rows %}
+      <tr{% if loop.first %} id="m-{{ p.id }}"{% endif %}>
+        {% if loop.first %}<td rowspan="{{ rows|length }}"><b>{{ p.given_name }} {{ p.family_name }}</b>{% if p.login %}<br><span class="mini">{{ p.login }}</span>{% endif %}</td>
+        <td rowspan="{{ rows|length }}">{% if p.sign_in == 'active' %}<span class="pill ok">Signs In</span>{% if p.last_sign_in_at %}<br><span class="mini">Last {{ p.last_sign_in_at|day }}</span>{% endif %}{% elif p.sign_in == 'invited' %}<span class="pill">Invited</span>{% if p.invite_expires %}<br><span class="mini">Link good to {{ p.invite_expires|day }}</span>{% endif %}{% if me.can('admin.people', 'A') %}<form method="post" action="/team/admin/people/{{ p.id }}/invite">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Send A New Link</button></form>{% endif %}{% elif p.sign_in == 'off' %}<span class="pill">Turned Off</span>{% else %}<span class="pill">No Sign-In</span>{% endif %}</td>{% endif %}
+        {% if a %}<td>{{ a.role }} · {{ a.place }} <span class="code">{{ a.shortcode }}</span></td><td>{{ a.since|day }}</td>
+        <td>{% if me.can('admin.people', 'D') and p.id != me.party_id %}<form method="post" action="/team/admin/people/assignments/{{ a.id }}/end" data-confirm="Their access to {{ a.place }} as {{ a.role }} ends today. It stays on the record.">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">End</button></form>{% endif %}</td>
+        {% else %}<td class="muted">No access in force</td><td></td><td></td>{% endif %}
+      </tr>
+      {% endfor %}
+      {% if me.can('admin.people', 'A') %}
+      <tr><td colspan="5">
+        <details><summary class="link small">Give {{ p.given_name }} Another Role Or Property</summary>
+        <form class="grid-form u-mt-10px" method="post" action="/team/admin/people/{{ p.id }}/access">
+          {% include "team/_csrf.html" %}
+          {{ ui.select('Role', 'role', roles, '', blank='Choose') }}
+          {{ ui.checks('Properties', 'places', places, [scope] if scope else []) }}
+          {{ ui.submit('Give Access') }}
+        </form></details>
+      </td></tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No team member yet.</p>{% endif %}
+</section>
+{% if me.can('admin.people', 'A') %}
+<section class="pcard" id="add">
+  <header><h2>Add Team Member</h2><span class="mini">They choose their own password from the link we email them</span></header>
+  <form class="pbody grid-form" method="post" action="/team/admin/people">
+    {% include "team/_csrf.html" %}
+    {{ ui.input('First name', 'given_name', f.given_name, required=True) }}
+    {{ ui.input('Last name', 'family_name', f.family_name, required=True) }}
+    {{ ui.input('Email', 'email', f.email, type='email', required=True, hint='Their sign-in, and where the invitation goes') }}
+    {{ ui.select('Role', 'role', roles, f.role, blank='Choose', hint='Set what each role can do under Roles And Permissions') }}
+    {{ ui.checks('Properties', 'places', places, [scope] if scope else [], hint='The role applies at each property chosen') }}
+    {{ ui.submit('Add Team Member') }}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

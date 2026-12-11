@@ -26,7 +26,7 @@ router = APIRouter(prefix="/team")
 
 FLASHES.update(
     {
-        "details_saved": ("ok", "More details saved."),
+        "more_details_saved": ("ok", "More details saved."),
         "details_unchanged": ("ok", "Nothing had changed."),
         "field_added": ("ok", "Field added."),
         "field_saved": ("ok", "Field saved."),
@@ -297,7 +297,7 @@ async def _save(request, d, record_type, record_id, loaded):
             changed = fields.save(d.session, property_id, record_type, record_id, form)
     except (fields.FieldRefused, Refused) as why:
         return _render(request, d, record_type, record_id, loaded, problem=str(why), status=422)
-    return go(loaded[2], "details_saved" if changed else "details_unchanged")
+    return go(loaded[2], "more_details_saved" if changed else "details_unchanged")
 
 
 def _pair(path: str, record_type: str, loader, *, kind=uuid.UUID):

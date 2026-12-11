@@ -1,13 +1,14 @@
 <article class="lease-doc" lang="en">
 <p class="lease-specimen">Specimen of the terms on record, prepared for the {{ t.community }} demonstration. Not a legal instrument.</p>
-<h1>Home Site Lease</h1>
+<h1>{{ t.title }}</h1>
 <p class="lease-ref">{{ t.community }} &middot; Lease {{ t.reference }} &middot; Version&nbsp;{{ t.version }}</p>
 
 <h2>The parties</h2>
-<p>This lease is between {{ t.issuer }} (&ldquo;the community&rdquo;) and {{ t.lessees | join(' and ') }} (&ldquo;the resident&rdquo;){% if t.occupants %}, with {{ t.occupants | join(' and ') }} also living in the home{% endif %}.</p>
+<p>This lease is between {{ t.issuer }} (&ldquo;the community&rdquo;) and {{ t.lessees | join(' and ') }} (&ldquo;the resident&rdquo;){% if t.occupants %}, with {{ t.occupants | join(' and ') }} also living there{% endif %}.</p>
 
-<h2>The home site</h2>
-<p>The community leases home site {{ t.home_site }} at {{ t.community }} to the resident, for the resident's manufactured home.</p>
+{% if t.type == 'lot_lease' %}<h2>The home site</h2>
+<p>The community leases home site {{ t.home_site }} at {{ t.community }} to the resident, for the resident's manufactured home.</p>{% else %}<h2>The premises</h2>
+<p>The community leases {{ t.space_word }} {{ t.home_site }} at {{ t.community }} to the {{ 'tenant' if t.type == 'commercial_lease' else 'resident' }}.</p>{% endif %}
 
 <h2>The term</h2>
 {% if t.month_to_month %}
