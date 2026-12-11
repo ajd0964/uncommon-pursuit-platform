@@ -668,6 +668,42 @@ details.pcard.more[open] > summary::after { content: "−"; }
 .field-register td .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .field-register td .inline-form .field { min-width: 160px; }
 
+/* Process Help (decision 0077): swimlane charts drawn by upp.help.chart with classes only. */
+.inst .howto { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; font-size: var(--fs-sm); color: var(--slate); margin: 0 0 6px; }
+.inst .howto a { color: var(--plum); text-decoration: underline; text-decoration-color: var(--bronze); text-underline-offset: 2px; }
+.inst .help-sum { max-width: 78ch; color: var(--charcoal); font-size: var(--fs-md); line-height: 1.5; margin: 6px 0 0; }
+.inst .help-groups { display: grid; gap: 12px; }
+@media (min-width: 1024px) { .inst .help-groups { grid-template-columns: 1fr 1fr; } }
+.inst .help-groups .pcard { margin-bottom: 0; }
+.inst .help-list { list-style: none; margin: 0; padding: 0; }
+.inst .help-list li + li { border-top: 1px solid var(--limestone); }
+.inst .help-list a { display: grid; gap: 2px; padding: 10px var(--inset); color: var(--noir); text-decoration: none; }
+.inst .help-list a:hover, .inst .help-list a:focus-visible { background: var(--panel); }
+.inst .help-list b { font-weight: 600; font-size: var(--fs-base); }
+.inst .help-list span { color: var(--slate); font-size: var(--fs-sm); line-height: 1.45; }
+.inst .help-rules { margin: 0; padding-left: 18px; font-size: var(--fs-base); line-height: 1.5; }
+.inst .help-rules li + li { margin-top: 6px; }
+.inst .help-basis { margin: 4px 2px 12px; }
+.inst .fc-wrap { overflow-x: auto; padding: 4px var(--inset) 12px; }
+.inst .fc-wrap:focus-visible { outline: 2px solid var(--bronze); outline-offset: -2px; }
+.flowchart { display: block; max-width: none; height: auto; }
+.flowchart .fc-bg { fill: #fff; }
+.flowchart .fc-band { fill: var(--panel); opacity: .55; }
+.flowchart .fc-rule { stroke: var(--limestone); stroke-width: 1; }
+.flowchart .fc-step { fill: #fff; stroke: var(--plum); stroke-width: 1.2; }
+.flowchart .fc-decision { fill: #fff; stroke: var(--plum); stroke-width: 1.6; }
+.flowchart .fc-end { fill: var(--panel); stroke: var(--slate); stroke-width: 1; }
+.flowchart .fc-arrow { stroke: var(--slate); stroke-width: 1.2; }
+.flowchart .fc-head { fill: var(--slate); }
+.flowchart text { font-family: var(--ui); }
+.flowchart .fc-text { font-size: var(--fs-xs); fill: var(--noir); }
+.flowchart .fc-lane { font-size: var(--fs-xs); font-weight: 600; fill: var(--plum); }
+.flowchart .fc-branch { font-size: var(--fs-2xs); font-style: italic; fill: var(--slate); }
+.flowchart .fc-num { font-size: var(--fs-2xs); font-weight: 700; fill: var(--label); }
+.inst .help-unit { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 12px 16px; font-size: var(--fs-base); line-height: 1.5; }
+.inst .help-unit dt { font-variant: small-caps; letter-spacing: .04em; color: var(--slate); }
+.inst .help-unit dd { margin: 0; max-width: 80ch; }
+@media (max-width: 640px) { .inst .help-unit { grid-template-columns: 1fr; } .inst .help-unit dd { margin-bottom: 6px; } }
 /* Buttons: one height, one padding, everywhere in the console (Ara 2026-12-10, decision
    0078). Every size class (small, xsmall, page head, filter bar, reach row) draws the same
    control; a phone gets the 40px touch height. Field Mode keeps its own 44px gloved-hand
