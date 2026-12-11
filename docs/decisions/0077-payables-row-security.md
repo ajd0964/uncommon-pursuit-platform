@@ -1,4 +1,4 @@
-# 0075. Row-level security on vendor bank and payment records; dependency scanning in CI
+# 0077. Row-level security on vendor bank and payment records; dependency scanning in CI
 
 Date: 2026-12-10
 Status: accepted (QA findings M6 and M8, decision 0072; security posture under the owner's

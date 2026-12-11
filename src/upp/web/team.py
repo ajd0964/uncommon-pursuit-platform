@@ -40,6 +40,7 @@ from upp.comms.service import STATUS_WORDS as COMM_STATUS
 from upp.comms.service import messages_for
 from upp.comms.service import preferences as comm_preferences
 from upp.comms.service import status_label as comm_status_label
+from upp.notify import events
 from upp.receivables.methods import ALSO_ACCEPTED as PAY_ALSO
 from upp.receivables.methods import METHODS as PAY_METHODS
 from upp.receivables.methods import PREFERRED as PAY_PREFERRED
@@ -592,6 +593,7 @@ async def send_one(request: Request, agreement_id: uuid.UUID):
                 send_lease(d.session, agreement_id, actor=f"party:{d.party_id}")
         except SigningRefused:
             return go(f"/team/residents/{agreement_id}")
+        events.lease_sent(d.session, events.sender_of(request), agreement_id)
     return go(f"/team/residents/{agreement_id}", "sent")
 
 
@@ -1020,8 +1022,10 @@ async def request_act(request: Request, issue_id: uuid.UUID, act: str):
                 resolve_request(d.session, issue_id, note=note, by_party=d.party_id)
             except pm.ChecklistOpen:
                 return go(f"/team/requests/{issue_id}?problem=checklist")
+            events.service_update(d.session, events.sender_of(request), issue_id, act, note)
             return go(f"/team/requests/{issue_id}", "resolved")
         respond(d.session, issue_id, note=note, by_party=d.party_id)
+        events.service_update(d.session, events.sender_of(request), issue_id, act, note)
     return go(f"/team/requests/{issue_id}", "responded" if act == "respond" else "resolved")
 
 

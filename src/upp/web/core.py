@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlparse
@@ -132,6 +132,25 @@ templates.env.filters.update(
 templates.env.globals.update(charge_label=charge_label)
 templates.env.globals.update(greeting=greeting)
 templates.env.globals.update(rail_tree=rail.build, rail_fold_cookie=rail.FOLD_COOKIE)
+
+
+def _notify_unread(me) -> int:
+    from upp.notify.service import unread_count
+
+    return unread_count(me.session) if me is not None else 0
+
+
+def _notify_latest(me) -> list:
+    from upp.notify.service import inbox
+
+    return inbox(me.session, me.party_id, show="all", limit=8) if me is not None else []
+
+
+templates.env.globals.update(
+    notify_unread=_notify_unread,
+    notify_latest=_notify_latest,
+    now_utc=lambda: datetime.now(UTC),
+)
 templates.env.globals.update(
     current_lang=lambda: catalog.current.get(), text_dir=lambda: fmt.direction()
 )

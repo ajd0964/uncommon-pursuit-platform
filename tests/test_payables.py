@@ -640,7 +640,7 @@ def test_a_worthwhile_discount_is_taken_on_its_day_and_posted_and_a_return_rever
 
 
 def test_vendor_bank_and_payment_rows_follow_the_callers_scope(world):
-    """QA M6 (decision 0075): the application role sees payables rows only where it sees the
+    """QA M6 (decision 0077): the application role sees payables rows only where it sees the
     vendor or the payment request, and the vault's bank lookup answers only for those."""
     bid = ready_bank(world, account="000555666777")
     token = q(world, "SELECT token FROM payables.vendor_bank WHERE id = :b", b=bid)

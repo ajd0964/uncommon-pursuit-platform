@@ -1,4 +1,4 @@
-"""Row-level security on the vendor bank and payment tables (decision 0075).
+"""Row-level security on the vendor bank and payment tables (decision 0077).
 
 QA finding M6 (decision 0072): payables.vendor_terms, vendor_bank, payment, payment_bill,
 bill_line and notice had no row-level security, so the application role read every
@@ -14,15 +14,15 @@ which runs with the vault's rights, answered for any token.
    caller can see (team scope) or on one of the signed-in contact's own vendors (the vendor
    door). The ledger writer is unchanged.
 
-Revision ID: 0068
-Revises: 0067
+Revision ID: 0070
+Revises: 0069
 Create Date: 2026-12-10
 """
 
 from alembic import op
 
-revision = "0068"
-down_revision = "0067"
+revision = "0070"
+down_revision = "0069"
 branch_labels = None
 depends_on = None
 

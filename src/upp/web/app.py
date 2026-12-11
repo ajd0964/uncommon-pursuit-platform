@@ -21,6 +21,7 @@ from upp.ledger import ledger_engine
 from upp.locale import catalog
 from upp.web import (
     field,
+    notify_pages,
     resident,
     resident_amenities,
     resident_digest,
@@ -176,8 +177,14 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         login = (form.get("login") or "").strip()
         password = form.get("password") or ""
         code = (form.get("code") or "").strip() or None
+        from upp.notify import events
+
+        c = client_of(request)
         with transaction(request.app.state.engine, "upp_auth") as s:
-            result = sign_in(s, login, password, code, client=client_of(request))
+            result = sign_in(s, login, password, code, client=c)
+            new_device = result.outcome is SignIn.OK and events.device_is_new(
+                s, result.account_id, c.agent
+            )
         if result.outcome is SignIn.NEEDS_CODE:
             return page(request, "sign_in.html", step="code", login=login)
         if result.outcome is SignIn.NEEDS_ENROLMENT:
@@ -189,6 +196,14 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
                 step="code" if code else "password",
                 login=login,
                 problem="denied",
+            )
+        if new_device:
+            events.system(
+                request.app.state.engine,
+                lambda s: events.signed_in(
+                    s, events.sender_of(request), result.account_id, c.agent, c.ip
+                ),
+                token=result.session_token,
             )
         response = go("/")
         response.set_cookie(
@@ -235,6 +250,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
         return {"ok": True}
 
     app.include_router(security_pages.router)
+    app.include_router(notify_pages.router)
     app.include_router(team_access.router)
     app.include_router(team_api.router)
     app.include_router(team_dashboard.router)

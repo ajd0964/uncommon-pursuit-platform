@@ -112,7 +112,7 @@ async def log_package(request: Request):
         _as(d)
         notify = form.get("notify", "yes") == "yes"
         try:
-            _, told = fd.log_package(
+            package_id, told = fd.log_package(
                 d.session,
                 sender(request),
                 prop["id"],
@@ -127,6 +127,9 @@ async def log_package(request: Request):
             )
         except fd.DeskRefused as why:
             return _render(request, d, problem=f"The package was not logged. {why}", code=422)
+        from upp.notify import events
+
+        events.package_arrived(d.session, sender(request), prop["id"], package_id)
     if not notify:
         return go(BACK, "package_logged_quiet")
     return go(BACK, "package_logged" if told and told.told else "package_untold")

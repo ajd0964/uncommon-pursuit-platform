@@ -592,6 +592,19 @@ FEATURES: tuple[Feature, ...] = (
         "removes an entry from an edition not yet sent",
         route="/team/digest",
     ),
+    # Built by the notification center PR (decision 0078): View reads the delivery log for
+    # the properties in scope, Edit releases what waits (held texts, due summaries). Every
+    # signed-in person owns their inbox and settings without any grant.
+    _f(
+        "comms.notifications",
+        "Communications",
+        "Notifications",
+        T,
+        "F01.07 F02.14",
+        "live",
+        "VE",
+        route="/team/notifications",
+    ),
     _f(
         "comms.chat",
         "Communications",
@@ -1200,6 +1213,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/close", "acct.close"),
     (r"^/team/currency", "acct.currency"),
     (r"^/team/translations", "comms.translations"),
+    (r"^/team/notifications", "comms.notifications"),
     (r"^/team/digest", "comms.digest"),
     (r"^/team/billing", "acct.billing"),
     (r"^/team/balances", "residents.collections"),

@@ -3,7 +3,7 @@
 {% block styles %}<link rel="stylesheet" href="/static/console.css"><link rel="stylesheet" href="/static/field.css">{% endblock %}
 {% block body %}
 <header class="fhead">
-  <div class="r"><a class="mark" href="/field"><b>The Uncommon Pursuit</b></a><span class="who">{{ me.name if me else '' }}</span></div>
+  <div class="r"><a class="mark" href="/field"><b>The Uncommon Pursuit</b></a><span class="end"><span class="who">{{ me.name if me else '' }}</span>{% include "_bell.html" %}</span></div>
   <h1>{% block heading %}{% endblock %}</h1>
   <p class="s">{% block sub %}{% endblock %}</p>
 </header>
