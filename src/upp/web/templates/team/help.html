@@ -1,0 +1,27 @@
+{% extends "team/base.html" %}
+{% block title %}Process Help · The Uncommon Pursuit{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><span>Help</span><span>/</span><span aria-current="page">Process Help</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Help · How The Work Flows</p>
+    <h1 class="serif">Process Help</h1>
+    <p class="facts-line"><span><b>{{ count }}</b> {{ 'process' if count == 1 else 'processes' }} you can open</span><span>Each drawn from the platform's own rules</span><span>Lanes show who acts</span></p>
+  </div>
+</header>
+{% if not groups %}
+<section class="pcard flat"><div class="pbody"><p>Your roles do not show any feature with a process chart yet.</p></div></section>
+{% endif %}
+<div class="help-groups">
+{% for g, flows in groups %}
+<section class="pcard flat">
+  <header><h2>{{ g }}</h2><span class="mini">{{ flows|length }}</span></header>
+  <ul class="help-list">
+    {% for f in flows %}
+    <li><a href="/team/help/{{ f.key }}"><b>{{ f.name }}</b><span>{{ f.summary }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+</div>
+{% endblock %}

@@ -239,6 +239,9 @@ TREE = TREE + (
             Entry("fields", "Custom Fields", "/team/admin/fields", "fields"),
         ),
     ),
+    # Every team member sees Process Help; each chart opens with View on its own feature
+    # (decision 0078).
+    Section("help", "Help", (Entry("help", "Process Help", "/team/help", "help"),)),
 )
 
 # The catalog feature whose View shows each entry (decision 0040, upp.access.catalog). An

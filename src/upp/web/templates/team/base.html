@@ -50,6 +50,8 @@
 </nav>
 <div class="shell">
   <main id="main" class="page page-wide">
+    {% set how = process_help(request.url.path, me.can) if me else [] %}
+    {% if how %}<nav class="howto" aria-label="How this works"><span>How This Works:</span>{% for x in how %}<a href="/team/help/{{ x.key }}">{{ x.name }}</a>{% endfor %}</nav>{% endif %}
     {% include "_flash.html" %}
     {% block main %}{% endblock %}
   </main>

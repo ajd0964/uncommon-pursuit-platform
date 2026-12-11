@@ -1,0 +1,52 @@
+{% extends "team/base.html" %}
+{% block title %}{{ flow.name }} · Process Help{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/help">Process Help</a><span>/</span><span>{{ flow.group }}</span><span>/</span><span aria-current="page">{{ flow.name }}</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Process Help · {{ flow.group }}</p>
+    <h1 class="serif">{{ flow.name }}</h1>
+    <p class="help-sum">{{ flow.summary }}</p>
+  </div>
+  <div class="actions"><a class="btn small" href="{{ flow.screen }}">Open The Screen</a></div>
+</header>
+
+<section class="pcard flat">
+  <header><h2>The Flow</h2><span class="mini">Each lane is who acts · numbered boxes are steps · diamonds are decisions</span></header>
+  <div class="fc-wrap" tabindex="0" role="group" aria-label="{{ flow.name }} chart">{{ svg }}</div>
+</section>
+
+<div class="cols c75 help-cols">
+<section class="pcard flat">
+  <header><h2>Step By Step</h2></header>
+  <div class="tscroll" tabindex="0">
+  <table class="t">
+    <thead><tr><th class="r">Step</th><th>Who</th><th>What Happens</th></tr></thead>
+    <tbody>
+    {% for s in steps %}
+      <tr><td class="r">{{ s.num or '' }}</td><td>{{ s.lane }}</td><td><b>{{ s.text }}</b>{% if s.does %}<br><span class="mini">{{ s.does }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div>
+{% if flow.rules %}
+<section class="pcard flat">
+  <header><h2>Rules The Platform Holds</h2></header>
+  <div class="pbody"><ul class="help-rules">{% for r in flow.rules %}<li>{{ r }}</li>{% endfor %}</ul></div>
+</section>
+{% endif %}
+{% if related %}
+<section class="pcard flat">
+  <header><h2>Related Processes</h2></header>
+  <div class="pbody"><ul class="help-rules">{% for r in related %}<li><a href="/team/help/{{ r.key }}">{{ r.name }}</a></li>{% endfor %}</ul></div>
+</section>
+{% endif %}
+{% if flow.basis %}
+<p class="mini help-basis">Basis: {{ flow.basis|join(' · ') }}</p>
+{% endif %}
+</div>
+</div>
+{% endblock %}

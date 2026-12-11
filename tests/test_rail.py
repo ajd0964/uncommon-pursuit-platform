@@ -111,7 +111,9 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
     every = {e.key for s in rail.TREE for e in s.entries} | {
         c.key for s in rail.TREE for e in s.entries for c in e.children
     }
-    assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today"}
+    # Today and Process Help are every team member's; each chart checks its own feature
+    # (decision 0078).
+    assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today", "help"}
 
     def no_books(feature):
         return feature not in {
