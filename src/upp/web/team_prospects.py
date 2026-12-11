@@ -141,12 +141,16 @@ def prospects(request: Request, stage: str = "open", q: str = ""):
         if q:
             needle = q.lower()
             rows = [r for r in rows if needle in (r["name"] or "").lower()]
+        from upp.web import views
+
+        rows, vb = views.bar(request, d, views.PROSPECTS, rows)
         return page(
             request,
             "team/prospects.html",
             d,
             **_base(d, "prospects"),
             rows=rows,
+            vb=vb,
             stage=stage,
             stages=[("open", "Open")] + STAGES + [("all", "All")],
             counts=counts,

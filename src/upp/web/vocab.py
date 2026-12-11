@@ -244,3 +244,22 @@ REGIONS = {"US": US_STATES, "CA": CA_PROVINCES, "MX": MX_STATES}
 REGION_OPTIONS = [
     (f"{c}-{code}", f"{name} ({c})") for c, rows in REGIONS.items() for code, name in rows
 ]
+
+
+CA_PROVINCES = [
+    ("AB", "Alberta"), ("BC", "British Columbia"), ("MB", "Manitoba"), ("NB", "New Brunswick"),
+    ("NL", "Newfoundland and Labrador"), ("NS", "Nova Scotia"), ("NT", "Northwest Territories"),
+    ("NU", "Nunavut"), ("ON", "Ontario"), ("PE", "Prince Edward Island"), ("QC", "Quebec"),
+    ("SK", "Saskatchewan"), ("YT", "Yukon"),
+]  # fmt: skip
+# Every state and province a vendor's mailing address may name, as one dropdown (0078).
+REGIONS = (
+    list(US_STATES)
+    + CA_PROVINCES
+    + [
+        (k, f"{v} (Mexico)")
+        for k, v in MX_STATES
+        if k not in {c for c, _ in US_STATES + CA_PROVINCES}
+    ]
+)
+REGION_CODES = frozenset(k for k, _ in REGIONS)

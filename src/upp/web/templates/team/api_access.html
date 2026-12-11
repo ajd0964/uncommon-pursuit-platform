@@ -8,6 +8,7 @@
     <h1 class="serif">API Access</h1>
     <p class="facts-line"><span><b>{{ tokens|selectattr('live')|list|length }}</b> live tokens</span><span>Version <b>v1</b> at <b>/api/v1</b></span><span>A token never carries more than its holder's roles allow, and ends within 90 days</span></p>
   </div>
+  <div class="actions">{% if me.can('admin.api', 'A') %}<a class="btn small" href="#issue-token">Issue Token</a>{% endif %}</div>
 </header>
 {% if secret %}
 <section class="pcard banner ok" role="status">
@@ -35,7 +36,7 @@
           <td>{{ t.last_used_at|day('short') if t.last_used_at else 'Never' }}</td>
           <td>{% if t.revoked_at %}<span class="pill">Revoked · {{ t.revoked_why }}</span>{% elif not t.live %}<span class="pill">Ended</span>{% else %}<span class="pill ok">Live</span>{% endif %}</td>
           <td>{% if t.live and (t.party_id == me.party_id or me.can('admin.api', 'D')) %}
-            <form method="post" action="/team/admin/api/{{ t.id }}/revoke">{% include "team/_csrf.html" %}<input type="hidden" name="reason" value="Revoked at the console"><button class="btn small ghost" type="submit">Revoke</button></form>
+            <form method="post" action="/team/admin/api/{{ t.id }}/revoke">{% include "team/_csrf.html" %}<input type="hidden" name="reason" value="Revoked at the console"><button class="btn small quiet" type="submit">Revoke</button></form>
           {% endif %}</td>
         </tr>
         {% else %}<tr><td colspan="8" class="mini">No tokens yet. Issue one beside this list.</td></tr>{% endfor %}
@@ -57,7 +58,7 @@
   <aside class="colstack">
     {% if me.can('admin.api', 'A') %}
     <section class="pcard">
-      <header><h2>Issue A Token</h2><span class="mini">For your own use: a script, a report, one of our apps</span></header>
+      <header><h2 id="issue-token">Issue A Token</h2><span class="mini">For your own use: a script, a report, one of our apps</span></header>
       <form class="pbody" method="post" action="/team/admin/api">
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">Name</span><input class="input" name="name" maxlength="80" required autocomplete="off" placeholder="Month-end export"></label>

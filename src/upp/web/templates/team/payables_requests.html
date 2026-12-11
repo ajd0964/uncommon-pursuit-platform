@@ -8,12 +8,12 @@
     <h1 class="serif">Payment Requests</h1>
     <p class="facts-line">{% if o %}<span>Pays by <b>{{ rail_words[o.rail] }}</b>{% if o.rail == 'network' %} ({{ o.network_name }}){% endif %}</span><span>{% if o.connected %}Connected{% else %}<span class="pill">Simulated · no money moves</span>{% endif %}</span>{% else %}<span>Payment settings are not set yet</span>{% endif %}</p>
   </div>
-  <div class="actions"><a class="btn small quiet" href="/team/payables/settings">Payment Settings</a></div>
+  <div class="actions">{% if me.can('acct.vendor_payments', 'A') %}<a class="btn small" href="#request-payment">Request Payment</a>{% endif %}<a class="btn small quiet" href="/team/payables/settings">Payment Settings</a></div>
 </header>
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'refused' or problem == 'only' %}No entered invoice is ready to pay for that date. Each vendor below says what it needs.{% else %}That could not be done.{% endif %}</p>{% endif %}
 {% if not o %}<p class="note guidance">Set how this property pays its vendors before requesting payment. <a class="link" href="/team/payables/settings">Payment Settings</a></p>{% else %}
 <section class="pcard">
-  <header><h2>Request Payment</h2><span class="mini">Stage 4 · entered invoices whose pay date is on or before this date</span></header>
+  <header><h2 id="request-payment">Request Payment</h2><span class="mini">Stage 4 · entered invoices whose pay date is on or before this date</span></header>
   <form class="fbar" method="get" action="/team/payables/requests">
     <label><span class="k">Pay date</span><input type="date" name="pay_on" value="{{ pay_on }}"></label>
     <button class="btn quiet small" type="submit">Show</button>

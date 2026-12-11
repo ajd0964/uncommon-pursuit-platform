@@ -3,6 +3,8 @@ page opens the way it was left. Synthetic community only."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -54,11 +56,15 @@ def test_sidebar_is_a_tree_that_folds_and_keeps_the_page_in_view_open(app):
     assert c.post("/sign-in", data={"login": TEAM, "password": PASSWORD}).status_code == 200
     page = c.get("/team/community/reviews").text
     # The deepest page is current; its parent holds it and is drawn open.
-    assert '<a class="rail-only sub" href="/team/community/reviews" aria-current="page">' in page
+    # Reviews is its own Marketing page now (decision 0078); Site Map sits under the
+    # property's overview, which holds it.
+    assert '<a class="rail-only" href="/team/community/reviews" aria-current="page">' in page
     assert 'href="/team/community" aria-current' not in page
+    smap = c.get("/team/sitemap").text
+    assert '<a class="rail-only sub d1" href="/team/sitemap" aria-current="page">' in smap
     assert (
-        'class="ritem holds"' in page
-        and 'aria-controls="rk-community" aria-expanded="true"' in page
+        'class="ritem d0 holds"' in smap
+        and 'aria-controls="rk-community" aria-expanded="true"' in smap
     )
     # Trial Balance lives under /team/community/books but belongs to General Ledger.
     books = c.get("/team/community/books").text
@@ -85,7 +91,8 @@ def test_sidebar_is_a_tree_that_folds_and_keeps_the_page_in_view_open(app):
     assert "accounting" in odd.headers["set-cookie"] and "nope" not in odd.headers["set-cookie"]
     # The phone tab bar keeps its five tabs: only rail-only links are hidden there.
     for h in ("/team/sites", "/team/residents", "/team", "/team/requests", "/team/community"):
-        assert f'<a href="{h}"' in after
+        tag = re.search(rf'<a(?: class="([^"]*)")? href="{h}"', after)
+        assert tag and "rail-only" not in (tag.group(1) or ""), h
 
 
 def test_rail_tree_rules():
@@ -95,9 +102,26 @@ def test_rail_tree_rules():
     assert rail.flip("accounting", "accounting") == ""
     assert rail.flip("accounting.bogus", "ledger") == "accounting.ledger"
     secs = rail.build("/team/unit-types/x", "sites", "", {"sites": 3}, [], "Kingsbrook")
-    units = next(e for s in secs for e in s["entries"] if e["key"] == "sites")
+
+    def every(entries):
+        for e in entries:
+            yield e
+            yield from every(e["children"])
+
+    units = next(e for s in secs for e in every(s["entries"]) if e["key"] == "sites")
     assert units["current"] and units["count"] == 3
-    assert next(s for s in secs if s["key"] == "property")["label"] == "Kingsbrook"
+    # No section is named for the property in view (decision 0078).
+    assert next(s for s in secs if s["key"] == "property")["label"] == "Property"
+    deep = rail.build("/team/residents", "residents", "", {}, [], None)
+    prop = next(s for s in deep if s["key"] == "property")["entries"][0]
+    assert prop["key"] == "properties" and prop["open"] and prop["holds"]
+    units = prop["children"][0]
+    assert units["key"] == "sites" and units["children"][0]["key"] == "assets"
+    assert [k["key"] for k in units["children"][0]["children"]] == ["homes", "residents"]
+    assert units["children"][0]["children"][1]["current"]
+    # The Property hierarchy starts open; a flip in the cookie closes it.
+    closed = rail.build("/team", "today", "properties", {}, [], None)
+    assert not next(s for s in closed if s["key"] == "property")["entries"][0]["open"]
 
 
 def test_every_rail_entry_names_a_real_feature_and_follows_rights():
@@ -108,9 +132,7 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
 
     known = {f.key for f in catalog.FEATURES}
     assert set(rail.FEATURES.values()) <= known
-    every = {e.key for s in rail.TREE for e in s.entries} | {
-        c.key for s in rail.TREE for e in s.entries for c in e.children
-    }
+    every = {e.key for e in rail.walk()}
     assert set(rail.FEATURES) <= every and every - set(rail.FEATURES) == {"today"}
 
     def no_books(feature):
@@ -127,6 +149,9 @@ def test_every_rail_entry_names_a_real_feature_and_follows_rights():
             "admin.api",
             "acct.journal",
             "admin.fields",
+            "acct.billing",
+            "residents.collections",
+            "pay.merchant",
         }
 
     secs = rail.build("/team", "today", "", {}, [], None, no_books)

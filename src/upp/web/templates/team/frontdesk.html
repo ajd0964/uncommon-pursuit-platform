@@ -3,7 +3,7 @@
 {% macro reach_group(r) -%}
 <span class="reach inline" role="group" aria-label="Reach the household">
 {%- if r and r.phone %}<a class="btn quiet xsmall" href="/team/calls/dial?to={{ r.phone|dial }}">Call</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No phone number on file">Call</span>{% endif -%}
-{%- if r and r.mobile %}<a class="btn quiet xsmall" href="sms:{{ r.mobile|dial }}">Text</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif -%}
+{%- if r and r.mobile %}<a class="btn quiet xsmall" href="/team/texts?phone={{ r.mobile|dial|urlencode }}#new">Text</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No mobile number on file">Text</span>{% endif -%}
 {%- if r and r.email %}<a class="btn quiet xsmall" href="/team/inbox/new?to={{ r.email|urlencode }}">Email</a>{% else %}<span class="btn quiet xsmall is-off" aria-disabled="true" title="No email on file">Email</span>{% endif -%}
 </span>
 {%- endmacro %}
@@ -16,6 +16,7 @@
     <h1 class="serif">Front Desk</h1>
     <p class="facts-line"><span><b>{{ f.waiting }}</b> package{{ '' if f.waiting == 1 else 's' }} waiting</span><span><b>{{ expected|length }}</b> guest{{ '' if expected|length == 1 else 's' }} expected today</span><span><b>{{ here|length }}</b> on site now</span><span>Households are told within 30 minutes of a package's arrival (D02 §06)</span></p>
   </div>
+  <div class="actions">{% if me.can('service.frontdesk', 'A') %}<a class="btn small" href="#log-package">Log Package</a>{% endif %}</div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -46,8 +47,8 @@
           <td>{{ k.held_at }}</td>
           <td class="r num">{{ age(k.age) }}</td>
           <td>{% if k.notified_at %}{{ k.notified_at|clock(tz) }}{% if k.notified_late %} <span class="pill attn">Late</span>{% endif %}{% if k.followed_up_at %}<span class="mini block">Followed up {{ k.followed_up_at|day('short') }}</span>{% endif %}
-              {% else %}<form method="post" action="/team/front-desk/packages/{{ k.id }}/notify">{% include "team/_csrf.html" %}<button class="btn xsmall {{ '' if k.notify_late else 'quiet' }}" type="submit">Tell now</button></form>{% if k.notify_late %} <span class="pill urgent">Past 30 min</span>{% endif %}{% endif %}
-              {% if k.follow_up_due %}<form method="post" action="/team/front-desk/packages/{{ k.id }}/follow-up">{% include "team/_csrf.html" %}<button class="btn xsmall" type="submit">Send follow-up</button></form>{% endif %}</td>
+              {% else %}<form method="post" action="/team/front-desk/packages/{{ k.id }}/notify">{% include "team/_csrf.html" %}<button class="btn xsmall {{ '' if k.notify_late else 'quiet' }}" type="submit">Tell Now</button></form>{% if k.notify_late %} <span class="pill urgent">Past 30 min</span>{% endif %}{% endif %}
+              {% if k.follow_up_due %}<form method="post" action="/team/front-desk/packages/{{ k.id }}/follow-up">{% include "team/_csrf.html" %}<button class="btn xsmall" type="submit">Send Follow-Up</button></form>{% endif %}</td>
           <td>{{ reach_group(r) }}</td>
           <td><details class="rform"><summary>Close</summary>
             <form method="post" action="/team/front-desk/packages/{{ k.id }}/close">{% include "team/_csrf.html" %}
@@ -85,7 +86,7 @@
         </div>
         <label class="check"><input type="checkbox" name="perishable" value="yes"> Perishable, kept cold</label>
         <label class="check"><input type="checkbox" name="notify" value="no"> Don't tell the household yet</label>
-        <div class="field u-mt-14px"><button class="btn small" type="submit">Log and tell the household</button></div>
+        <div class="field u-mt-14px"><button class="btn small" type="submit">Log And Tell The Household</button></div>
         <p class="mini u-mt-6px">Everyone on the lease is texted, or emailed where they have no mobile number, following their own choices on how to be reached.</p>
       </form>
     </div>
@@ -100,7 +101,7 @@
     <table class="t compact">
       <thead><tr><th>Guest</th><th>Home Site</th><th>Arrived</th><th>Pass</th><th>Reach</th><th></th></tr></thead>
       <tbody>{% for v in here %}<tr><td><b>{{ v.guest_name }}</b> <span class="mini">{{ kind_words[v.kind] }}</span></td><td>{{ v.site or '—' }}</td><td>{{ v.arrived_at|clock(tz) }}</td><td>{{ 'Yes' if v.pass_id else 'Walk-up' }}</td><td>{{ reach_group(reach.get(v.agreement_id)) }}</td>
-        <td><form method="post" action="/team/front-desk/visits/{{ v.id }}/out">{% include "team/_csrf.html" %}<button class="btn quiet xsmall" type="submit">Check out</button></form></td></tr>{% endfor %}</tbody>
+        <td><form method="post" action="/team/front-desk/visits/{{ v.id }}/out">{% include "team/_csrf.html" %}<button class="btn quiet xsmall" type="submit">Check Out</button></form></td></tr>{% endfor %}</tbody>
     </table>
     {% else %}<p class="pbody mini">No guests on site.</p>{% endif %}
   </section>
@@ -110,7 +111,7 @@
     <table class="t compact sortable">
       <thead><tr><th>Guest</th><th>Home Site</th><th>Through</th><th>Vehicle</th><th>Reach</th><th></th></tr></thead>
       <tbody>{% for g in expected %}<tr><td><b>{{ g.guest_name }}</b> <span class="mini">{{ kind_words[g.kind] }}{% if g.note %} · {{ g.note }}{% endif %}</span></td><td>{{ g.site or '—' }}</td><td>{{ g.ends_on|day('short') }}{% if g.weekdays %} <span class="mini">{% for n, l in weekdays if n in g.weekdays %}{{ l }}{{ ' ' if not loop.last }}{% endfor %}</span>{% endif %}</td><td>{{ g.vehicle or '—' }}</td><td>{{ reach_group(reach.get(g.agreement_id)) }}</td>
-        <td><form method="post" action="/team/front-desk/check-in">{% include "team/_csrf.html" %}<input type="hidden" name="code" value="{{ g.code }}"><button class="btn xsmall" type="submit">Check in</button></form>
+        <td><form method="post" action="/team/front-desk/check-in">{% include "team/_csrf.html" %}<input type="hidden" name="code" value="{{ g.code }}"><button class="btn xsmall" type="submit">Check In</button></form>
             <form method="post" action="/team/front-desk/passes/{{ g.id }}/withdraw">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Withdraw</button></form></td></tr>{% endfor %}</tbody>
     </table>
     {% else %}<p class="pbody mini">No guests registered for today.</p>{% endif %}
@@ -129,7 +130,7 @@
             <label class="field"><span class="label">Guest's Name</span><input class="input" name="guest_name" maxlength="120" autocomplete="off"></label>
             <label class="field"><span class="label">Who</span><select class="input" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           </div>
-          <div class="field"><button class="btn small" type="submit">Check in and tell the household</button></div>
+          <div class="field"><button class="btn small" type="submit">Check In And Tell The Household</button></div>
         </form>
       </div>
     </section>

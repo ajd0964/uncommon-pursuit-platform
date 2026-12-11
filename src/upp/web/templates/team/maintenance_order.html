@@ -10,8 +10,8 @@
     <p class="facts-line"><span class="pill {{ spill[o.status] }}">{{ status_words[o.status] }}</span>{% if o.emergency %}<span class="pill urgent">Emergency</span>{% endif %}<span>{{ o.vendor }}</span><span>Requested by {{ o.requester or 'the team' }}, {{ o.created_at|day }}</span>{% if o.needed_by %}<span>Needed by {{ o.needed_by|day }}</span>{% endif %}</p>
   </div>
   <div class="actions">
-    {% if o.status == 'draft' %}<form method="post" action="/team/maintenance/orders/{{ o.id }}/submit">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Submit for approval</button></form>{% endif %}
-    {% if o.status == 'approved' %}<form method="post" action="/team/maintenance/orders/{{ o.id }}/place">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Mark as ordered</button></form>{% endif %}
+    {% if o.status == 'draft' %}<form method="post" action="/team/maintenance/orders/{{ o.id }}/submit">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Submit For Approval</button></form>{% endif %}
+    {% if o.status == 'approved' %}<form method="post" action="/team/maintenance/orders/{{ o.id }}/place">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Mark As Ordered</button></form>{% endif %}
   </div>
 </header>
 {% include "team/_maintenance_tabs.html" %}
@@ -53,7 +53,7 @@
     <label class="field"><span class="label">{{ l.description }}</span><input class="input" name="got_{{ l.id }}" value="{{ l.open|qty }}" inputmode="decimal"><span class="hint">{{ l.open|qty }} still open</span></label>
     {% endfor %}
     <label class="field"><span class="label">Packing slip</span><input class="input" name="packing_slip" autocomplete="off"></label>
-    <div class="field span"><button class="btn small" type="submit">Record what arrived</button></div>
+    <div class="field span"><button class="btn small" type="submit">Record What Arrived</button></div>
   </form>
 </section>
 {% endif %}
@@ -69,7 +69,7 @@
       {% if v.match == 'variance' and not v.accepted_at and can_accept %}
       <tr><td colspan="6"><form class="grid-form" method="post" action="/team/maintenance/orders/{{ o.id }}/accept">{% include "team/_csrf.html" %}<input type="hidden" name="invoice_id" value="{{ v.id }}">
         <label class="field span"><span class="label">Accept the difference of {{ v.variance|money }} because</span><input class="input" name="why" required autocomplete="off" placeholder="Freight not on the quote"></label>
-        <div class="field span"><button class="btn small quiet" type="submit">Accept and post</button></div></form></td></tr>
+        <div class="field span"><button class="btn small quiet" type="submit">Accept And Post</button></div></form></td></tr>
       {% endif %}
     {% endfor %}</tbody>
   </table></div>{% endif %}
@@ -79,7 +79,7 @@
     <label class="field"><span class="label">Invoice number</span><input class="input" name="invoice_number" required autocomplete="off"></label>
     <label class="field"><span class="label">Invoice date</span><input class="input" type="date" name="invoice_date" value="{{ today }}" required></label>
     <label class="field"><span class="label">Amount</span><input class="input" name="amount" inputmode="decimal" required autocomplete="off"></label>
-    <div class="field span"><button class="btn small" type="submit">Enter invoice</button></div>
+    <div class="field span"><button class="btn small" type="submit">Enter Invoice</button></div>
   </form>
   {% endif %}
 </section>
@@ -102,7 +102,7 @@
   <section class="pcard">
     <header><h2>Vendor</h2></header>
     <div class="pbody"><p><a class="n" href="/team/vendors/{{ o.vendor_id }}">{{ o.vendor }}</a></p>
-      <div class="actions">{% if o.vendor_phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ o.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ o.vendor_phone|dial }}">Text</a>{% endif %}{% if o.vendor_email %}<a class="btn small quiet" href="/team/inbox/new?to={{ o.vendor_email|urlencode }}&amp;subject={{ o.number|urlencode }}">Email</a>{% endif %}{% if not o.vendor_phone and not o.vendor_email %}<span class="mini">No phone or email on file</span>{% endif %}</div>
+      <div class="actions">{% if o.vendor_phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ o.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="/team/texts?to=v:{{ o.vendor_id }}#new">Text</a>{% endif %}{% if o.vendor_email %}<a class="btn small quiet" href="/team/inbox/new?to={{ o.vendor_email|urlencode }}&amp;subject={{ o.number|urlencode }}">Email</a>{% endif %}{% if not o.vendor_phone and not o.vendor_email %}<span class="mini">No phone or email on file</span>{% endif %}</div>
       {% if o.note %}<p class="mini u-mt-10px">{{ o.note }}</p>{% endif %}</div>
   </section>
   {% if receipts %}
@@ -115,7 +115,7 @@
   <details class="pcard"><summary class="pbody link small">Cancel this order</summary>
     <form class="pbody" method="post" action="/team/maintenance/orders/{{ o.id }}/cancel">{% include "team/_csrf.html" %}
       <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"></label>
-      <button class="btn small quiet" type="submit">Cancel order</button></form></details>
+      <button class="btn small quiet" type="submit">Cancel Order</button></form></details>
   {% endif %}
 </aside>
 </div>

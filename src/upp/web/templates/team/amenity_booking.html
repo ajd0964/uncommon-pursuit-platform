@@ -54,7 +54,7 @@
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">Why</span><input class="input" name="why" maxlength="200" autocomplete="off" {% if not in_time %}placeholder="Needed to credit the fee"{% endif %}></label>
           {% if not in_time and b.fee_total %}<label class="field check"><input type="checkbox" name="credit_fee" value="yes"> <span>Credit the {{ b.fee_total|money }} fee anyway</span></label>{% endif %}
-          <div class="field"><button class="btn small quiet" type="submit">Cancel booking</button></div>
+          <div class="field"><button class="btn small quiet" type="submit">Cancel Booking</button></div>
         </form>
       </div>
     </section>
@@ -66,7 +66,7 @@
       <form class="pbody" method="post" action="/team/amenities/bookings/{{ b.id }}/end">
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">Last Day</span><input class="input" type="date" name="last_day" min="{{ b.start.date().isoformat() }}" value="{{ today.isoformat() }}" required><span class="hint">The lease line stops after this day; any month billed past it is credited for the days unused.</span></label>
-        <div class="field"><button class="btn small quiet" type="submit">End rental</button></div>
+        <div class="field"><button class="btn small quiet" type="submit">End Rental</button></div>
       </form>
     </section>
     {% endif %}
@@ -79,7 +79,7 @@
         {% include "team/_csrf.html" %}
         <label class="field"><span class="label">Keep</span><input class="input num" name="keep" value="0" inputmode="decimal" autocomplete="off"><span class="hint">Of the {{ b.deposit|money }} deposit. The rest returns as a credit on the household's account.</span></label>
         <label class="field"><span class="label">Reason</span><input class="input" name="note" maxlength="240" placeholder="Needed if any is kept" autocomplete="off"></label>
-        <div class="field"><button class="btn small" type="submit">Settle deposit</button></div>
+        <div class="field"><button class="btn small" type="submit">Settle Deposit</button></div>
       </form>
       {% else %}<p class="pbody mini">Settled once the booking is over and the amenity has been checked.</p>{% endif %}
     </section>

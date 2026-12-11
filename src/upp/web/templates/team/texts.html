@@ -1,0 +1,62 @@
+{% extends "team/base.html" %}
+{% block title %}Text{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Text</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Communications · Every Text In And Out</p>
+    <h1 class="serif">Text</h1>
+    <p class="facts-line"><span><b>{{ counts.all }}</b> texts</span><span><b>{{ counts['in'] }}</b> received</span><span>Opt-outs and STOP replies honored on every send</span></p>
+  </div>
+  {% if me.can('comms.messages', 'A') %}<div class="actions"><a class="btn small" href="#new">New Text</a></div>{% endif %}
+</header>
+
+{% if not live %}<p class="note u-mb-20px">Texting keys are not set yet. A text sent here is written on the household's record as logged, not sent; nothing reaches a phone until the provider is connected.</p>{% endif %}
+
+<form class="fbar" method="get" action="/team/texts" role="search">
+  <label><span class="k">Show</span><select name="show">{% for k, l in shows %}<option value="{{ k }}" {% if show == k %}selected{% endif %}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name, number or words" autocomplete="off"></label>
+  <button class="btn quiet small apply" type="submit">Show</button>
+  <span class="sp"></span>{% if q or show != 'all' %}<a class="link small" href="/team/texts">Reset</a>{% endif %}
+</form>
+
+<section class="pcard flat">
+  <header><h2>Text Log</h2><span class="mini">{{ rows|length }} shown · newest first</span></header>
+  {% if rows %}
+  <div class="tscroll" tabindex="0">
+  <table class="t sortable">
+    <thead><tr><th data-sort="text">When</th><th data-sort="text">With</th><th>Direction</th><th class="hp">Message</th><th data-sort="text">Status</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td data-v="{{ r.created_at.isoformat() }}">{{ r.created_at.strftime('%b %-d, %-I:%M %p') }}</td>
+        <td>{% if r.agreement_id %}<a class="n" href="/team/residents/{{ r.agreement_id }}#messages">{{ r.person or 'Household' }}</a>{% elif r.vendor_id %}<a class="n" href="/team/vendors/{{ r.vendor_id }}">{{ r.person }}</a> <span class="mini">Vendor</span>{% else %}<span class="mini">{{ r.from_value if r.direction == 'in' else r.to_value }}</span>{% endif %}{% if r.site %} <span class="code">{{ r.site }}</span>{% endif %}</td>
+        <td>{{ 'Received' if r.direction == 'in' else 'Sent' }}</td>
+        <td class="hp">{{ r.body|truncate(120) }}</td>
+        <td><span class="pill{% if r.status in ('failed', 'suppressed') %} attn{% endif %}">{{ status_words[r.status] }}</span>{% if r.status_reason %} <span class="mini">{{ r.status_reason }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><p class="display">{{ 'Nothing matches.' if q or show != 'all' else 'No texts yet.' }}</p></div>
+  {% endif %}
+</section>
+
+{% if me.can('comms.messages', 'A') %}
+<section class="pcard u-mt-24px" id="new" aria-labelledby="new-h">
+  <header><h2 id="new-h">New Text</h2><span class="mini">To anyone on a current lease, or a vendor · logged on their record</span></header>
+  <form method="post" action="/team/texts" class="pbody grid2">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">To</span>
+      <select class="select" name="to" required><option value="">Choose a person</option>
+        <optgroup label="Residents">{% for p in people %}<option value="{{ p.agreement_id }}:{{ p.party_id }}" {% if not p.mobile %}disabled{% endif %} {% if to == (p.agreement_id|string ~ ':' ~ p.party_id|string) %}selected{% endif %}>{{ p.person }}{% if p.site %} · {{ p.site }}{% endif %}{% if not p.mobile %} · no mobile on file{% endif %}</option>{% endfor %}</optgroup>
+        {% if vendors %}<optgroup label="Vendors">{% for v in vendors %}<option value="v:{{ v.id }}" {% if not v.mobile %}disabled{% endif %} {% if to == 'v:' ~ v.id|string %}selected{% endif %}>{{ v.name }}{% if not v.mobile %} · no phone on file{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+      </select></label>
+    <label class="field"><span class="label">About</span>
+      <select class="select" name="purpose">{% for k, l in purposes %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+    <label class="field span"><span class="label">Message</span><textarea class="textarea" name="body" rows="3" maxlength="1600" required></textarea></label>
+    <div class="field span"><button class="btn small" type="submit">Send Text</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

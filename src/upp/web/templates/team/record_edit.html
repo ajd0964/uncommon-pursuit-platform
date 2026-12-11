@@ -26,4 +26,14 @@
     {{ ui.submit(submit, cancel) }}
   </form>
 </section>
+{% if retire and me.can(retire.feature, 'D') %}
+<section class="pcard u-mt-24px" aria-labelledby="retire-h">
+  <header><h2 id="retire-h">Delete {{ retire.what }}</h2><span class="mini">Retired, not erased: it stays on the record with its reason and drops off every list</span></header>
+  <form class="pbody grid-form" method="post" action="{{ retire.action }}">
+    {% include "team/_csrf.html" %}
+    {{ ui.input('Why', 'why', '', required=True, hint='A few words, kept on the record') }}
+    <div class="field span"><button class="btn small" type="submit">Delete {{ retire.what }}</button></div>
+  </form>
+</section>
+{% endif %}
 {% endblock %}

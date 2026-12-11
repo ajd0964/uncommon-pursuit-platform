@@ -8,7 +8,8 @@
     <h1 class="serif">Unit Inspections</h1>
     <p class="facts-line"><span>Inspected street by street in field mode</span><span>Every check OK, or a note with its photo</span><span>Last 90 days</span></p>
   </div>
-  <a class="btn small" href="/field/walks">Inspect in field mode</a>
+  <a class="btn small" href="/field/walks">Inspect In Field Mode</a>
+  <div class="actions">{% if me.can('service.inspections', 'A') %}<a class="btn small" href="/field/walks">Start Inspection</a>{% endif %}</div>
 </header>
 
 <section class="pcard flat">

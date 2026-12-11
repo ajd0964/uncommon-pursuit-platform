@@ -1,12 +1,12 @@
 {% extends "team/base.html" %}
 {% block title %}Today · {{ prop.name if prop else '' }}{% endblock %}
 {% block main %}
-<header class="head">
+<header class="ph">
   <div>
     <p class="eyebrow">{{ today|day('weekday') }}</p>
     <h1 class="u-mt-8px">{{ greeting(tz) }}, {{ me.given_name }}.</h1>
   </div>
-  <a class="btn small only-narrow" href="/field">Field mode</a>
+  <a class="btn small only-narrow" href="/field">Field Mode</a>
   <form class="only-narrow" method="post" action="/sign-out">{% include "team/_csrf.html" %}<button class="linkbtn small" type="submit">Sign out</button></form>
 </header>
 

@@ -169,7 +169,7 @@ def test_parts_go_to_a_request_from_the_console_and_come_back(world):
         "AND i.status IN ('open', 'responded') LIMIT 1",
     )
     page = c.get(f"/team/requests/{issue}").text
-    assert 'action="/team/requests/' in page and "Use parts" in page
+    assert 'action="/team/requests/' in page and "Use Parts" in page
     token = csrf(c, f"/team/requests/{issue}")
     r = c.post(
         f"/team/requests/{issue}/parts",

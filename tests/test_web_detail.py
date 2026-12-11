@@ -232,7 +232,7 @@ def test_lists_have_a_filter_bar_and_sortable_columns(world):
     team = client(world, TEAM)
     for url in ("/team/residents", "/team/sites"):
         html = team.get(url).text
-        assert 'class="filterbar"' in html and 'class="table sortable' in html
+        assert 'class="fbar"' in html and 'class="table sortable' in html
         assert 'data-sort="num"' in html and 'href="' + url + '">Reset' in html
     assert team.get("/static/console.js").status_code == 200
 
@@ -246,5 +246,5 @@ def test_color_labels_show_on_the_site_list_and_the_household(world):
     )
     assert "Collections" in text_of(team.get(f"/team/residents/{labelled}").text)
     listing = team.get("/team/sites").text
-    assert 'class="lbl"' in listing and "Make Ready" in text_of(listing)
-    assert "style=" not in listing.split('class="lbl"')[1][:200]  # no inline style (CSP)
+    assert 'class="clbl"' in listing and "Make Ready" in text_of(listing)
+    assert "style=" not in listing.split('class="clbl"')[1][:200]  # no inline style (CSP)

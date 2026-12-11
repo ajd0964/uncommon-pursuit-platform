@@ -4,7 +4,7 @@
 {% block title %}My Dashboard{% endblock %}
 {% macro reach(r, who) -%}
 <span class="reach" role="group" aria-label="Reach {{ who }}">
-{%- for key, label, scheme in [('call', 'Call', '/team/calls/dial?to='), ('text', 'Text', 'sms:'), ('email', 'Email', '/team/inbox/new?to=')] %}{% set v = r.get(key) %}
+{%- for key, label, scheme in [('call', 'Call', '/team/calls/dial?to='), ('text', 'Text', '/team/texts?phone='), ('email', 'Email', '/team/inbox/new?to=')] %}{% set v = r.get(key) %}
 {%- if v %}<a class="btn quiet small" href="{{ scheme }}{{ v if key == 'email' else v|dial }}" title="{{ label }} {{ who }}">{{ label }}</a>
 {%- else %}<span class="btn quiet small is-off" aria-disabled="true" title="{{ {'call': 'No phone number on file', 'text': 'No mobile number on file', 'email': 'No email on file'}[key] }}">{{ label }}</span>{% endif %}
 {%- endfor %}</span>

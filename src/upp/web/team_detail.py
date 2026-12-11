@@ -1128,6 +1128,9 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
                 or needle in (r["name"] or "").casefold()
             ]
         rows.sort(key=lambda r: _site_key(r["code"]))
+        from upp.web import views
+
+        rows, vb = views.bar(request, d, views.SITES, rows)
         from upp.web.details import labels_for
 
         site_labels = labels_for(d, "space", [r["id"] for r in rows])
@@ -1143,6 +1146,7 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
             d,
             **_base(d, "sites"),
             rows=rows,
+            vb=vb,
             q=q,
             show=show,
             kind=kind,

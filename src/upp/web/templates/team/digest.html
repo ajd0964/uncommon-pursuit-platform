@@ -40,7 +40,7 @@
           <span></span>
         </div>
         <label class="field"><span class="label">Entry</span><textarea class="textarea" name="body" rows="3" maxlength="600" required>{{ draft }}</textarea><span class="hint">Warm, not casual. Short, specific, never promotional. Name a household by salutation only, never its home site.</span></label>
-        <div class="field"><button class="btn small quiet" type="submit">Add entry</button></div>
+        <div class="field"><button class="btn small quiet" type="submit">Add Entry</button></div>
       </form>
       {% if entries %}
       <form method="post" action="/team/digest/{{ day.isoformat() }}/send" class="u-mt-14px">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Publish and send to {{ subs.daily }} resident{{ '' if subs.daily == 1 else 's' }}</button></form>

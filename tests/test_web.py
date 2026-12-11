@@ -113,7 +113,7 @@ def test_the_team_sends_a_lease_and_the_resident_signs_it_from_home(world):
     login, home = resident(world, 0)
     team = client(world, TEAM)
     page = team.get(f"/team/residents/{home.id}")
-    assert "Send the lease for signature" in page.text
+    assert "Send The Lease For Signature" in page.text
     r = team.post(f"/team/residents/{home.id}/send-lease", data={"csrf": csrf(page.text)})
     assert "on its way" in r.text
 

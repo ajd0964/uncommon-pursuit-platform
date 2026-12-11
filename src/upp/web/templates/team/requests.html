@@ -9,6 +9,7 @@
     <h1 class="serif">Service</h1>
     <p class="facts-line"><span>Clocks per D02 §06, fixed at reporting</span><span>Recovery Sequence on every late or unhappy case</span><span>{{ open|length }} open, past clock first</span></p>
   </div>
+  <div class="actions">{% if me.can('service.intake', 'A') %}<a class="btn small" href="/team/intake/new">New Request</a>{% endif %}</div>
 </header>
 
 <form class="fbar" method="get" action="/team/requests">
@@ -17,6 +18,7 @@
   <button class="btn quiet small" type="submit">Show</button>
   <span class="sp"></span>{% if show != 'open' or category %}<a class="link small" href="/team/requests">Reset</a>{% endif %}
 </form>
+{% if vb %}{% include "team/_viewbar.html" %}{% endif %}
 
 <section class="kpis k6" aria-label="Service figures">
   <div class="kpi"><p class="eyebrow">Open requests</p><p class="v">{{ open|length }}</p><p class="d">Open or responded</p></div>

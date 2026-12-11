@@ -1178,6 +1178,7 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/residents/[^/]+/(send-lease|lease|welcome)", "leasing.leases"),
     (r"^/team/leases/", "leasing.leases"),
     (r"^/team/residents/[^/]+/(call|message|preference)", "comms.messages"),
+    (r"^/team/texts", "comms.messages"),
     (r"^/team/residents/[^/]+/activity", "residents.timeline"),
     (r"^/team/residents/[^/]+/request", "service.requests"),
     (r"^/team/residents", "residents.households"),

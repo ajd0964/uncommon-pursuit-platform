@@ -19,10 +19,24 @@ from upp.web.team import _base, team_door
 from upp.web.team_assets import KINDS
 from upp.web.team_households import _prop
 from upp.web.team_vendors import TRADES
+from upp.web.vocab import COUNTRIES, REGIONS
 
 router = APIRouter(prefix="/team")
 
-FLASHES.update({"record_saved": ("ok", "Saved.")})
+FLASHES.update(
+    {
+        "record_saved": ("ok", "Saved."),
+        "part_retired": ("ok", "Part retired. It stays on the record with its reason."),
+        "template_retired": ("ok", "Template retired. Plans already made from it stay."),
+        "retire_why": ("guidance", "Say why it is being retired, in a few words."),
+    }
+)
+
+
+def _retire(action: str, feature: str, what: str) -> dict:
+    """The Delete card on an edit screen (decision 0078): nothing is erased; the record is
+    retired with its reason, behind the Delete right and a confirmation."""
+    return {"action": action, "feature": feature, "what": what}
 
 
 def _f(label, name, kind="text", *, options=(), blank=None, hint="", required=False,
@@ -47,6 +61,23 @@ VENDOR_FIELDS = [
     _f("Trade", "trade", "select", options=TRADES),
     _f("Phone", "phone", "tel"),
     _f("Email", "email", "email"),
+    _f("Fax", "fax", "tel"),
+    _f("After-hours phone", "after_hours_phone", "tel", hint="Who answers for emergencies"),
+    _f(
+        "Street address",
+        "address_line1",
+        rule="Mailing Address",
+        attrs='autocomplete="address-line1"',
+    ),
+    _f("Suite, unit or PO box", "address_line2", attrs='autocomplete="address-line2"'),
+    _f("City", "city", attrs='autocomplete="address-level2"'),
+    _f("State or province", "region", "select", options=REGIONS, blank="Choose"),
+    _f("ZIP or postal code", "postal_code", attrs='autocomplete="postal-code"'),
+    _f("Country", "country", "select", options=COUNTRIES),
+    _f("Contact name", "contact_name", rule="Primary Contact"),
+    _f("Title", "contact_title"),
+    _f("Contact phone", "contact_phone", "tel"),
+    _f("Contact email", "contact_email", "email"),
     _f("License number", "license_number", rule="Compliance"),
     _f("Insurance through", "insurance_until", "date"),
     _f("W-9", "w9_on_file", "check", check_label="On file"),
@@ -56,7 +87,10 @@ VENDOR_FIELDS = [
 def _vendor(d, vendor_id):
     row = d.row(
         "SELECT v.id, p.organization_name AS name, v.party_id, v.trade::text AS trade, v.phone, "
-        "v.email, v.license_number, v.insurance_until, v.w9_on_file FROM service.vendor v JOIN "
+        "v.email, v.license_number, v.insurance_until, v.w9_on_file, v.fax, v.after_hours_phone, "
+        "v.address_line1, v.address_line2, v.city, v.region, v.postal_code, v.country, "
+        "v.contact_name, v.contact_title, v.contact_phone, v.contact_email "
+        "FROM service.vendor v JOIN "
         "identity.party p ON p.id = v.party_id WHERE v.id = :v AND (v.home_property_id = "
         "ANY(:p) OR EXISTS (SELECT 1 FROM service.vendor_property vp WHERE vp.vendor_id = v.id "
         "AND vp.property_id = ANY(:p)))",
@@ -76,6 +110,7 @@ def _vendor_page(request, d, v, *, f=None, problem=None, status=200):
         fields=VENDOR_FIELDS, f=f or v, action=f"/team/vendors/{v['id']}/edit",
         submit="Save Vendor", cancel=f"/team/vendors/{v['id']}",
         more=f"/team/vendors/{v['id']}/more", problem=problem,
+        retire=_retire(f"/team/vendors/{v['id']}/retire", "service.vendors", "Vendor"),
         lede="Bank details and payment terms are kept on Terms And Bank, behind their own right.",
     )  # fmt: skip
 
@@ -96,6 +131,12 @@ async def edit_vendor(request: Request, vendor_id: uuid.UUID):
             trade = form.get("trade") or ""
             if trade not in dict(TRADES):
                 raise Refused("Choose the trade from the list.")
+            region = form.get("region") or None
+            if region and region not in dict(REGIONS):
+                raise Refused("Choose the state or province from the list.")
+            country = form.get("country") or "US"
+            if country not in dict(COUNTRIES):
+                raise Refused("Choose the country from the list.")
             with attempt(d):
                 d.session.execute(
                     text("UPDATE identity.party SET organization_name = :n WHERE id = :p"),
@@ -105,7 +146,11 @@ async def edit_vendor(request: Request, vendor_id: uuid.UUID):
                     text(
                         "UPDATE service.vendor SET trade = CAST(:t AS service.vendor_trade), "
                         "phone = :ph, email = :em, license_number = :lic, insurance_until = :ins, "
-                        "w9_on_file = :w9 WHERE id = :v"
+                        "w9_on_file = :w9, fax = :fax, after_hours_phone = :ah, "
+                        "address_line1 = :a1, address_line2 = :a2, city = :city, "
+                        "region = :reg, postal_code = :zip, country = :ctry, "
+                        "contact_name = :cn, contact_title = :ct, contact_phone = :cp, "
+                        "contact_email = :ce WHERE id = :v"
                     ),
                     {
                         "t": trade,
@@ -114,6 +159,18 @@ async def edit_vendor(request: Request, vendor_id: uuid.UUID):
                         "lic": text_of(form, "license_number", 60),
                         "ins": day_of(form, "insurance_until", "insurance date"),
                         "w9": form.get("w9_on_file") == "yes",
+                        "fax": text_of(form, "fax", 30),
+                        "ah": text_of(form, "after_hours_phone", 30),
+                        "a1": text_of(form, "address_line1", 120),
+                        "a2": text_of(form, "address_line2", 120),
+                        "city": text_of(form, "city", 80),
+                        "reg": region,
+                        "zip": text_of(form, "postal_code", 12),
+                        "ctry": country,
+                        "cn": text_of(form, "contact_name", 120),
+                        "ct": text_of(form, "contact_title", 80),
+                        "cp": text_of(form, "contact_phone", 30),
+                        "ce": email_of(form, "contact_email"),
                         "v": v["id"],
                     },
                 )
@@ -177,6 +234,7 @@ def _equipment_page(request, d, q, *, f=None, problem=None, status=200):
         fields=_equipment_fields(d), f=f or q, action=f"/team/assets/equipment/{q['id']}/edit",
         submit="Save Equipment", cancel=f"/team/assets/equipment/{q['id']}",
         more=f"/team/assets/equipment/{q['id']}/more", problem=problem, lede=None,
+        retire=_retire(f"/team/assets/equipment/{q['id']}/retire", "units.equipment", "Equipment"),
     )  # fmt: skip
 
 
@@ -289,6 +347,7 @@ def _part_page(request, d, x, *, f=None, problem=None, status=200):
         crumbs=[("/team/maintenance/parts", "Parts"), (None, x["name"]), (None, "Edit")],
         fields=_part_fields(d), f=f or x, action=f"/team/maintenance/parts/{x['id']}/edit",
         submit="Save Part", cancel="/team/maintenance/parts", more=None, problem=problem,
+        retire=_retire(f"/team/maintenance/parts/{x['id']}/retire", "service.parts", "Part"),
         lede="Stock levels, bins and counts are kept on the Parts page.",
     )  # fmt: skip
 
@@ -405,6 +464,9 @@ def _template_page(request, d, x, *, f=None, problem=None, status=200):
         fields=TEMPLATE_FIELDS, f=f or x, action=f"/team/maintenance/templates/{x['id']}/edit",
         submit="Save Template", cancel="/team/maintenance/templates", more=None,
         problem=problem,
+        retire=_retire(
+            f"/team/maintenance/templates/{x['id']}/retire", "service.preventive", "Template"
+        ),
         lede=f"Its trigger ({x['trigger']}) is fixed; plans already scheduled from it keep "
         "their next date.",
     )  # fmt: skip
@@ -457,3 +519,40 @@ async def edit_template(request: Request, template_id: uuid.UUID):
         except Refused as why:
             return _template_page(request, d, x, f=form, problem=str(why), status=422)
         return go("/team/maintenance/templates", "record_saved")
+
+
+# Retiring a part or a template (decision 0078) ---------------------------------------------
+
+
+@router.post("/maintenance/parts/{part_id}/retire")
+async def retire_part(request: Request, part_id: uuid.UUID):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        x = _part(d, part_id)
+        why = (form.get("why") or "").strip()
+        if len(why) < 3:
+            return go(f"/team/maintenance/parts/{part_id}/edit", "retire_why")
+        d.value(
+            "UPDATE supply.part SET retired_at = clock_timestamp(), retired_why = :w "
+            "WHERE id = :i RETURNING id",
+            w=why,
+            i=x["id"],
+        )
+    return go("/team/maintenance/parts", "part_retired")
+
+
+@router.post("/maintenance/templates/{template_id}/retire")
+async def retire_template(request: Request, template_id: uuid.UUID):
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        x = _template(d, template_id)
+        why = (form.get("why") or "").strip()
+        if len(why) < 3:
+            return go(f"/team/maintenance/templates/{template_id}/edit", "retire_why")
+        d.value(
+            "UPDATE service.pm_template SET retired_at = clock_timestamp(), retired_why = :w "
+            "WHERE id = :i RETURNING id",
+            w=why,
+            i=x["id"],
+        )
+    return go("/team/maintenance/templates", "template_retired")

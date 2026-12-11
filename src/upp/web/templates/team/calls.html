@@ -8,6 +8,7 @@
     <h1 class="serif">Calls</h1>
     <p class="facts-line"><span><b>{{ counts.all }}</b> calls</span><span><b>{{ counts.unfiled }}</b> not yet filed</span><span>Recorded and transcribed, with the same notice on every call</span></p>
   </div>
+  <div class="actions">{% if me.can('comms.calls', 'A') %}<a class="btn small" href="/team/calls/dial">Place Call</a>{% endif %}</div>
 </header>
 
 {% if not live %}<p class="note u-mb-20px">Telephony keys are not set yet. Calls placed here are written on the record but nothing rings; a recording made another way can be added to the call.</p>{% endif %}

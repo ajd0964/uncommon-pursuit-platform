@@ -23,7 +23,7 @@
       <label class="field"><span class="label">How</span><select class="select" name="channel" required>{% for k, l in fh.CHANNELS if k != 'portal' %}<option value="{{ k }}" {% if form.channel == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
     </div>
     <label class="field"><span class="label">In their words</span><textarea class="textarea" name="asked" rows="5" maxlength="2000" required>{{ form.asked or '' }}</textarea><span class="hint">What they asked for and why it helps them. Never a diagnosis or medical detail.</span></label>
-    <div class="field"><button class="btn small" type="submit">Record the request</button></div>
+    <div class="field"><button class="btn small" type="submit">Record The Request</button></div>
   </form>
 </section>
 <section class="pcard">

@@ -65,7 +65,7 @@
     var y = Math.min(1, Math.max(0, p.y / vb.height));
     form.elements.x.value = x.toFixed(5);
     form.elements.y.value = y.toFixed(5);
-    form.submit();
+    if (form.requestSubmit) form.requestSubmit(); else form.submit(); // asks first (0078)
   });
 })();
 
@@ -142,5 +142,93 @@
     var keys = read().filter(function (k) { return k && k !== key; });
     if (differs) keys.push(key);
     write(keys);
+  });
+})();
+
+// 4. Nothing is added, changed or removed without a confirmation (decision 0078). A form
+//    carrying the hidden _confirm field stops, asks in a dialog named for its own button,
+//    and on Confirm is sent with _confirmed=1. Without script the server asks instead.
+(function () {
+  "use strict";
+  var DESTROY = /^(retire|remove|delete|void|cancel|end|withdraw|revoke|discard|reverse|reopen|refund|take)\b/i;
+  var dialog = null, pending = null;
+
+  function build() {
+    dialog = document.createElement("dialog");
+    dialog.className = "confirm";
+    dialog.setAttribute("aria-labelledby", "confirm-h");
+    dialog.innerHTML =
+      '<form method="dialog"><div class="cbody"><h2 id="confirm-h"></h2><p class="cmsg"></p></div>' +
+      '<div class="cacts"><button class="btn quiet" value="no" type="submit">Go Back</button>' +
+      '<button class="btn" value="yes" type="submit"></button></div></form>';
+    document.body.appendChild(dialog);
+    dialog.addEventListener("close", function () {
+      var p = pending; pending = null;
+      if (!p || dialog.returnValue !== "yes") return;
+      var done = p.form.querySelector('input[name="_confirmed"]');
+      if (!done) {
+        done = document.createElement("input");
+        done.type = "hidden"; done.name = "_confirmed";
+        p.form.appendChild(done);
+      }
+      done.value = "1";
+      if (p.form.requestSubmit) p.form.requestSubmit(p.submitter || undefined);
+      else p.form.submit();
+    });
+  }
+
+  function label(form, submitter) {
+    var t = submitter ? (submitter.value && submitter.tagName === "INPUT" ? submitter.value : submitter.textContent) : "";
+    t = (t || "").replace(/\s+/g, " ").trim();
+    return t || "Save";
+  }
+
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.querySelector || !form.querySelector('input[name="_confirm"]')) return;
+    var done = form.querySelector('input[name="_confirmed"]');
+    if (done && done.value === "1") return;
+    if (typeof HTMLDialogElement === "undefined") return; // the server will ask instead
+    e.preventDefault();
+    if (!dialog) build();
+    var submitter = e.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    var what = label(form, submitter);
+    var destroy = DESTROY.test(what);
+    dialog.querySelector("h2").textContent = form.getAttribute("data-confirm-title") || ("Confirm: " + what);
+    dialog.querySelector(".cmsg").textContent = form.getAttribute("data-confirm") ||
+      (destroy ? "This takes the record out of use. It stays on the audit trail and cannot be undone from here."
+               : "Nothing is saved until you confirm. The change is recorded on the audit trail under your name.");
+    dialog.querySelector('button[value="yes"]').textContent = what;
+    pending = { form: form, submitter: submitter };
+    dialog.returnValue = "";
+    dialog.showModal();
+    dialog.querySelector('button[value="yes"]').focus();
+  }, true);
+})();
+
+// 5. Add Filter (decision 0078): the Test list offers only the tests that fit the field
+//    chosen. Without script every test is listed and the server drops one that does not fit.
+(function () {
+  "use strict";
+  document.querySelectorAll("form.vform select[name=vf]").forEach(function (field) {
+    var tests = field.form.querySelector("select[name=vo]");
+    var value = field.form.querySelector("input[name=vv]");
+    function fit() {
+      var kind = field.options[field.selectedIndex].getAttribute("data-kind");
+      var first = null;
+      tests.querySelectorAll("optgroup").forEach(function (g) {
+        var on = g.getAttribute("data-kind") === kind;
+        g.hidden = !on; g.disabled = !on;
+        if (on && !first) first = g.querySelector("option");
+      });
+      if (first && tests.selectedOptions[0] && tests.selectedOptions[0].parentNode.disabled) first.selected = true;
+      value.type = kind === "number" ? "number" : kind === "date" ? "date" : "text";
+      value.hidden = kind === "flag";
+    }
+    field.addEventListener("change", fit);
+    tests.addEventListener("change", function () {
+      var v = tests.value; value.hidden = (v === "empty" || v === "set" || v === "yes" || v === "no");
+    });
+    fit();
   });
 })();

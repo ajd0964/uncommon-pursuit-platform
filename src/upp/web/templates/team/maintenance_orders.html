@@ -9,7 +9,7 @@
     <h1 class="serif">Purchase Orders</h1>
     <p class="facts-line"><span><b>{{ counts.open }}</b> open</span><span>Up to {{ authority.technician|money }} within the technician's authority; up to {{ authority.general_manager|money }} ({{ authority.emergency|money }} in an emergency) with the General Manager; above that, the Principal approves before purchase</span></p>
   </div>
-  <div class="actions"><a class="btn small" href="#new">New order</a></div>
+  <div class="actions"><a class="btn small" href="#new">New Order</a></div>
 </header>
 {% include "team/_maintenance_tabs.html" %}
 {% if problem == 'order' %}<p class="note guidance u-mb-20px" role="alert">An order needs a vendor that serves this property and at least one line with a quantity and a cost. Each line is a part from stock or a described item.</p>{% endif %}
@@ -69,7 +69,7 @@
       {% endfor %}
       </tbody>
     </table></div>
-    <div class="field span"><button class="btn small" type="submit">Save draft</button></div>
+    <div class="field span"><button class="btn small" type="submit">Save Draft</button></div>
   </form>
 </section>
 {% endblock %}

@@ -25,7 +25,7 @@
       {% for r in plans %}<tr><td class="wrap">{% if r.open_issue %}<a class="n" href="/team/requests/{{ r.open_issue }}">{{ r.template }}</a>{% else %}{{ r.template }}{% endif %}</td><td>{{ r.every_words }}</td>
         <td>{% if r.due_on %}{{ r.due_on|day('short') }}{% elif r.next_meter is not none %}At {{ '{:,.0f}'.format(r.next_meter) }} {{ r.meter_unit }}{% else %}<span class="mini">After a reading</span>{% endif %}</td>
         <td><span class="pill {{ spill[r.state] }}">{{ r.state_words }}</span></td><td class="hp">{{ r.who or 'Unassigned' }}</td>
-        <td><details><summary class="link small">Retire</summary><form class="u-mt-10px" method="post" action="/team/maintenance/plans/{{ r.plan_id }}/retire">{% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team/assets/equipment/{{ e.id }}"><input class="input" name="why" required placeholder="Why" autocomplete="off"><button class="btn small quiet" type="submit">Retire plan</button></form></details></td></tr>{% endfor %}
+        <td><details><summary class="link small">Retire</summary><form class="u-mt-10px" method="post" action="/team/maintenance/plans/{{ r.plan_id }}/retire">{% include "team/_csrf.html" %}<input type="hidden" name="back" value="/team/assets/equipment/{{ e.id }}"><input class="input" name="why" required placeholder="Why" autocomplete="off"><button class="btn small quiet" type="submit">Retire Plan</button></form></details></td></tr>{% endfor %}
       </tbody></table>
       </div>
       {% else %}<p class="pbody mini">No preventive plan runs on this piece yet.</p>{% endif %}
@@ -37,7 +37,7 @@
         <label class="field"><span class="label">Applies to</span><select class="select" name="scope"><option value="piece">This piece</option><option value="kind">Every community-owned {{ e.kind_words|lower }} at this property</option></select></label>
         <label class="field"><span class="label">Who does it</span><select class="select" name="assignee"><option value="">Leave unassigned</option>{% for m in team %}<option value="team:{{ m.id }}">{{ m.name }}</option>{% endfor %}{% for v in vendors %}<option value="vendor:{{ v.id }}">{{ v.name }} (vendor)</option>{% endfor %}</select></label>
         <label class="field"><span class="label">Starts</span><input class="input" type="date" name="starts_on" value="{{ today }}"></label>
-        <div class="field span"><button class="btn small" type="submit">Apply template</button> <a class="link small" href="/team/maintenance/templates#add">Write a template for this {{ e.kind_words|lower }}</a></div>
+        <div class="field span"><button class="btn small" type="submit">Apply Template</button> <a class="link small" href="/team/maintenance/templates#add">Write a template for this {{ e.kind_words|lower }}</a></div>
       </form>
       {% else %}<p class="pbody mini">No template fits this {{ e.kind_words|lower }} yet. <a href="/team/maintenance/templates#add">Write one from its manual</a>.</p>{% endif %}
       {% endif %}
@@ -102,14 +102,14 @@
     <section class="pcard">
       <header><h2>Preferred Vendor</h2></header>
       <div class="pbody"><p><a class="n" href="/team/vendors/{{ vendor.id }}">{{ vendor.name }}</a></p>
-        <div class="actions">{% if vendor.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ vendor.phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ vendor.phone|dial }}">Text</a>{% endif %}{% if vendor.email %}<a class="btn small quiet" href="/team/inbox/new?to={{ vendor.email|urlencode }}">Email</a>{% endif %}{% if not vendor.phone and not vendor.email %}<span class="mini">No phone or email on file</span>{% endif %}</div></div>
+        <div class="actions">{% if vendor.phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ vendor.phone|dial }}">Call</a><a class="btn small quiet" href="/team/texts?to=v:{{ vendor.id }}#new">Text</a>{% endif %}{% if vendor.email %}<a class="btn small quiet" href="/team/inbox/new?to={{ vendor.email|urlencode }}">Email</a>{% endif %}{% if not vendor.phone and not vendor.email %}<span class="mini">No phone or email on file</span>{% endif %}</div></div>
     </section>
     {% endif %}
     {% if e.meter_unit %}
     <section class="pcard" id="meter">
       <header><h2>Meter</h2><span class="mini">{{ e.meter_unit|capitalize }}</span></header>
       {% if readings %}<table class="t"><tbody>{% for r in readings %}<tr><td>{{ '{:,.1f}'.format(r.reading) }}</td><td class="mini">{{ r.read_at|day('short') }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="pbody mini">No reading yet.</p>{% endif %}
-      {% if not e.retired_at %}<form class="pbody" method="post" action="/team/assets/equipment/{{ e.id }}/reading">{% include "team/_csrf.html" %}<label class="field"><span class="label">New reading</span><input class="input" name="reading" inputmode="decimal" required></label><button class="btn small" type="submit">Save reading</button></form>{% endif %}
+      {% if not e.retired_at %}<form class="pbody" method="post" action="/team/assets/equipment/{{ e.id }}/reading">{% include "team/_csrf.html" %}<label class="field"><span class="label">New reading</span><input class="input" name="reading" inputmode="decimal" required></label><button class="btn small" type="submit">Save Reading</button></form>{% endif %}
     </section>
     {% endif %}
   </aside>

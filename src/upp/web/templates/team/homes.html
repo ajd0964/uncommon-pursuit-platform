@@ -2,14 +2,14 @@
 {% from "team/_ui.html" import labels as show_labels %}
 {% block title %}Homes{% endblock %}
 {% block main %}
-<header class="head"><div><h1>Homes</h1><p class="sub">{{ counts.all }} homes · {{ counts.placed }} on a site · {{ counts.community }} community-owned</p></div>
+<header class="ph"><div><h1 class="serif">Homes</h1><p class="facts-line">{{ counts.all }} homes · {{ counts.placed }} on a site · {{ counts.community }} community-owned</p></div>
   <div class="actions"><a class="btn small quiet" href="/team/sites">Home Sites</a>{% if me.can('units.homes', 'A') %}<a class="btn small" href="/team/homes/new">Add Home</a>{% endif %}</div></header>
 <nav class="segments wrap" aria-label="Show">{% for k, l in [('all', 'All'), ('placed', 'On a Site'), ('unplaced', 'Not Placed'), ('community', 'Community-Owned'), ('resident', 'Resident-Owned')] %}<a href="/team/homes?show={{ k }}" {% if show == k %}aria-current="page"{% endif %}>{{ l }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}</nav>
-<form method="get" action="/team/homes" class="filterbar" role="search">
+<form method="get" action="/team/homes" class="fbar" role="search">
   <input type="hidden" name="show" value="{{ show }}">
-  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Serial, site, maker, model or owner" autocomplete="off"></label>
-  <button class="btn small apply" type="submit">Apply</button>
-  <a class="reset" href="/team/homes">Reset</a>
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Serial, site, maker, model or owner" autocomplete="off"></label>
+  <button class="btn small quiet apply" type="submit">Apply</button>
+  <span class="sp"></span><a class="link small" href="/team/homes">Reset</a>
 </form>
 {% if not rows %}
 <div class="card quiet empty-state u-mt-24px"><p class="display">No homes {{ 'match' if q or show != 'all' else 'on the register yet' }}.</p>{% if me.can('units.homes', 'A') %}<p class="u-mt-8px"><a class="link" href="/team/homes/new">Add a home</a></p>{% endif %}</div>
