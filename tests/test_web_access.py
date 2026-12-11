@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 
 from tests.conftest import TEMPLATE, _recreate
 from upp.access.store import assign_role
+from upp.access.widgets import BY_WIDGET
 from upp.ledger import ledger_engine
 from upp.web.app import create_app
 from upp.web.demo import PASSWORD, build
+from upp.web.team_dashboard import _tile
 
 DB = "upp_test_web_access"
 TEAM = "jordan@kingsbrook.example"
@@ -125,8 +127,13 @@ def test_the_dashboard_assembles_from_the_role(world):
     # Every contact carries Call, Text and Email; a missing channel is shown switched off.
     aging = html.split('id="w-c-aging"')[1].split("</section>")[0]
     assert "Call</" in aging and "Text</" in aging and "Email</" in aging
-    # A planned feature is a frame naming what it waits on, never a figure.
-    assert "Not built yet." in html and "F02.04" in html
+    # A built feature is a live card: Prospects (decision 0076) is no longer a frame.
+    prospects = html.split('id="w-c-prospects"')[1].split("</section>")[0]
+    assert "Not built yet." not in prospects
+    # A planned feature is a frame naming what it waits on, never a figure. The property
+    # manager's cards are all built now, so the rule is checked on a planned widget directly.
+    framed = _tile(BY_WIDGET["c.applications"], None, {})
+    assert framed["state"] == "frame" and framed["functions"] == "F04.02"
     # A card's action shows only when its screen exists.
     assert "Enter Bill" not in html
     assert "Roles And Permissions" not in html.split("<main")[1]

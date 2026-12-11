@@ -59,6 +59,11 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     # fee, interest or finance charge a vendor bills, coded where it shows (target: none).
     "Purchase discounts": Account.AccountType.NON_OPERATING_REVENUE,
     "Late fees and finance charges": Account.AccountType.OTHER_EXPENSE,
+    # Rent for every asset class (decision 0076): apartments and rental homes, commercial
+    # suites, and seasonal stays, beside lot rent and rooms revenue above.
+    "Residential rent": Account.AccountType.OPERATING_REVENUE,
+    "Commercial base rent": Account.AccountType.OPERATING_REVENUE,
+    "Seasonal rent": Account.AccountType.OPERATING_REVENUE,
 }
 
 

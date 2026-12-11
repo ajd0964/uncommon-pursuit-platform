@@ -31,6 +31,7 @@ from upp.web.team import (
     residents,
     team_door,
 )
+from upp.web.vocab import SPACE_WORDS, units_word
 
 # Rent Manager carried some unit types over unnamed ("#Lot"); show them as not on file,
 # never as "lot" (resident vocabulary is "home site").
@@ -85,7 +86,15 @@ DOCUMENT_FEATURE_SQL = (
     "THEN 'service.inspections' "
     "WHEN EXISTS (SELECT 1 FROM service.incident i WHERE i.report_document = {d}) "
     "THEN 'service.incidents' "
-    "ELSE 'portfolio.properties' END"
+    # A file kept in a record's More Details (decision 0076) belongs to that record's feature.
+    "ELSE coalesce((SELECT CASE l.table_name WHEN 'identity.party' THEN 'residents.households' "
+    "WHEN 'leasing.prospect' THEN 'leasing.prospects' WHEN 'service.vendor' THEN "
+    "'service.vendors' WHEN 'agreement.legal_matter' THEN 'residents.legal' WHEN "
+    "'inventory.home' THEN 'units.homes' WHEN 'service.service_issue' THEN 'service.requests' "
+    "WHEN 'inventory.equipment' THEN 'units.equipment' WHEN 'inventory.space' THEN "
+    "'units.sites' WHEN 'inventory.space_category' THEN 'units.types' WHEN 'ledger.account' "
+    "THEN 'acct.journal' WHEN 'ledger.transaction' THEN 'acct.journal' END FROM "
+    "governance.document_link l WHERE l.document_id = {d} LIMIT 1), 'portfolio.properties') END"
 )
 
 
@@ -207,7 +216,8 @@ def _community(d: Door, prop: dict) -> dict:
         r["status"]: r["n"]
         for r in d.rows(
             "SELECT status, count(*) AS n FROM agreement.agreement WHERE property_id = :p "
-            "AND type = 'lot_lease' GROUP BY status",
+            "AND type IN ('lot_lease', 'residential_lease', 'commercial_lease', "
+            "'seasonal_stay') GROUP BY status",
             p=prop["id"],
         )
     }
@@ -229,7 +239,8 @@ def _community(d: Door, prop: dict) -> dict:
         p=prop["id"],
     )
     team = d.rows(
-        "SELECT concat_ws(' ', p.given_name, p.family_name) AS name, lower(r.valid) AS since "
+        "SELECT coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name)) AS "
+        "name, lower(r.valid) AS since "
         "FROM identity.party_role r JOIN identity.party p ON p.id = r.party_id "
         "WHERE r.entity_id = :p AND r.role = 'team_member' AND r.valid @> now() "
         "ORDER BY lower(r.valid)",
@@ -1058,9 +1069,12 @@ def _bands(owing: list[dict]) -> list[dict]:
 
 SITES_SQL = """
 SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code, c.id AS kind_id,
+       s.space_type::text AS space_type, s.occupancy_modes::text[] AS modes,
+       (SELECT pa.code FROM inventory.space pa WHERE pa.id = s.parent_id) AS parent_code,
        oc.agreement_id, oc.lower_at,
        a.status, a.reference,
-       coalesce((SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & '
+       coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', p.given_name,
+           p.family_name)), ' & '
                                    ORDER BY ap.id)
                    FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id
                   WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names,
@@ -1079,7 +1093,8 @@ SELECT s.id, s.code, s.name, __SITE_KIND__ AS kind, c.code AS kind_code, c.id AS
         WHERE x.space_id = s.id AND x.released_at IS NULL AND x.during @> now()
         ORDER BY lower(x.during) DESC LIMIT 1) oc ON true
   LEFT JOIN agreement.agreement a ON a.id = oc.agreement_id
- WHERE s.property_id = ANY(:props) AND s.space_type = 'lot' AND s.retired_at IS NULL
+ WHERE s.property_id = ANY(:props) AND inventory.is_rentable(s.space_type)
+   AND s.space_type NOT IN ('amenity', 'event_space') AND s.retired_at IS NULL
 """.replace("__SITE_KIND__", SITE_KIND)
 
 
@@ -1092,6 +1107,7 @@ def _site_key(code: str) -> tuple:
 @router.get("/sites")
 def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
     with team_door(request) as d:
+        props = properties(d)
         rows = [dict(r) for r in d.rows(SITES_SQL, props=d.team_properties)]
         kinds = sorted({(r["kind_code"], r["kind"]) for r in rows}, key=lambda k: k[1])
         type_links = sorted({(r["kind_id"], r["kind"]) for r in rows}, key=lambda k: k[1])
@@ -1105,9 +1121,22 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
         if q.strip():
             needle = q.strip().casefold()
             rows = [
-                r for r in rows if needle in r["code"].casefold() or needle in r["names"].casefold()
+                r
+                for r in rows
+                if needle in r["code"].casefold()
+                or needle in r["names"].casefold()
+                or needle in (r["name"] or "").casefold()
             ]
         rows.sort(key=lambda r: _site_key(r["code"]))
+        from upp.web.details import labels_for
+
+        site_labels = labels_for(d, "space", [r["id"] for r in rows])
+        household_labels = labels_for(
+            d, "agreement", [r["agreement_id"] for r in rows if r["agreement_id"]]
+        )
+        for r in rows:
+            r["labels"] = site_labels.get(r["id"], [])
+            r["household_labels"] = household_labels.get(r["agreement_id"], [])
         return page(
             request,
             "team/sites.html",
@@ -1122,6 +1151,17 @@ def site_list(request: Request, q: str = "", show: str = "all", kind: str = ""):
             total=total,
             occupied=occupied,
             status_words=STATUS_WORDS,
+            units_word=units_word(props[0]["asset_class"] if props else None),
+            space_words=SPACE_WORDS,
+            structures=[
+                {**dict(r), "words": SPACE_WORDS[r["space_type"]]}
+                for r in d.rows(
+                    "SELECT id, code, space_type::text AS space_type FROM inventory.space "
+                    "WHERE property_id = ANY(:p) AND NOT inventory.is_rentable(space_type) "
+                    "AND retired_at IS NULL ORDER BY space_type, code",
+                    p=d.team_properties,
+                )
+            ],
         )
 
 
@@ -1155,7 +1195,8 @@ def site_detail(request: Request, space_id: uuid.UUID):
         home = None
         if s["home_id"]:
             home = d.row(
-                "SELECT h.*, hp.valid, coalesce(concat_ws(' ', p.given_name, p.family_name), "
+                "SELECT h.*, hp.valid, coalesce(coalesce(p.organization_name, concat_ws(' ', "
+                "p.given_name, p.family_name)), "
                 "e.display_name, e.legal_name) AS owner FROM inventory.home h "
                 "JOIN inventory.home_placement hp ON hp.home_id = h.id AND hp.lot_id = :s "
                 "AND hp.valid @> current_date "
@@ -1164,10 +1205,26 @@ def site_detail(request: Request, space_id: uuid.UUID):
                 s=space_id,
                 h=s["home_id"],
             )
+        from upp.web import details
+
+        site = d.row(
+            "SELECT square_feet, bedrooms, bathrooms, lot_length_ft, lot_width_ft "
+            "FROM inventory.space WHERE id = :s",
+            s=space_id,
+        )
+        home_more = None
+        if home:
+            home_more = {
+                "rooms": details.home_rooms(d, home["id"]),
+                "finishes": details.home_finishes(d, home["id"]),
+                "status": details.statuses(d, "home_status", "home_id", home["id"]),
+                "fields": details.custom_fields(d, "home", home["id"]),
+            }
         history = d.rows(
             "SELECT oc.agreement_id, lower(oc.during) AS from_at, upper(oc.during) AS to_at, "
             "oc.released_at, oc.reason::text AS reason, a.reference, a.status, "
-            "coalesce((SELECT string_agg(concat_ws(' ', p.given_name, p.family_name), ' & ') "
+            "coalesce((SELECT string_agg(coalesce(p.organization_name, concat_ws(' ', "
+            "p.given_name, p.family_name)), ' & ') "
             " FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
             " WHERE ap.agreement_id = a.id AND ap.role = 'lessee'), '') AS names "
             "FROM inventory.occupancy_claim oc LEFT JOIN agreement.agreement a "
@@ -1185,7 +1242,9 @@ def site_detail(request: Request, space_id: uuid.UUID):
                 dict(r)
                 for r in d.rows(
                     "SELECT id, code FROM inventory.space WHERE property_id = :p "
-                    "AND space_type = 'lot' AND retired_at IS NULL",
+                    "AND inventory.is_rentable(space_type) AND space_type NOT IN ('amenity', "
+                    "'event_space') "
+                    "AND retired_at IS NULL",
                     p=prop["id"],
                 )
             ),
@@ -1201,9 +1260,18 @@ def site_detail(request: Request, space_id: uuid.UUID):
             tz=prop["time_zone"],
             charges=charges,
             home=home,
+            home_more=home_more,
+            site=site,
+            site_status=details.statuses(d, "space_status", "space_id", space_id),
+            site_fields=details.custom_fields(d, "space", space_id),
+            labels=details.labels_for(d, "space", [space_id]).get(space_id, []),
+            household_labels=details.labels_for(
+                d, "agreement", [s["agreement_id"]] if s["agreement_id"] else []
+            ).get(s["agreement_id"], []),
             history=history,
             requests=requests,
             equipment=equipment_at(d, d.team_properties, _today_at(prop), space_id=space_id),
+            space_words=SPACE_WORDS,
             prev=neighbors[at - 1] if at > 0 else None,
             next=neighbors[at + 1] if at + 1 < len(neighbors) else None,
             status_words=STATUS_WORDS,
@@ -1307,7 +1375,8 @@ def lease_detail(request: Request, agreement_id: uuid.UUID):
         )
         current = versions[0] if versions else None
         signers = d.rows(
-            "SELECT p.id, concat_ws(' ', p.given_name, p.family_name) AS name, "
+            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)) AS name, "
             "lower(ap.valid) AS since, s.signed_at, s.method FROM agreement.agreement_party ap "
             "JOIN identity.party p ON p.id = ap.party_id LEFT JOIN agreement.signature s "
             "ON s.party_id = p.id AND s.term_version_id = :v "
@@ -1416,7 +1485,8 @@ def household(d: Door, agreement_id: uuid.UUID) -> list[dict]:
     people = [
         dict(r)
         for r in d.rows(
-            "SELECT p.id, concat_ws(' ', p.given_name, p.family_name) AS name, "
+            "SELECT p.id, coalesce(p.organization_name, concat_ws(' ', p.given_name, "
+            "p.family_name)) AS name, "
             "p.preferred_name, ap.role::text AS role, lower(ap.valid) AS since "
             "FROM agreement.agreement_party ap JOIN identity.party p ON p.id = ap.party_id "
             "WHERE ap.agreement_id = :a AND (upper_inf(ap.valid) OR upper(ap.valid) > "

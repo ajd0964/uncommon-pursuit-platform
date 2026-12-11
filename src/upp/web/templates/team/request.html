@@ -3,7 +3,7 @@
 {% block main %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/team/requests">Requests</a></nav>
 <header class="head u-mt-14px"><div><h1>{{ i.summary }}</h1>
-  <p class="sub">{% if pmo %}{{ i.category_name }}{% if i.site %} · Home site {{ i.site }}{% endif %} · opened on its schedule, {{ i.reported_at|clock(tz) }}{% else %}{{ i.category_name }} · {{ i.who or 'Resident' }}{% if i.site %} · Home site {{ i.site }}{% endif %} · by {{ i.channel|replace('_', ' ') }}, {{ i.reported_at|clock(tz) }}{% endif %}</p></div></header>
+  <p class="sub">{% if pmo %}{{ i.category_name }}{% if i.site %} · Home site {{ i.site }}{% endif %} · opened on its schedule, {{ i.reported_at|clock(tz) }}{% else %}{{ i.category_name }} · {{ i.who or 'Resident' }}{% if i.site %} · Home site {{ i.site }}{% endif %} · by {{ i.channel|replace('_', ' ') }}, {{ i.reported_at|clock(tz) }}{% endif %}</p>{% if me.can('service.requests') and i.id %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/requests/{{ i.id }}/more">More Details</a></p>{% endif %}</div></header>
 <div class="grid main-side">
   <section class="stack-lg">
     {% if i.their_words %}<blockquote class="card quiet u-m-0"><p class="eyebrow">In their words</p><p class="u-mt-8px u-fs-18px u-lh-1-55">{{ i.their_words }}</p></blockquote>{% endif %}

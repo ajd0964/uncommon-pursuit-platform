@@ -107,7 +107,20 @@ def qty(value) -> str:
     return f"{v.quantize(Decimal('0.001')).normalize():,f}" if v else "0"
 
 
+def plainnum(value) -> str:
+    """A number as typed back into a form: no grouping, no trailing zeros."""
+    v = Decimal(value)
+    return f"{v.normalize():f}" if v != v.to_integral_value() else f"{v.to_integral_value():f}"
+
+
+def zip_self(values) -> list[tuple]:
+    """Each value as its own option key and label, for a dropdown of plain choices."""
+    return [(v, v) for v in values]
+
+
 templates.env.filters.update(
+    plainnum=plainnum,
+    zip_self=zip_self,
     qty=qty,
     money=money,
     day=day,

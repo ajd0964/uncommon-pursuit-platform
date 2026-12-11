@@ -1,0 +1,70 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Custom Fields{% endblock %}
+{% block main %}
+<header class="ph">
+  <div>
+    <p class="eyebrow">Administration · Custom Fields</p>
+    <h1 class="serif">Custom Fields</h1>
+    <p class="facts-line"><span>Every field a record carries beyond its own columns, at this property: the standard set, which holds every Rent Manager field without a column, and the fields your team adds</span></p>
+  </div>
+</header>
+<nav class="segments wrap" aria-label="Record">{% for k, l in record_words.items() %}<a href="/team/admin/fields?record={{ k }}" {% if k == record_type %}aria-current="page"{% endif %}>{{ l }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}</nav>
+{{ ui.problem_note(problem) }}
+{% if can_add %}
+<details class="pcard more" {% if problem and f.label %}open{% endif %}>
+  <summary><h2>Add A Field To {{ record_words[record_type] }}</h2><span class="mini">It appears on every {{ record_words[record_type]|lower }}'s More Details page here</span></summary>
+  <form class="pbody grid-form" method="post" action="/team/admin/fields">
+    {% include "team/_csrf.html" %}
+    <input type="hidden" name="record_type" value="{{ record_type }}">
+    {{ ui.input('Name', 'label', f.label, required=True, attrs='maxlength="120"') }}
+    {{ ui.select('Kind of field', 'data_type', data_types, f.data_type or 'choice') }}
+    {{ ui.select('Section', 'section', section_names|zip_self, f.section, blank='More Details') }}
+    {{ ui.input('Or a new section', 'new_section', f.new_section, attrs='maxlength="60"') }}
+    {{ ui.select('List comes from', 'choice_source', choice_sources, f.choice_source, blank='Its own choices, below', hint='For a list field only') }}
+    {{ ui.textarea('Choices, one per line', 'choices', f.choices, hint='For a list field with its own choices') }}
+    <label class="field check span"><input type="checkbox" name="required" value="yes" {% if f.required %}checked{% endif %}> Required on every record</label>
+    {{ ui.submit('Add Field') }}
+  </form>
+</details>
+{% endif %}
+{% for name, group in sections %}
+<section class="pcard">
+  <header><h2>{{ name }}</h2><span class="mini">{{ group|length }} fields</span></header>
+  <div class="tscroll"><table class="t field-register">
+    <thead><tr><th data-sort="text">Field</th><th data-sort="text">Kind</th><th class="hp">Choices</th><th class="hp" data-sort="text">From</th><th></th></tr></thead>
+    <tbody>
+    {% for x in group %}
+    <tr id="f-{{ x.key }}">
+      <td><strong>{{ x.label }}</strong>{% if x.required %} <span class="mini">Required</span>{% endif %}</td>
+      <td>{{ data_types|selectattr(0, 'eq', x.data_type)|map(attribute=1)|first }}</td>
+      <td class="hp small">{% if x.choice_source %}{{ choice_sources|selectattr(0, 'eq', x.choice_source)|map(attribute=1)|first }}{% else %}{{ x.choices|join(', ')|truncate(80) }}{% endif %}</td>
+      <td class="hp small">{{ 'Standard' if x.standard else 'Added here' }}{% if x.source_ref %}<br><span class="mini">{{ x.source_ref }}</span>{% endif %}</td>
+      <td>
+        {% if can_edit %}
+        <details><summary class="link small">Change</summary>
+          <form class="inline-form" method="post" action="/team/admin/fields/{{ record_type }}/{{ x.key }}/edit">
+            {% include "team/_csrf.html" %}
+            {{ ui.input('Name', 'label', x.label, required=True) }}
+            {{ ui.select('Section', 'section', section_names|zip_self, x.section) }}
+            {{ ui.input('Or a new section', 'new_section', '') }}
+            {% if x.data_type in ('choice', 'choices') and not x.choice_source %}{{ ui.textarea('Choices, one per line', 'choices', x.choices|join('\n'), cls='') }}{% endif %}
+            <label class="field check"><input type="checkbox" name="required" value="yes" {% if x.required %}checked{% endif %}> Required</label>
+            <button class="btn small" type="submit">Save</button>
+          </form>
+          {% if can_retire %}
+          <form method="post" action="/team/admin/fields/{{ record_type }}/{{ x.key }}/retire">
+            {% include "team/_csrf.html" %}
+            <button class="btn small quiet" type="submit">Retire This Field</button>
+          </form>
+          {% endif %}
+        </details>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endfor %}
+{% endblock %}

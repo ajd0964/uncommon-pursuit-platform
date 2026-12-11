@@ -1,0 +1,26 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Add Prospect{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/prospects', 'Prospects'), (None, 'Add Prospect')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · Leasing</p>
+    <h1 class="serif">Add Prospect</h1>
+    <p class="facts-line"><span>Who asked, how to reach them, and what they are looking for</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="/team/prospects">
+    {% include "team/_csrf.html" %}
+    <p class="form-rule">Who</p>
+    {{ ui.input('First name', 'given', f.given, required=True, attrs='autocomplete="off"') }}
+    {{ ui.input('Last name', 'family', f.family, required=True, attrs='autocomplete="off"') }}
+    {{ ui.input('Email', 'email', f.email, type='email') }}
+    {{ ui.input('Phone', 'phone', f.phone, type='tel') }}
+    {% include "team/_prospect_fields.html" %}
+    {{ ui.submit('Add Prospect', '/team/prospects') }}
+  </form>
+</section>
+{% endblock %}

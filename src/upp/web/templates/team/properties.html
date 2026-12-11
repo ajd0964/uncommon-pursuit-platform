@@ -10,7 +10,7 @@
     <h1 class="serif">Properties</h1>
     <p class="facts-line"><span><b>{{ t.assets }}</b> {{ 'property' if t.assets == 1 else 'properties' }}</span><span><b>{{ '{:,}'.format(t.units) }}</b> units across {{ t.classes }} {{ 'class' if t.classes == 1 else 'classes' }}</span><span>Owners from the ownership register</span></p>
   </div>
-  <div class="actions"><a class="btn small" href="/team/portfolio.csv">Export CSV</a></div>
+  <div class="actions">{% if me.can('portfolio.properties', 'A') %}<a class="btn small" href="/team/properties/new">Add Property</a>{% endif %}<a class="btn small quiet" href="/team/portfolio.csv">Export CSV</a></div>
 </header>
 <section class="pcard flat">
   <header><h2>Properties</h2><span class="mini">Grouped by class · open one to work in it</span></header>
@@ -23,7 +23,7 @@
       {% for a in g.assets %}
       <tr>
         <td><a class="n" href="/team/scope/{{ a.id }}?next=/team/community">{{ a.name }}</a></td>
-        <td><span class="code">{{ a.shortcode }}</span></td>
+        <td><span class="code">{{ a.shortcode }}</span>{% if me.can('portfolio.properties', 'E') %} <a class="link small" href="/team/properties/{{ a.id }}/edit" title="Edit the property record">Edit</a>{% endif %}</td>
         <td class="hp">{{ a.locality or '' }}{% if a.locality and a.region %}, {% endif %}{{ a.region or '' }}</td>
         <td class="hp wrap">{% for o in held.get(a.id, []) %}<a href="/team/owners#o-{{ o.id }}">{{ o.name }}</a> <span class="mini">{{ '%g'|format(o.percentage|float) }}%</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="mini">Not on file</span>{% endfor %}</td>
         <td class="r" data-v="{{ a.units }}">{{ a.units }} <span class="mini">{{ a.unit_words }}</span></td>

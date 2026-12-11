@@ -1,0 +1,32 @@
+{# Form pieces every data entry screen shares (decision 0076). `f` is what was typed, kept when a form comes back with a reason. #}
+{% macro problem_note(problem) -%}
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro input(label, name, value='', type='text', hint='', required=False, cls='', attrs='') -%}
+<label class="field{% if cls %} {{ cls }}{% endif %}"><span class="label">{{ label }}</span><input class="input" type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}" autocomplete="off"{% if required %} required{% endif %} {{ attrs|safe }}>{% if hint %}<span class="hint">{{ hint }}</span>{% endif %}</label>
+{%- endmacro %}
+
+{% macro select(label, name, options, value='', hint='', blank=None, cls='') -%}
+<label class="field{% if cls %} {{ cls }}{% endif %}"><span class="label">{{ label }}</span><select class="select" name="{{ name }}">{% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}{% for k, l in options %}<option value="{{ k }}" {% if (value|string) == (k|string) %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% if hint %}<span class="hint">{{ hint }}</span>{% endif %}</label>
+{%- endmacro %}
+
+{% macro textarea(label, name, value='', hint='', cls='span') -%}
+<label class="field{% if cls %} {{ cls }}{% endif %}"><span class="label">{{ label }}</span><textarea class="textarea" name="{{ name }}" maxlength="4000">{{ value or '' }}</textarea>{% if hint %}<span class="hint">{{ hint }}</span>{% endif %}</label>
+{%- endmacro %}
+
+{% macro checks(label, name, options, chosen=(), hint='') -%}
+<fieldset class="field span"><legend class="label">{{ label }}</legend><div class="checks">{% for k, l in options %}<label class="check"><input type="checkbox" name="{{ name }}" value="{{ k }}" {% if k in chosen %}checked{% endif %}> {{ l }}</label>{% endfor %}</div>{% if hint %}<span class="hint">{{ hint }}</span>{% endif %}</fieldset>
+{%- endmacro %}
+
+{% macro submit(words, cancel=None) -%}
+<div class="field span"><button class="btn small" type="submit">{{ words }}</button>{% if cancel %} <a class="link small" href="{{ cancel }}">Cancel</a>{% endif %}</div>
+{%- endmacro %}
+
+{% macro crumbs(items) -%}
+<nav class="crumbs" aria-label="Where you are">{% for href, words in items %}{% if not loop.first %}<span>/</span>{% endif %}{% if href %}<a href="{{ href }}">{{ words }}</a>{% else %}<span aria-current="page">{{ words }}</span>{% endif %}{% endfor %}</nav>
+{%- endmacro %}
+
+{% macro pick(label, name, options, value='', hint='', blank='Not recorded', new_label='Or a new one') -%}
+<label class="field"><span class="label">{{ label }}</span><select class="select" name="{{ name }}"><option value="">{{ blank }}</option>{% for k, l in options %}<option value="{{ k }}" {% if (value|string) == (k|string) %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><input class="input u-mt-8px" type="text" name="{{ name }}__new" placeholder="{{ new_label }}" autocomplete="off" aria-label="{{ label }}: {{ new_label|lower }}">{% if hint %}<span class="hint">{{ hint }}</span>{% endif %}</label>
+{%- endmacro %}

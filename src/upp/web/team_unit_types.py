@@ -208,7 +208,8 @@ async def save_type(request: Request, type_id: uuid.UUID):
             return _render(request, d, type_id, "Bedrooms and bathrooms must be numbers.", 422)
         d.value(
             "UPDATE inventory.space_category SET bedrooms = :b, bathrooms = :ba, "
-            "description = :ds WHERE id = :c RETURNING id",
+            "description = :ds, name = coalesce(:n, name) WHERE id = :c RETURNING id",
+            n=(form.get("name") or "").strip()[:80] or None,
             b=beds_n,
             ba=baths_n,
             ds=(form.get("description") or "").strip()[:600] or None,

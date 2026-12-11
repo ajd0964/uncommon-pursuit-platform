@@ -721,6 +721,11 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         grant_role(s, morgan, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
         _account(s, morgan, CONTROLLER, "team_member", prop)
         assign_role(s, morgan, "controller", prop, datetime(2026, 1, 1, tzinfo=UTC))
+        # The Principal, who holds every right: entities, properties and custom fields.
+        taylor = create_person(s, "Taylor", "Brooks", registered_at=prop)
+        grant_role(s, taylor, "team_member", prop, start=datetime(2026, 1, 1, tzinfo=UTC))
+        _account(s, taylor, PRINCIPAL, "team_member", prop)
+        assign_role(s, taylor, "principal", prop, datetime(2026, 1, 1, tzinfo=UTC))
         # Residents with sign-ins: the first few current leases by home site.
         homes = s.execute(
             text(
@@ -875,6 +880,7 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
         _floor_plans(s, prop)
         digest_demo.seed(s, prop, now)
         frontdesk_demo.seed(s, prop, [h.id for _, h in logins[2:5]] + [homes[12].id], now)
+        _home_details(s, prop, now.date())
         s.commit()
     _parts(plain, ledger, prop)
     _amenities(plain, ledger, prop, homes, logins)
@@ -1845,6 +1851,185 @@ def _floor_plans(s: Session, prop) -> None:
             )
 
 
+# Invented home details, color labels and custom fields (decision 0038), in the shapes the
+# Rent Manager conversion writes. No real home, color or field value.
+DEMO_SIDING = ["White", "Tan", "Country Beige", "Clay", "Flint", "Gray"]
+DEMO_SHUTTERS = ["Black", "Green", "White", None]
+DEMO_CABINETS = ["Rustic Chestnut", "Cinnamon Maple", "White", None]
+DEMO_LABELS = [("Make Ready", "#DF82F0"), ("Rental Home", "#D630B5"), ("Collections", "#C0504D")]
+DEMO_FIELDS = [
+    ("space", "hud_309_inspection_status", "HUD 309 Inspection Status", "choice",
+     "HUD Installation", ["Passed", "Failed", "Scheduled"]),
+    ("space", "electrical_permit", "Electrical Permit", "text",
+     "Electrical Permit and Inspection", None),
+    ("space", "shed", "Shed", "yes_no", "Site Features", None),
+    ("home", "apr", "APR", "number", "Home Loan", None),
+    ("home", "set_company", "Set Company", "text", "Delivery and Set", None),
+    ("home", "central_ac_installed", "Central AC Installed", "yes_no",
+     "Construction and Features", None),
+]  # fmt: skip
+
+
+def _home_details(s: Session, prop, today: date) -> None:
+    homes = s.execute(
+        text(
+            "SELECT h.id, hp.lot_id, c.name, c.code, c.bedrooms, c.bathrooms, "
+            "row_number() OVER (ORDER BY sp.code) AS n FROM inventory.home h "
+            "JOIN inventory.home_placement hp ON hp.home_id = h.id "
+            "JOIN inventory.space sp ON sp.id = hp.lot_id "
+            "JOIN inventory.space_category c ON c.id = sp.category_id WHERE sp.property_id = :p"
+        ),
+        {"p": prop},
+    ).all()
+    labels = [
+        s.execute(
+            text(
+                "INSERT INTO governance.label (entity_id, name, hex) VALUES (:e, :n, :h) "
+                "RETURNING id"
+            ),
+            {"e": prop, "n": name, "h": hexv},
+        ).scalar_one()
+        for name, hexv in DEMO_LABELS
+    ]
+    defs = {}
+    for i, (rtype, key, label, dtype, section, choices) in enumerate(DEMO_FIELDS):
+        defs[key] = s.execute(
+            text(
+                "INSERT INTO governance.field_definition (entity_id, record_type, key, label, "
+                "data_type, choices, section, position) VALUES (:e, :r, :k, :l, :t, :c, :s, :i) "
+                "RETURNING id"
+            ),
+            {
+                "e": prop,
+                "r": rtype,
+                "k": key,
+                "l": label,
+                "t": dtype,
+                "c": choices,
+                "s": section,
+                "i": i,
+            },
+        ).scalar_one()
+
+    def put(key, record, column, value):
+        s.execute(
+            text(
+                f"INSERT INTO governance.field_value (definition_id, record_id, property_id, "
+                f"{column}) VALUES (:d, :r, :p, :v)"
+            ),
+            {"d": defs[key], "r": record, "p": prop, "v": value},
+        )
+
+    for h in homes:
+        n = h.n
+        wide = h.code == "UT-2"
+        s.execute(
+            text(
+                "UPDATE inventory.home SET model_name = :m, width_ft = :w, length_ft = :l, "
+                "square_feet = :sq, bedrooms = :b, bathrooms = :ba, asset_tag = :t WHERE id = :h"
+            ),
+            {
+                "m": h.name,
+                "w": 28 if wide else 14,
+                "l": 60 if wide else 70,
+                "sq": 1680 if wide else 980,
+                "b": h.bedrooms,
+                "ba": h.bathrooms,
+                "t": f"A-{n:04d}",
+                "h": h.id,
+            },
+        )
+        finishes = [
+            ("siding", DEMO_SIDING[n % len(DEMO_SIDING)], "Vinyl", None, None),
+            ("shutters", DEMO_SHUTTERS[n % len(DEMO_SHUTTERS)], None, None, 8),
+            ("roof", "Charcoal", "Shingled", "30#", None),
+            ("cabinets", DEMO_CABINETS[n % len(DEMO_CABINETS)], None, None, None),
+            ("countertops", "Ivory Cashmere" if n % 3 == 0 else None, None, None, None),
+            ("interior_walls", "Casper Cashmere", "Drywall", None, None),
+            ("vinyl_flooring", "Alabaster" if n % 2 else "Heartwood", None, None, None),
+        ]
+        for surface, color, material, rating, qty in finishes:
+            if surface == "shutters" and color is None:
+                continue
+            if not any((color, material, rating)):
+                continue
+            s.execute(
+                text(
+                    "INSERT INTO inventory.home_finish (home_id, surface, color, material, "
+                    "rating, quantity) VALUES (:h, :s, :c, :m, :r, :q)"
+                ),
+                {"h": h.id, "s": surface, "c": color, "m": material, "r": rating, "q": qty},
+            )
+        if n % 3 != 2:
+            for i, (name, kind, length, width) in enumerate(FLOOR_PLANS[h.code][3], start=1):
+                if kind in ("bathroom", "laundry"):
+                    continue
+                s.execute(
+                    text(
+                        "INSERT INTO inventory.home_room (home_id, name, kind, length_ft, "
+                        "width_ft, position) VALUES (:h, :n, :k, :l, :w, :i)"
+                    ),
+                    {
+                        "h": h.id,
+                        "n": name.title(),
+                        "k": kind,
+                        "l": length + (n % 2) * 0.5,
+                        "w": width,
+                        "i": i,
+                    },
+                )
+        s.execute(
+            text(
+                "INSERT INTO inventory.home_status (home_id, track, status, during) VALUES "
+                "(:h, 'condition', :c, daterange(:d, NULL)), "
+                "(:h, 'title', :t, daterange(:d, NULL))"
+            ),
+            {
+                "h": h.id,
+                "c": "Ready" if n % 7 else "Make Ready",
+                "t": "Clear Title" if n % 4 else "Title with Lien",
+                "d": today - timedelta(days=30 + n * 11),
+            },
+        )
+        if n % 5 == 0:
+            put("apr", h.id, "value_number", Decimal("8.75") + (n % 4))
+        put("set_company", h.id, "value_text", "Demo Home Movers")
+        put("central_ac_installed", h.id, "value_bool", n % 3 != 0)
+        put("hud_309_inspection_status", h.lot_id, "value_text", "Passed")
+        put("shed", h.lot_id, "value_bool", n % 6 == 0)
+        if n % 4 == 0:
+            put("electrical_permit", h.lot_id, "value_text", f"EP-DEMO-{n:04d}")
+        s.execute(
+            text("UPDATE inventory.space SET lot_length_ft = :l, lot_width_ft = :w WHERE id = :s"),
+            {"l": 100 + (n % 3) * 3, "w": 45 if n % 2 else 50, "s": h.lot_id},
+        )
+        if n % 7 == 0:
+            s.execute(
+                text(
+                    "INSERT INTO governance.label_assignment (label_id, record_type, record_id, "
+                    "property_id) VALUES (:l, 'space', :r, :p)"
+                ),
+                {"l": labels[0], "r": h.lot_id, "p": prop},
+            )
+    owing = s.execute(
+        text(
+            "SELECT j.agreement_id FROM ledger.journal_line j JOIN agreement.agreement a "
+            "ON a.id = j.agreement_id WHERE a.property_id = :p AND j.account_type = 'RECEIVABLE' "
+            "GROUP BY j.agreement_id HAVING sum(j.signed_amount) > 500 ORDER BY j.agreement_id "
+            "LIMIT 6"
+        ),
+        {"p": prop},
+    ).scalars()
+    for agreement in owing:
+        s.execute(
+            text(
+                "INSERT INTO governance.label_assignment (label_id, record_type, record_id, "
+                "property_id) VALUES (:l, 'agreement', :r, :p)"
+            ),
+            {"l": labels[2], "r": agreement, "p": prop},
+        )
+
+
 def _reviews(s: Session, prop, today: date, logins) -> None:
     for platform, ago, rating, count in SITE_RATINGS:
         reputation.record_rating(
@@ -2208,6 +2393,7 @@ def _maintenance(s: Session, prop, today: date) -> None:
 
 
 CONTROLLER = "morgan@kingsbrook.example"
+PRINCIPAL = "principal@kingsbrook.example"
 # People who act for vendors in the vendor portal (decision 0066). Invented.
 VENDOR_LOGINS = (
     ("Demo Heating & Cooling", "Sam", "Ortiz", "sam@heatcool.example"),
@@ -2938,6 +3124,7 @@ def main(argv: list[str] | None = None) -> int:
         approve_for_demo(c, "es")
     print("Synthetic Kingsbrook is ready. Password for every sign-in:", PASSWORD)
     print("  Team console:    jordan@kingsbrook.example")
+    print(f"  Principal:       {PRINCIPAL} (every right: entities, properties, fields)")
     print(f"  Controller:      {CONTROLLER} (approves and issues vendor payments)")
     print(f"  Asset manager:   {ASSET_MANAGER} (all three communities)")
     for vendor, _, _, login in VENDOR_LOGINS:

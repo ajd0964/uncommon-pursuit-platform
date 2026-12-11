@@ -4,7 +4,9 @@
 
 Run it against a database made for the demonstration: it creates the property. If the pull
 holds property1_detail.json, the property's own particulars are carried onto its profile.
-The report it prints and writes carries Rent Manager ids and amounts, never names."""
+If it holds assets_detail.json, homes, sites, color labels and custom fields follow
+(decision 0038). The report it prints and writes carries Rent Manager ids and amounts, never
+names."""
 
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from upp.conversion.home_detail import apply_pull
 from upp.conversion.property_detail import DETAIL_FILE, apply, profile_from_detail, read_detail
 from upp.conversion.rentmanager import convert, load_pull, tie_out
 from upp.db import database_url
@@ -40,6 +43,10 @@ def main() -> int:
         with Session(plain) as s, s.begin():
             apply(s, conv.property_id, values)
         detail_fields = sorted(values)
+    home_report = None
+    if (args.pull.expanduser() / "assets_detail.json").exists():
+        with Session(plain) as s, s.begin():
+            home_report = apply_pull(s, "KEP", args.pull.expanduser(), date.today()).__dict__
     summary = {
         "as_of": str(args.as_of),
         "spaces": conv.spaces,
@@ -50,6 +57,7 @@ def main() -> int:
         "concessions_not_scheduled": len(pull.skipped_charges),
         "opening_postings": conv.postings,
         "property_detail_fields": detail_fields,
+        "homes_sites_and_custom_fields": home_report,
         "known_differences": [
             {"item": k["item"], "amount": str(k["amount"])} for k in conv.known_differences
         ],

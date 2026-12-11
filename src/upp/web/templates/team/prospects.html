@@ -1,0 +1,30 @@
+{% extends "team/base.html" %}
+{% block title %}Prospects{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Prospects</h1><p class="sub">{{ counts.open }} open · {{ counts.applied }} applied · {{ counts.leased }} leased · {{ counts.lost }} lost</p></div>
+  <div class="actions">{% if me.can('leasing.prospects', 'A') %}<a class="btn small" href="/team/prospects/new">Add Prospect</a>{% endif %}</div></header>
+<nav class="segments wrap" aria-label="Stage">{% for k, l in stages %}<a href="/team/prospects?stage={{ k }}" {% if stage == k %}aria-current="page"{% endif %}>{{ l }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}</nav>
+<form method="get" action="/team/prospects" class="filterbar" role="search">
+  <input type="hidden" name="stage" value="{{ stage }}">
+  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Name" autocomplete="off"></label>
+  <button class="btn small apply" type="submit">Apply</button>
+  <a class="reset" href="/team/prospects">Reset</a>
+</form>
+{% if not rows %}
+<div class="card quiet empty-state u-mt-24px"><p class="display">No prospects {{ 'match' if q else 'at this stage' }}.</p>{% if me.can('leasing.prospects', 'A') %}<p class="u-mt-8px"><a class="link" href="/team/prospects/new">Add a prospect</a></p>{% endif %}</div>
+{% else %}
+<table class="table sortable u-mt-8px only-wide">
+  <thead><tr><th data-sort="text">Name</th><th data-sort="text">Looking for</th><th data-sort="text">Unit type</th><th data-sort="text">Wants to move</th><th class="r" data-sort="num">Budget</th><th data-sort="text">Heard of us</th><th data-sort="text">With</th><th data-sort="text">Last contact</th><th data-sort="text">Stage</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="go"><td><a class="title u-fw-500" href="/team/prospects/{{ r.id }}">{{ r.name }}</a></td><td>{{ interests[r.interest] }}</td><td>{{ r.kind or '' }}</td>
+    <td data-v="{{ r.desired_on or '' }}">{{ r.desired_on|day if r.desired_on else '' }}</td><td class="r num" data-v="{{ r.budget or 0 }}">{{ r.budget|money if r.budget else '' }}</td>
+    <td>{{ sources[r.source] }}</td><td>{{ r.assigned or '' }}</td><td data-v="{{ r.last_contact or '' }}">{{ r.last_contact|day if r.last_contact else 'None yet' }}</td><td>{{ words[r.stage] }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<ul class="list flush u-mt-8px only-narrow-list">
+  {% for r in rows %}<li><a class="item" href="/team/prospects/{{ r.id }}"><span class="what"><span class="title">{{ r.name }}</span><span class="meta">{{ words[r.stage] }} · {{ interests[r.interest] }}{% if r.kind %} · {{ r.kind }}{% endif %}</span></span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

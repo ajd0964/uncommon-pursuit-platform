@@ -1,0 +1,55 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}More Details · {{ title }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([(back, title), (None, 'More Details')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ eyebrow }} · More Details</p>
+    <h1 class="serif">{{ title }}</h1>
+    <p class="facts-line"><span>{{ filled }} of {{ total }} fields recorded</span>{% if can_admin %}<span><a href="/team/admin/fields?record={{ record_type }}">Add Or Change Fields</a></span>{% endif %}</p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+{% if not sections %}
+<section class="pcard"><div class="pbody"><p class="mini">No fields are set up for this record yet.{% if can_admin %} <a href="/team/admin/fields?record={{ record_type }}">Add one</a>.{% endif %}</p></div></section>
+{% else %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data">
+  {% include "team/_csrf.html" %}
+  {% for name, group in sections %}
+  {% set any = group|selectattr('value', 'ne', none)|list|length + group|selectattr('file_name')|list|length %}
+  <details class="pcard more" {% if any or loop.first %}open{% endif %}>
+    <summary><h2>{{ name }}</h2><span class="mini">{{ any }} of {{ group|length }} recorded</span></summary>
+    <div class="pbody grid-form">
+      {% for f in group %}
+      {% set n = 'f_' ~ f.key %}
+      {% if f.data_type == 'yes_no' %}
+        {{ ui.select(f.label, n, [('yes', 'Yes'), ('no', 'No')], ('yes' if f.value is sameas true else 'no' if f.value is sameas false else ''), blank='Not recorded') }}
+      {% elif f.data_type == 'choice' %}
+        {{ ui.select(f.label, n, f.choices|map('string')|zip_self, (f.value or ''), blank='Not recorded', hint=('' if f.choices else 'No choices yet; add them under Add Or Change Fields')) }}
+      {% elif f.data_type == 'choices' %}
+        <input type="hidden" name="{{ n }}__present" value="1">
+        {{ ui.checks(f.label, n, f.choices|map('string')|zip_self, (f.value or [])) }}
+      {% elif f.data_type == 'number' %}
+        {{ ui.input(f.label, n, (f.value|plainnum if f.value is not none else ''), attrs='inputmode="decimal"', hint=('Required' if f.required else '')) }}
+      {% elif f.data_type == 'date' %}
+        {{ ui.input(f.label, n, (f.value.isoformat() if f.value else ''), type='date') }}
+      {% elif f.data_type == 'file' %}
+        <label class="field"><span class="label">{{ f.label }}</span>
+          {% if f.document_id %}<a class="link small" href="/team/documents/{{ f.document_id }}?back={{ action }}">{{ f.file_name }}</a>{% elif f.file_name %}<span class="small">{{ f.file_name }} (kept in Rent Manager)</span>{% endif %}
+          <input class="input" type="file" name="{{ n }}">
+          {% if f.file_name or f.document_id %}<span class="hint"><input type="checkbox" name="{{ n }}__clear" value="yes"> Remove this file from the record</span>{% endif %}
+        </label>
+      {% elif long_words.search(f.label) %}
+        {{ ui.textarea(f.label, n, f.value) }}
+      {% else %}
+        {{ ui.input(f.label, n, f.value, hint=('Required' if f.required else '')) }}
+      {% endif %}
+      {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+  <div class="pcard"><div class="pbody">{{ ui.submit('Save More Details', back) }}</div></div>
+</form>
+{% endif %}
+{% endblock %}

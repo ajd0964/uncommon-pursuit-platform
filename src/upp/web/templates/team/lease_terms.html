@@ -1,0 +1,65 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Lease Terms · {{ a.reference }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/residents', 'Residents'), ('/team/residents/' ~ a.id, a.reference), (None, 'Lease Terms')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · {{ lease_words }} · {{ a.status|replace('_', ' ')|title }}</p>
+    <h1 class="serif">Lease Terms And Charges</h1>
+    <p class="facts-line"><span>{% if draft %}A draft changes in place until it is signed.{% else %}Signed: a charge changes from a date, and the line it replaces stays on record.{% endif %}</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <header><h2>Term</h2><span class="mini">Version {{ t.version }}</span></header>
+  <div class="pbody">
+    {% if draft and me.can('leasing.leases', 'E') %}
+    <form class="grid-form" method="post" action="/team/residents/{{ a.id }}/lease/terms">{% include "team/_csrf.html" %}
+      {{ ui.input('First day', 'starts_on', t.starts_on, type='date', required=True) }}
+      {{ ui.input('Last day', 'last_day', last_day or '', type='date', hint='Leave blank for month to month') }}
+      {{ ui.select('Notice to leave', 'notice_days', notice, (t.notice_days|string) if t.notice_days else '') }}
+      {{ ui.submit('Save Terms', '/team/residents/' ~ a.id) }}
+    </form>
+    {% else %}
+    <dl class="kv"><div><dt>First day</dt><dd>{{ t.starts_on|day }}</dd></div><div><dt>Last day</dt><dd>{{ last_day|day if last_day else 'Month to month' }}</dd></div><div><dt>Notice</dt><dd>{{ (t.notice_days ~ ' days') if t.notice_days else 'Not stated' }}</dd></div></dl>
+    {% endif %}
+  </div>
+</section>
+<section class="pcard">
+  <header><h2>Charges</h2><span class="mini">{{ charges|selectattr('until', 'none')|list|length }} in force</span></header>
+  <div class="pbody">
+    <table class="table"><thead><tr><th>Charge</th><th>Bills to</th><th class="r">Amount</th><th>Due</th><th>From</th><th>Through</th><th></th></tr></thead><tbody>
+    {% for c in charges %}
+      <tr{% if c.until %} class="muted"{% endif %}><td>{{ c.description }}</td><td>{{ c.ledger_account }}</td><td class="r">{{ c.amount|money }}</td><td>{{ due_days[c.due_day - 1][1] if c.due_day else c.frequency|replace('_', ' ')|capitalize }}</td><td>{{ c.since|day }}</td><td>{{ (c.until - one_day)|day if c.until else 'Now' }}</td>
+        <td class="r">{% if not c.until and me.can('leasing.leases', 'E') %}
+          <details><summary class="link small">Change</summary>
+            <form class="grid-form u-mt-8px" method="post" action="/team/residents/{{ a.id }}/lease/charges/{{ c.id }}">{% include "team/_csrf.html" %}
+              {{ ui.input('New amount', 'amount', c.amount, attrs='inputmode="decimal"', required=True) }}
+              {% if draft %}{% if c.frequency == 'monthly' %}{{ ui.select('Due on', 'due_day', due_days, c.due_day|string) }}{% endif %}
+              {% else %}{{ ui.input('From', 'since', today, type='date', required=True) }}{{ ui.input('Reason', 'reason', '', hint='Such as annual increase') }}{% endif %}
+              {{ ui.submit('Save') }}
+            </form>
+            {% if me.can('leasing.leases', 'D') %}
+            <form class="u-mt-8px" method="post" action="/team/residents/{{ a.id }}/lease/charges/{{ c.id }}/remove">{% include "team/_csrf.html" %}
+              {% if not draft %}{{ ui.input('Last day', 'last_day', today, type='date', required=True) }}{% endif %}
+              <button class="btn quiet small" type="submit">End Charge</button>
+            </form>
+            {% endif %}
+          </details>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No charges on this lease.</td></tr>{% endfor %}
+    </tbody></table>
+    {% if me.can('leasing.leases', 'E') %}
+    <details class="u-mt-12px"><summary class="link small">Add A Charge</summary>
+      <form class="grid-form u-mt-8px" method="post" action="/team/residents/{{ a.id }}/lease/charges">{% include "team/_csrf.html" %}
+        {{ ui.select('Charge', 'code', charge_codes, '', blank='Choose') }}
+        {{ ui.input('Amount', 'amount', '', attrs='inputmode="decimal"', required=True) }}
+        {{ ui.select('Bills to', 'account', accounts, '', blank='Choose') }}
+        {{ ui.select('Due on', 'due_day', due_days, '1') }}
+        {% if not draft %}{{ ui.input('From', 'since', today, type='date', required=True) }}{% endif %}
+        {{ ui.submit('Add Charge') }}
+      </form></details>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

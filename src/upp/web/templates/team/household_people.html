@@ -1,0 +1,62 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}People · {{ a.reference }}{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/residents', 'Residents'), ('/team/residents/' ~ a.id, a.reference), (None, 'People')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · {{ a.reference }}</p>
+    <h1 class="serif">People On The Household</h1>
+    <p class="facts-line"><span>Names and how to reach each person. {{ holder }}s change only by an amendment to the lease; others come and go by date.</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+{% for p in parties %}
+<section class="pcard">
+  <header><h2>{{ p.organization_name or ((p.preferred_name or p.given_name) ~ ' ' ~ p.family_name) }}</h2>
+    <span class="mini">{{ holder if p.role == 'lessee' else p.role|replace('_', ' ')|title }} · since {{ p.since|day }}{% if p.until %} · through {{ p.until|day }}{% endif %}</span></header>
+  <div class="pbody">
+    {% if not p.until and me.can('residents.households', 'E') %}
+    <form class="grid-form" method="post" action="/team/residents/{{ a.id }}/people/{{ p.id }}">
+      {% include "team/_csrf.html" %}
+      {% if p.kind == 'organization' %}
+      {{ ui.input('Company name', 'org', p.organization_name, required=True) }}
+      {% else %}
+      {{ ui.input('First name', 'given', p.given_name, required=True) }}
+      {{ ui.input('Last name', 'family', p.family_name, required=True) }}
+      {{ ui.input('Goes by', 'preferred', p.preferred_name) }}
+      {% endif %}
+      {{ ui.input('Email', 'email', p.contacts.get('email'), type='email') }}
+      {{ ui.input('Phone', 'phone', p.contacts.get('voice'), type='tel') }}
+      {{ ui.submit('Save') }}
+    </form>
+    <p class="actions u-mt-8px"><a class="btn small quiet" href="/team/residents/{{ a.id }}/people/{{ p.id }}/more">More Details</a></p>
+    {% if p.role != 'lessee' and me.can('residents.households', 'D') %}
+    <details class="u-mt-8px"><summary class="link small">Take Off The Household</summary>
+      <form class="grid-form u-mt-8px" method="post" action="/team/residents/{{ a.id }}/people/{{ p.link_id }}/remove">{% include "team/_csrf.html" %}
+        {{ ui.input('Last day', 'last_day', today, type='date') }}
+        {{ ui.submit('Take Off') }}
+      </form></details>
+    {% endif %}
+    {% else %}
+    <dl class="kv"><div><dt>Email</dt><dd>{{ p.contacts.get('email') or 'Not on file' }}</dd></div><div><dt>Phone</dt><dd>{{ p.contacts.get('voice') or 'Not on file' }}</dd></div></dl>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% if me.can('residents.households', 'E') %}
+<section class="pcard">
+  <header><h2>Add A Person</h2><span class="mini">An occupant, a guarantor or someone who pays</span></header>
+  <form class="pbody grid-form" method="post" action="/team/residents/{{ a.id }}/people">
+    {% include "team/_csrf.html" %}
+    {{ ui.select('On the household as', 'role', roles, 'occupant') }}
+    {{ ui.input('First name', 'new_0_given', '', required=True) }}
+    {{ ui.input('Last name', 'new_0_family', '', required=True) }}
+    {{ ui.input('Email', 'new_0_email', '', type='email') }}
+    {{ ui.input('Phone', 'new_0_phone', '', type='tel') }}
+    {{ ui.input('Since', 'since', today, type='date') }}
+    {{ ui.submit('Add Person', '/team/residents/' ~ a.id) }}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

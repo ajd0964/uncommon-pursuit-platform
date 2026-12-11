@@ -44,11 +44,16 @@ from upp.web import (
     team_dashboard,
     team_detail,
     team_digest,
+    team_entities,
     team_experience,
     team_fairhousing,
+    team_fields,
     team_frontdesk,
+    team_homes,
+    team_households,
     team_inbox,
     team_intake,
+    team_journal,
     team_ledger,
     team_legal,
     team_locale,
@@ -60,11 +65,16 @@ from upp.web import (
     team_payments,
     team_polls,
     team_portfolio,
+    team_property_entry,
+    team_prospects,
+    team_record_edits,
     team_reports,
     team_reviews,
     team_sitemap,
+    team_stays,
     team_surveys,
     team_unit_types,
+    team_units,
     team_vendors,
     team_walks,
     vendor_door,
@@ -229,6 +239,16 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(team_api.router)
     app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)
+    app.include_router(team_entities.router)
+    app.include_router(team_property_entry.router)
+    app.include_router(team_units.router)
+    app.include_router(team_fields.router)
+    app.include_router(team_homes.router)
+    app.include_router(team_households.router)
+    app.include_router(team_stays.router)
+    app.include_router(team_prospects.router)
+    app.include_router(team_journal.router)
+    app.include_router(team_record_edits.router)
     app.include_router(team_assets.router)
     app.include_router(team_vendors.router)
     app.include_router(vendor_door.router)

@@ -702,3 +702,62 @@ def deposit_held(engine_or_conn, agreement_id: uuid.UUID) -> Decimal:
     finally:
         if close:
             conn.close()
+
+
+# Stays ---------------------------------------------------------------------------------------
+
+
+def post_stay(engine: Engine, agreement_id: uuid.UUID, through: date) -> int:
+    """Post a stay's nightly lines for each night before `through` not yet charged, one
+    charge per line covering its nights, and return how many were posted (decision 0076: a
+    stay posts at check-out until the nightly audit is built)."""
+    with engine.connect() as c:
+        a = _rows(
+            c,
+            "SELECT id, issuing_entity_id, property_id FROM agreement.agreement WHERE id = :a",
+            a=agreement_id,
+        )[0]
+        guest = _one(
+            c,
+            "SELECT party_id FROM agreement.agreement_party WHERE agreement_id = :a "
+            "AND role IN ('guest', 'lessee') ORDER BY lower(valid), id LIMIT 1",
+            a=agreement_id,
+        )
+        space = _one(
+            c,
+            "SELECT space_id FROM agreement.agreement_space WHERE agreement_id = :a LIMIT 1",
+            a=agreement_id,
+        )
+        lines = _rows(
+            c,
+            "SELECT cs.id, cs.code, cs.description, cs.amount, cs.ledger_account, "
+            "greatest(lower(cs.effective), coalesce((SELECT max(upper(ch.period)) FROM "
+            "ledger.charge ch WHERE ch.charge_schedule_id = cs.id), lower(cs.effective))) AS f, "
+            "least(coalesce(upper(cs.effective), CAST(:t AS date)), CAST(:t AS date)) AS u "
+            "FROM agreement.charge_schedule cs WHERE cs.agreement_id = :a "
+            "AND cs.frequency = 'nightly'",
+            a=agreement_id,
+            t=through,
+        )
+    posted = 0
+    for line in lines:
+        nights = (line["u"] - line["f"]).days
+        if nights <= 0:
+            continue
+        with unit_of_work(engine) as s:
+            _post_charge(
+                s,
+                agreement=a,
+                party=guest,
+                code=line["code"],
+                description=f"{line['description']}, {nights} night{'s' if nights > 1 else ''} "
+                f"from {line['f']:%B %-d}",
+                amount=(line["amount"] * nights).quantize(CENT, ROUND_HALF_UP),
+                account_name=line["ledger_account"],
+                due_on=line["u"],
+                period=(line["f"], line["u"]),
+                schedule_id=line["id"],
+                space_id=space,
+            )
+        posted += 1
+    return posted

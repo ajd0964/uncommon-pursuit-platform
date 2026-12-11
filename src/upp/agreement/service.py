@@ -66,6 +66,50 @@ def create_lot_lease(
 ) -> uuid.UUID:
     """A draft lot lease holding the lot on the calendar from its first day. `ends_on` is the
     first day after the term (exclusive); None makes it month to month."""
+    return create_agreement(
+        session,
+        agreement_type="lot_lease",
+        claim_reason="lot_lease",
+        property_id=property_id,
+        issuing_entity_id=issuing_entity_id,
+        reference=reference,
+        space_id=lot_id,
+        lessees=lessees,
+        starts_on=starts_on,
+        ends_on=ends_on,
+        charges=charges,
+        occupants=occupants,
+        notice_days=notice_days,
+        jurisdiction=jurisdiction,
+        actor=actor,
+    )
+
+
+def create_agreement(
+    session: Session,
+    *,
+    agreement_type: str,
+    claim_reason: str,
+    property_id: uuid.UUID,
+    issuing_entity_id: uuid.UUID,
+    reference: str,
+    space_id: uuid.UUID,
+    lessees: list[uuid.UUID],
+    starts_on: date,
+    ends_on: date | None,
+    charges: list[Charge],
+    occupants: list[uuid.UUID] = (),
+    notice_days: int | None = None,
+    jurisdiction: str | None = None,
+    lessee_role: str = "lessee",
+    hold_until_end: bool = False,
+    actor: str | None = None,
+) -> uuid.UUID:
+    """A draft occupancy agreement of any kind (a home site, apartment or commercial lease, a
+    seasonal stay or a reservation) holding its unit on the calendar from its first day.
+    `ends_on` is the first day after the term (exclusive); None makes it month to month. A
+    lease holds its unit open-ended until move-out; a stay (`hold_until_end`) holds it only
+    for its nights."""
     set_context(session, actor=actor)
     tz = _property_tz(session, property_id)
     if jurisdiction is None:
@@ -77,18 +121,19 @@ def create_lot_lease(
     agreement_id = _one(
         session,
         "INSERT INTO agreement.agreement (type, issuing_entity_id, property_id, jurisdiction, "
-        "reference) VALUES ('lot_lease', :e, :p, :j, :r) RETURNING id",
+        "reference) VALUES (CAST(:t AS agreement.agreement_type), :e, :p, :j, :r) RETURNING id",
+        t=agreement_type,
         e=issuing_entity_id,
         p=property_id,
         j=jurisdiction,
         r=reference,
     )
-    for role, parties in (("lessee", lessees), ("occupant", occupants)):
+    for role, parties in ((lessee_role, lessees), ("occupant", occupants)):
         for party in parties:
             session.execute(
                 text(
                     "INSERT INTO agreement.agreement_party (agreement_id, party_id, role, valid) "
-                    "VALUES (:a, :p, :r, daterange(:s, NULL))"
+                    "VALUES (:a, :p, CAST(:r AS agreement.party_role), daterange(:s, NULL))"
                 ),
                 {"a": agreement_id, "p": party, "r": role, "s": starts_on},
             )
@@ -105,12 +150,16 @@ def create_lot_lease(
             "n": notice_days,
         },
     )
+    until = _start_of(ends_on, tz) if (hold_until_end and ends_on) else None
     claim = _one(
         session,
         "INSERT INTO inventory.occupancy_claim (space_id, during, reason, agreement_id) "
-        "VALUES (:s, tstzrange(:f, NULL, '[)'), 'lot_lease', :a) RETURNING id",
-        s=lot_id,
+        "VALUES (:s, tstzrange(:f, :u, '[)'), CAST(:why AS inventory.claim_reason), :a) "
+        "RETURNING id",
+        s=space_id,
         f=_start_of(starts_on, tz),
+        u=until,
+        why=claim_reason,
         a=agreement_id,
     )
     session.execute(
@@ -118,7 +167,7 @@ def create_lot_lease(
             "INSERT INTO agreement.agreement_space (agreement_id, space_id, claim_id) "
             "VALUES (:a, :s, :c)"
         ),
-        {"a": agreement_id, "s": lot_id, "c": claim},
+        {"a": agreement_id, "s": space_id, "c": claim},
     )
     for c in charges:
         add_charge(session, agreement_id, c, starts_on=starts_on)

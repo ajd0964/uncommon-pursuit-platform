@@ -1,0 +1,42 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}{{ 'Edit ' ~ space.code if space else 'Add Unit' }}{% endblock %}
+{% block main %}
+{% set v = f if f else (space or {}) %}
+{% set chosen_type = v.space_type or default_type %}
+{% set chosen_modes = (f.getlist('modes') if f and f.getlist is defined else (space.modes if space else default_modes.get(default_type, ()))) %}
+{{ ui.crumbs([('/team/sites', units_word), (('/team/sites/' ~ space.id) if space and space.space_type in rentable else None, space.code if space else 'Add Unit')] + ([(None, 'Edit')] if space else [])) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · {{ units_word }}</p>
+    <h1 class="serif">{{ 'Edit ' ~ space.code if space else 'Add Unit' }}</h1>
+    <p class="facts-line"><span>A home site, apartment, room or suite, or the building or floor that holds them</span></p>
+  </div>
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard">
+  <form class="pbody grid-form" method="post" action="{{ '/team/sites/' ~ space.id ~ '/edit' if space else '/team/sites' }}">
+    {% include "team/_csrf.html" %}
+    {{ ui.select('Kind of unit', 'space_type', space_choices, chosen_type) }}
+    {{ ui.input('Number or code', 'code', v.code, required=True, hint='As it is known on site, such as 114, 2B or Suite 200') }}
+    {{ ui.input('Name', 'name', v.name, hint='Optional, such as The Lakeview Suite') }}
+    {{ ui.select('In building or floor', 'parent_id', parents, v.parent_id, blank='Not inside another space') }}
+    <p class="form-rule">How it is sold (rentable units only)</p>
+    {{ ui.select('Unit type', 'category_id', categories, v.category_id, blank='A new unit type, named below', hint='The floor plan, room type, lot class or suite type') }}
+    {{ ui.input('New unit type name', 'new_category_name', f.new_category_name, hint='Only when the unit type above is blank, such as Two Bedroom or King Room') }}
+    {{ ui.input('New unit type code', 'new_category_code', f.new_category_code, hint='Optional, such as 2BR-A') }}
+    {{ ui.checks('May be occupied by', 'modes', modes, chosen_modes, hint='Leave all clear to use the usual way for its kind: a lot lease for a home site, a lease for an apartment, nightly for a room.') }}
+    {% if not space %}<label class="field check span"><input type="checkbox" name="again" value="yes" {% if f.again %}checked{% endif %}> Add another after this one</label>{% endif %}
+    {{ ui.submit('Save Unit' if space else 'Add Unit', ('/team/sites/' ~ space.id) if space and space.space_type in rentable else '/team/sites') }}
+  </form>
+</section>
+{% if space and me.can('units.sites', 'D') %}
+<section class="pcard">
+  <header><h2>Retire This Unit</h2><span class="mini">Only when no lease, stay or hold has it. It stays on record with its history.</span></header>
+  <form class="pbody" method="post" action="/team/sites/{{ space.id }}/retire">
+    {% include "team/_csrf.html" %}
+    <button class="btn small quiet" type="submit">Retire {{ space.code }}</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

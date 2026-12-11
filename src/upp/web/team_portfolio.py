@@ -532,14 +532,18 @@ SEARCH_SQL = """
    LEFT JOIN identity.party p ON p.id = ap.party_id
   WHERE a.property_id = ANY(:p)
   GROUP BY a.id, a.reference, e.shortcode
- HAVING bool_or(concat_ws(' ', p.given_name, p.family_name) ILIKE :q) OR a.reference ILIKE :q
+ HAVING bool_or(coalesce(p.organization_name, concat_ws(' ', p.given_name, p.family_name))
+        ILIKE :q) OR a.reference ILIKE :q
   LIMIT 25)
 UNION ALL
-(SELECT 'site', s.id::text, 'Home site ' || s.code, e.shortcode,
-        '/team/sites/' || s.id
+(SELECT 'site', s.id::text, CASE s.space_type WHEN 'lot' THEN 'Home site '
+        WHEN 'hotel_room' THEN 'Room ' WHEN 'apartment' THEN 'Apartment '
+        WHEN 'retail_suite' THEN 'Suite ' WHEN 'office_suite' THEN 'Suite ' ELSE 'Unit ' END
+        || s.code, e.shortcode, '/team/sites/' || s.id
    FROM inventory.space s JOIN entity.entity e ON e.id = s.property_id
-  WHERE s.property_id = ANY(:p) AND s.space_type = 'lot' AND s.retired_at IS NULL
-    AND (s.code ILIKE :q OR ('home site ' || s.code) ILIKE :q)
+  WHERE s.property_id = ANY(:p) AND inventory.is_rentable(s.space_type)
+    AND s.space_type NOT IN ('amenity', 'event_space') AND s.retired_at IS NULL
+    AND (s.code ILIKE :q OR ('home site ' || s.code) ILIKE :q OR coalesce(s.name, '') ILIKE :q)
   ORDER BY s.code LIMIT 25)
 UNION ALL
 (SELECT 'request', i.id::text, i.summary,

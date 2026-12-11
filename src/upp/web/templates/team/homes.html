@@ -1,0 +1,36 @@
+{% extends "team/base.html" %}
+{% from "team/_ui.html" import labels as show_labels %}
+{% block title %}Homes{% endblock %}
+{% block main %}
+<header class="head"><div><h1>Homes</h1><p class="sub">{{ counts.all }} homes · {{ counts.placed }} on a site · {{ counts.community }} community-owned</p></div>
+  <div class="actions"><a class="btn small quiet" href="/team/sites">Home Sites</a>{% if me.can('units.homes', 'A') %}<a class="btn small" href="/team/homes/new">Add Home</a>{% endif %}</div></header>
+<nav class="segments wrap" aria-label="Show">{% for k, l in [('all', 'All'), ('placed', 'On a Site'), ('unplaced', 'Not Placed'), ('community', 'Community-Owned'), ('resident', 'Resident-Owned')] %}<a href="/team/homes?show={{ k }}" {% if show == k %}aria-current="page"{% endif %}>{{ l }} <span class="count">{{ counts[k] }}</span></a>{% endfor %}</nav>
+<form method="get" action="/team/homes" class="filterbar" role="search">
+  <input type="hidden" name="show" value="{{ show }}">
+  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Serial, site, maker, model or owner" autocomplete="off"></label>
+  <button class="btn small apply" type="submit">Apply</button>
+  <a class="reset" href="/team/homes">Reset</a>
+</form>
+{% if not rows %}
+<div class="card quiet empty-state u-mt-24px"><p class="display">No homes {{ 'match' if q or show != 'all' else 'on the register yet' }}.</p>{% if me.can('units.homes', 'A') %}<p class="u-mt-8px"><a class="link" href="/team/homes/new">Add a home</a></p>{% endif %}</div>
+{% else %}
+<table class="table sortable u-mt-8px only-wide">
+  <thead><tr><th data-sort="text">Site</th><th data-sort="text">Serial</th><th data-sort="text">Make and Model</th><th class="r" data-sort="num">Year</th><th data-sort="text">Size</th><th data-sort="text">Bed / Bath</th><th data-sort="text">Owner</th><th data-sort="text">Condition</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="go"><td>{% if r.lot_id %}<a href="/team/sites/{{ r.lot_id }}">{{ r.site }}</a>{% else %}<span class="muted">Not placed</span>{% endif %}</td>
+    <td><a class="title u-fw-500" href="/team/homes/{{ r.id }}">{{ r.serial_number or r.asset_tag }}</a>{{ show_labels(labels.get(r.id, [])) }}</td>
+    <td>{{ r.manufacturer or '' }}{% if r.model_name %} · {{ r.model_name }}{% endif %}</td>
+    <td class="r num" data-v="{{ r.model_year or 0 }}">{{ r.model_year or '' }}</td>
+    <td>{% if r.width_ft and r.length_ft %}{{ '%g'|format(r.width_ft) }} × {{ '%g'|format(r.length_ft) }}{% endif %}</td>
+    <td>{% if r.bedrooms is not none %}{{ r.bedrooms }} / {{ '%g'|format(r.bathrooms) if r.bathrooms is not none else '?' }}{% endif %}</td>
+    <td>{{ r.owner or '' }}</td>
+    <td class="muted">{{ r.condition or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<ul class="list flush u-mt-8px only-narrow-list">
+  {% for r in rows %}<li><a class="item" href="/team/homes/{{ r.id }}"><span class="what"><span class="title">{{ r.site or 'Not placed' }} · {{ r.serial_number or r.asset_tag }}</span><span class="meta">{{ r.model_year or '' }} {{ r.manufacturer or '' }} {{ r.model_name or '' }}</span></span></a></li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
