@@ -25,6 +25,8 @@ from upp.close.procedure import (
     year_opens_on,
 )
 from upp.ledger.books import STANDARD_CHART
+from upp.notify import events
+from upp.notify.events import sender_of as _sender
 from upp.web.core import FLASHES, form_of, go, page
 from upp.web.team import _base, _today, properties, team_door
 
@@ -225,11 +227,13 @@ def _task_in(request: Request, run_id: uuid.UUID, form) -> uuid.UUID:
 async def prepare(request: Request, run_id: uuid.UUID):
     def step(form, who):
         if form.get("task_id"):
-            close.prepare(
-                _ledger(request), _task_in(request, run_id, form), actor=f"party:{who['party']}"
-            )
+            task_id = _task_in(request, run_id, form)
+            close.prepare(_ledger(request), task_id, actor=f"party:{who['party']}")
+            tasks = [task_id]
         else:
             close.prepare_all(_ledger(request), run_id, actor=f"party:{who['party']}")
+            tasks = None
+        events.after(request, lambda s: events.close_prepared(s, _sender(request), run_id, tasks))
         return "close_prepared"
 
     return await _act(request, run_id, "acct.close", "A", step)
@@ -342,6 +346,10 @@ async def certify(request: Request, run_id: uuid.UUID):
             by_party=who["party"],
             note=form.get("note", ""),
             is_principal=who["principal"],
+        )
+        events.after(
+            request,
+            lambda s: events.close_certified(s, _sender(request), run_id, who["party"]),
         )
         return "close_year" if who["run"]["kind"] == "year" else "close_certified"
 

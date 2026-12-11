@@ -886,7 +886,51 @@ def build(plain: Engine, ledger: Engine, seed: int = 7) -> dict:
     _amenities(plain, ledger, prop, homes, logins)
     _payables(plain, ledger, prop, jordan, morgan, now)
     _vendor_contacts(plain, prop, jordan, now)
+    _notifications(plain, prop, logins, team_token)
     return {"property": prop, "logins": logins}
+
+
+def _notifications(plain: Engine, prop, logins, team_token: str) -> None:
+    """A few notifications already in the bell (decision 0079): what the day's events would
+    have written, so every door opens with something to read. Nothing is sent outside."""
+    from upp.notify import events
+    from upp.notify import service as notify
+
+    def seed(s):
+        issue = s.execute(
+            text(
+                "SELECT id FROM service.service_issue WHERE property_id = :p AND status "
+                "IN ('open', 'responded') ORDER BY reported_at DESC LIMIT 1"
+            ),
+            {"p": prop},
+        ).scalar()
+        if issue:
+            events.service_received(s, None, issue)
+        signed = logins[2][1].id
+        events.lease_signed(s, None, signed)
+        bill = s.execute(
+            text(
+                "SELECT id FROM payables.bill WHERE property_id = :p AND status = 'received' "
+                "ORDER BY received_at DESC LIMIT 1"
+            ),
+            {"p": prop},
+        ).scalar()
+        if bill:
+            events.invoice_received(s, None, bill)
+        for _, h in logins[2:5]:
+            notify.emit(
+                s,
+                None,
+                kind="community.digest",
+                recipients=notify.lessees(s, h.id),
+                property_id=prop,
+                href="/digest",
+                in_app_only=True,
+                property="Kingsbrook Estates",
+                body="The Digest for tomorrow is ready to read.",
+            )
+
+    events.system(plain, seed, token=team_token)
 
 
 # Invented polls (decision 0045): one open to every household, sent by text, answering now;

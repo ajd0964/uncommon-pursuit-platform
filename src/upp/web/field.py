@@ -368,6 +368,11 @@ async def resolve(request: Request, issue_id: uuid.UUID):
             )
         except fs.FieldStepMissing:
             return go(f"/field/requests/{issue_id}", "steps_missing")
+        from upp.notify import events
+
+        events.service_update(
+            d.session, events.sender_of(request), issue_id, "resolve", form.get("words") or ""
+        )
     return go("/field", "resolved")
 
 

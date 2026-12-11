@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block door %}portal{% endblock %}
 {% block body %}
-<header class="topbar"><a class="mark" href="/vendor?v={{ v.vendor_id }}"><b>{{ v.name }}</b><span>Vendor Portal · {{ v.property_name }}</span></a></header>
+<header class="topbar"><a class="mark" href="/vendor?v={{ v.vendor_id }}"><b>{{ v.name }}</b><span>Vendor Portal · {{ v.property_name }}</span></a>{% include "_bell.html" %}</header>
 <nav class="tabbar" aria-label="Vendor portal">
   <a href="/vendor?v={{ v.vendor_id }}" {% if nav == 'home' %}aria-current="page"{% endif %}>Payments</a>
   <a href="/vendor/direct-deposit?v={{ v.vendor_id }}" {% if nav == 'deposit' %}aria-current="page"{% endif %}>Direct Deposit</a>

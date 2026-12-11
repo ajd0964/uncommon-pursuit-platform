@@ -27,6 +27,7 @@ from upp.comms.service import Refused, preferences, set_preference
 from upp.config import environment
 from upp.locale import catalog
 from upp.locale import preference as language_choice
+from upp.notify import events
 from upp.payments.service import CARD_METHODS, CardsUnavailable, charge_card
 from upp.payments.vault import CardRefused, remove, saved_cards, tokenize
 from upp.receivables.methods import PREFERRED as PAY_ONLINE
@@ -279,6 +280,13 @@ async def pay_submit(request: Request):
         party_id=d.party_id,
         reference="Demonstration payment: no money moved",
     )
+    payer, agreement_id = d.party_id, home_["agreement_id"]
+    events.after(
+        request,
+        lambda s: events.payment_received(
+            s, events.sender_of(request), agreement_id, amount, payer=payer
+        ),
+    )
     return go("/", "thanks_paid")
 
 
@@ -363,6 +371,7 @@ async def new_request_submit(request: Request):
             agreement_id=home_["agreement_id"],
             actor=f"party:{d.party_id}",
         )
+        events.service_received(d.session, events.sender_of(request), issue.id)
         # How to come in and when, and any photos (decision 0051). A refused photo never
         # loses the request: it is already recorded, and the resident is told on its page.
         raw = await request.form()
@@ -702,6 +711,7 @@ async def lease_sign(request: Request):
                 problem=str(refused),
                 typed=form.get("typed_name", ""),
             )
+        events.lease_signed(d.session, events.sender_of(request), home_["agreement_id"])
         return page(
             request,
             "resident/signed.html",

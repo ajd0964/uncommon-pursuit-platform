@@ -447,6 +447,11 @@ async def broadcast_send(request: Request):
                 )
         except Refused as refused:
             return go("/team/broadcasts", str(refused))
+        from upp.notify import events
+
+        events.broadcast_sent(
+            d.session, prop["id"], bid, aud.people, form.get("subject"), form.get("body", "")
+        )
     return go(f"/team/broadcasts/{bid}", "broadcast_sent")
 
 

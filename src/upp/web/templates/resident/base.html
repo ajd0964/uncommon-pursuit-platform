@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block door %}portal{% endblock %}
 {% block body %}
-<header class="topbar"><a class="mark" href="/"><b>{{ (home.property_name if home and home.property_name) or _('Your home') }}</b><span>The Uncommon Pursuit</span></a></header>
+<header class="topbar"><a class="mark" href="/"><b>{{ (home.property_name if home and home.property_name) or _('Your home') }}</b><span>The Uncommon Pursuit</span></a>{% include "_bell.html" %}</header>
 <nav class="tabbar" aria-label="{{ _('Your home') }}">
   <a href="/" {% if nav == 'home' %}aria-current="page"{% endif %}>{{ _('Home') }}</a>
   <a href="/pay" {% if nav == 'pay' %}aria-current="page"{% endif %}>{{ _('Pay') }}</a>

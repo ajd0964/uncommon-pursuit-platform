@@ -143,6 +143,9 @@ async def intake_save(request: Request):
             )
         except fh.FairHousingRefused as why:
             return _intake(request, d, f"Nothing was recorded. {why}", 422, form)
+        from upp.notify import events
+
+        events.accommodation_asked(d.session, events.sender_of(request), prop["id"], rid)
         if d.can("compliance.accommodations"):
             return go(f"{HOME}/requests/{rid}", "fh_recorded")
     return go(f"{HOME}/requests/new", "fh_recorded")

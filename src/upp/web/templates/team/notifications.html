@@ -1,0 +1,46 @@
+{% extends "team/base.html" %}
+{% block title %}Notifications · {{ prop.name if prop else 'Portfolio' }}{% endblock %}
+{% block main %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team/portfolio">Portfolio</a><span>/</span>{% if prop %}<a href="/team/community">{{ prop.name }}</a><span>/</span>{% endif %}<span aria-current="page">Notifications</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">Operate · What People Were Told</p>
+    <h1 class="serif">Notifications</h1>
+    <p class="facts-line"><span><b>{{ figures.notifications }}</b> in 30 days</span><span><b>{{ figures.read }}</b> read</span><span><b>{{ waiting }}</b> waiting on quiet hours or a summary</span><span>Every attempt and its reason is on the record (decision 0079)</span></p>
+  </div>
+  <div class="actions">
+    <a class="btn quiet small" href="/notifications">My Notifications</a>
+    {% if me.can('comms.notifications', 'E') %}<form method="post" action="/team/notifications/run">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send What Is Due</button></form>{% endif %}
+  </div>
+</header>
+
+{% if not push_ready %}<p class="note u-mb-20px">Push keys are not set on this server. Push deliveries are written on the record as logged; email and texts follow the messaging keys.</p>{% endif %}
+
+<section class="kpis k4" aria-label="Delivery figures">
+  <div class="kpi"><p class="eyebrow">Sent</p><p class="v">{{ figures.sent }}</p><p class="d">Email, text and push carried out</p></div>
+  <div class="kpi"><p class="eyebrow">Logged</p><p class="v">{{ figures.logged }}</p><p class="d">On the record; no provider keys yet</p></div>
+  <div class="kpi"><p class="eyebrow">Waiting</p><p class="v">{{ figures.waiting }}</p><p class="d">Held for quiet hours or a summary</p></div>
+  <div class="kpi"><p class="eyebrow">Not Sent</p><p class="v">{{ figures.not_sent }}</p><p class="d">Opted out, no address, or no device</p></div>
+</section>
+
+<section class="pcard flat">
+  <header><h2>Delivery Log</h2><span class="mini">{{ rows|length }} shown · newest first · the words each person read are theirs alone</span></header>
+  {% if rows %}
+  <div class="tscroll" tabindex="0">
+  <table class="t sortable">
+    <thead><tr><th data-sort="text">When</th><th data-sort="text">To</th><th data-sort="text">Kind</th><th class="hp">Title</th><th>Carried By</th><th>Read</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td data-v="{{ r.created_at.isoformat() }}">{{ r.created_at|clock(tz) }}</td>
+        <td>{{ r.person }}</td>
+        <td><span class="pill{% if r.priority == 'urgent' %} urgent{% endif %}">{{ r.kind }}</span></td>
+        <td class="hp wrap">{{ r.title }}{% if r.language != 'en' %} <span class="code">{{ r.language }}</span>{% endif %}</td>
+        <td>{% if r.carried %}{% for c in r.carried.split(' ') %}{% set ch, st = c.split(':') %}<span class="pill {{ 'ok' if st == 'sent' else 'attn' if st in ('held', 'bundled', 'logged') else '' }}">{{ ch }} · {{ st }}</span> {% endfor %}{% else %}<span class="mini">In-app only</span>{% endif %}</td>
+        <td>{% if r.read_at %}<span class="pill ok">Read</span>{% else %}<span class="mini">Not yet</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">Nothing has been sent at this scope yet.</p>{% endif %}
+</section>
+{% endblock %}
