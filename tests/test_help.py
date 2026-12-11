@@ -15,7 +15,8 @@ from tests.conftest import TEMPLATE, _recreate
 from upp.access.catalog import BY_KEY as FEATURES
 from upp.access.roles import ROLES
 from upp.help import chart
-from upp.help.flows import ALL, BY_KEY
+from upp.help.flows import ALL, BY_KEY, print_charts
+from upp.help.units import SECTIONS, UNITS
 from upp.ledger import ledger_engine
 from upp.web.app import create_app
 from upp.web.demo import CONTROLLER, PASSWORD, build
@@ -28,6 +29,64 @@ def test_keys_are_unique_and_every_flow_names_a_feature():
     assert len(BY_KEY) == len(ALL)
     assert [f.key for f in ALL if f.feature not in FEATURES] == []
     assert [(f.key, r) for f in ALL for r in f.related if r not in BY_KEY] == []
+
+
+def test_print_charts_fit_the_page_at_true_size():
+    """The manual sets each chart top to bottom at the 6.5 inch measure (624 px at 96 to
+    the inch) and within the page's height, so 9 pt type prints at 9 pt; a wider or taller
+    chart prints in clean parts."""
+    for f in ALL:
+        parts = print_charts(f)
+        if len(parts) > 1:
+            assert {s.num for p in parts for s in p.steps if s.num} == {
+                s.num for s in f.steps if s.num
+            }, f.key
+        for p in parts:
+            lay = chart.lay_out(p, down=True)
+            assert lay.width <= 624, p.key
+            assert lay.height <= 850, p.key
+            assert chart.problems(lay) == [], p.key
+
+
+def test_every_flow_is_a_whole_procedure_unit():
+    """Purpose, trigger, owner, done, escalation and record for every process, and one
+    sentence for every step and decision, no more and no fewer (OFS manual, Type V)."""
+    assert set(UNITS) == set(BY_KEY)
+    gaps = []
+    for f in ALL:
+        u = UNITS[f.key]
+        assert u.section in SECTIONS, f.key
+        for name in ("purpose", "trigger", "owner", "done", "escalate", "record"):
+            if not getattr(u, name).strip():
+                gaps.append((f.key, name))
+        ids = {s.id for s in f.steps if s.kind in ("step", "decision")}
+        if set(u.steps) != ids:
+            gaps.append((f.key, sorted(ids ^ set(u.steps))))
+    assert gaps == []
+
+
+_LATIN = re.compile(r"\b(e\.g|i\.e|etc|viz|cf)\.", re.I)
+_CONTRACTION = re.compile(r"\b\w+n't\b|\b\w+'(ll|re|ve|d|m)\b", re.I)
+
+
+def _sentences(text_):
+    return [x for x in re.split(r"(?<=[.!?])\s+", text_.strip()) if x]
+
+
+def test_procedure_words_are_field_language():
+    """OFS Section 28: no semicolon, contraction or Latin abbreviation; an instruction runs
+    and a description run to 20 words at most (counted plainly, which over-counts)."""
+    bad = []
+    for key, u in UNITS.items():
+        texts = [u.purpose, u.trigger, u.owner, u.done, u.escalate, u.record, *u.steps.values()]
+        for t in texts:
+            if ";" in t or _LATIN.search(t) or _CONTRACTION.search(t):
+                bad.append((key, t))
+            for sent in _sentences(t):
+                limit = 20
+                if len(sent.split()) > limit or not sent.endswith("."):
+                    bad.append((key, sent))
+    assert bad == []
 
 
 def test_every_step_names_a_function_that_exists():

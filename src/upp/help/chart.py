@@ -32,6 +32,15 @@ DEC_W, DEC_H = 146, 80
 END_W, END_H = 124, 40
 STUB = 12  # every arrow leaves and enters a box straight, for at least this far
 PAD = 8  # how close an arrow may pass a box it does not touch
+# Top to bottom, for print: lanes are columns and the steps run down the page. Four lanes
+# and their gutters are 624 px, the 6.5 inch measure at 96 px to the inch, so 9 pt prints
+# at 9 pt.
+LANE_W = 144
+GUTTER = 24  # room outside the first and last lane for an arrow that runs back up
+HEAD_H = 52
+ROW_GAP = 24  # between one row's tallest box and the next row: two straight stubs
+DOWN_DEC_W, DOWN_DEC_H = 136, 84
+DOWN_BOX_W = 126
 
 KINDS = ("start", "step", "decision", "end")
 
@@ -73,6 +82,7 @@ class Layout:
     arrows: list[dict] = field(default_factory=list)  # {points, label, label_at}
     width: float = 0
     height: float = 0
+    down: bool = False
 
 
 _OUT = {"r": (1, 0), "l": (-1, 0), "t": (0, -1), "b": (0, 1)}
@@ -190,6 +200,19 @@ def _cost(pts, s: Box, t: Box, boxes, placed, sides_used, ends=None) -> float:
     return cost
 
 
+def _covers(r, bx: Box) -> bool:
+    """Whether a label's rectangle touches a box. A decision is a diamond, so the corners of
+    its bounding rectangle are free."""
+    q = bx.rect(1)
+    if not (r[0] < q[2] and r[2] > q[0] and r[1] < q[3] and r[3] > q[1]):
+        return False
+    if bx.kind != "decision":
+        return True
+    dx = 0 if r[0] <= bx.cx <= r[2] else min(abs(r[0] - bx.cx), abs(r[2] - bx.cx))
+    dy = 0 if r[1] <= bx.cy <= r[3] else min(abs(r[1] - bx.cy), abs(r[3] - bx.cy))
+    return dx / (bx.w / 2 + 1) + dy / (bx.h / 2 + 1) < 1
+
+
 def _label_spot(pts, text: str, boxes, taken, bounds):
     """Where a branch label reads best: beside the arrow near where it leaves its decision,
     clear of every box and every other label."""
@@ -208,15 +231,22 @@ def _label_spot(pts, text: str, boxes, taken, bounds):
             near = (a[0], a[1] + (14 if b[1] > a[1] else -14) + (6 if b[1] > a[1] else -6))
             spots += [(near[0] + 6 + w / 2, near[1]), (near[0] - 6 - w / 2, near[1])]
             spots += [(mx + 6 + w / 2, my), (mx - 6 - w / 2, my)]
+    # in the free corner above or below a decision's point, where the arrow leaves it sideways
+    (a, b) = pts[0], pts[1]
+    if abs(a[1] - b[1]) < 0.01:
+        back = -1 if b[0] > a[0] else 1
+        spots += [(a[0] + back * (w / 2 + 2), a[1] - 23), (a[0] + back * (w / 2 + 2), a[1] + 23)]
+    # last, on the line itself (its white ground breaks the line), for an arrow in a gutter
+    for a, b in zip(pts, pts[1:], strict=False):
+        if abs(a[0] - b[0]) < 0.01 and abs(a[1] - b[1]) > 30:
+            spots += [(a[0], a[1] + (b[1] - a[1]) * f) for f in (0.5, 0.3, 0.7)]
 
     def clear(x, y):
         r = (x - w / 2, y - 7, x + w / 2, y + 7)
         if r[0] < bounds[0] or r[1] < bounds[1] or r[2] > bounds[2] or r[3] > bounds[3]:
             return False
-        for bx in boxes.values():
-            q = bx.rect(1)
-            if r[0] < q[2] and r[2] > q[0] and r[1] < q[3] and r[3] > q[1]:
-                return False
+        if any(_covers(r, bx) for bx in boxes.values()):
+            return False
         return not any(r[0] < t[2] and r[2] > t[0] and r[1] < t[3] and r[3] > t[1] for t in taken)
 
     for x, y in spots:
@@ -227,35 +257,62 @@ def _label_spot(pts, text: str, boxes, taken, bounds):
     return (x, y, w)
 
 
-def lay_out(flow) -> Layout:
+def lay_out(flow, down: bool = False) -> Layout:
+    """Lanes across and steps left to right; or, with `down`, lanes as columns and steps
+    running down the page."""
     lanes = tuple(flow.lanes)
     li = {k: i for i, k in enumerate(lanes)}
     boxes: dict[str, Box] = {}
+    placed_at = []
     col = -1
     for s in flow.steps:
         col = s.col if s.col is not None else col + 1
-        w, h = {"decision": (DEC_W, DEC_H), "start": (END_W, END_H), "end": (END_W, END_H)}.get(
-            s.kind, (BOX_W, BOX_H)
+        dec = (DOWN_DEC_W, DOWN_DEC_H) if down else (DEC_W, DEC_H)
+        w, h = {"decision": dec, "start": (END_W, END_H), "end": (END_W, END_H)}.get(
+            s.kind, (DOWN_BOX_W if down else BOX_W, BOX_H)
         )
+        placed_at.append((s, col, w, h))
+    ncols = max(c for _, c, _, _ in placed_at) + 1
+    # down the page, each row is as tall as its tallest box and the gap below it
+    tall = [
+        max((h for _, c, _, h in placed_at if c == r), default=0) + ROW_GAP for r in range(ncols)
+    ]
+    top = [HEAD_H + sum(tall[:r]) for r in range(ncols + 1)]
+    for s, col, w, h in placed_at:
+        if down:
+            cx = GUTTER + li[s.lane] * LANE_W + LANE_W / 2
+            cy = top[col] + tall[col] / 2
+        else:
+            cx, cy = LABEL_W + col * COL_W + COL_W / 2, li[s.lane] * LANE_H + LANE_H / 2
         boxes[s.id] = Box(
             s.id,
             s.kind,
             li[s.lane],
             col,
-            LABEL_W + col * COL_W + COL_W / 2,
-            li[s.lane] * LANE_H + LANE_H / 2,
+            cx,
+            cy,
             w,
             h,
             s.text,
             s.num,
         )
-    ncols = max(b.col for b in boxes.values()) + 1
-    out = Layout(lanes, boxes, width=LABEL_W + ncols * COL_W + 24, height=len(lanes) * LANE_H)
-    xs = [LABEL_W + c * COL_W for c in range(ncols + 1)]
-    xs += [LABEL_W + c * COL_W + COL_W / 2 for c in range(ncols)]
-    ys = [i * LANE_H + 6 for i in range(len(lanes))] + [len(lanes) * LANE_H - 6]
-    ys += [i * LANE_H + LANE_H / 2 for i in range(len(lanes))]
-    ys += [i * LANE_H + 14 for i in range(len(lanes))]
+    n = len(lanes)
+    if down:
+        W = n * LANE_W + 2 * GUTTER
+        out = Layout(lanes, boxes, width=W, height=top[ncols] + 12, down=True)
+        ys = top + [top[c] + tall[c] / 2 for c in range(ncols)]
+        xs = [GUTTER / 2, W - GUTTER / 2] + [GUTTER + i * LANE_W for i in range(n + 1)]
+        xs += [GUTTER + i * LANE_W + LANE_W / 2 for i in range(n)]
+    else:
+        out = Layout(lanes, boxes, width=LABEL_W + ncols * COL_W + 24, height=n * LANE_H)
+        xs = [LABEL_W + c * COL_W for c in range(ncols + 1)]
+        xs += [LABEL_W + c * COL_W + COL_W / 2 for c in range(ncols)]
+        ys = [i * LANE_H + 6 for i in range(n)] + [n * LANE_H - 6]
+        ys += [i * LANE_H + LANE_H / 2 for i in range(n)]
+        ys += [i * LANE_H + 14 for i in range(n)]
+    # a decision reads in from the side the flow comes from and out the other way
+    enter = {"t": 0, "l": 60, "r": 300, "b": 400} if down else {"l": 0, "t": 60, "b": 300, "r": 400}
+    leave = {"b": 0, "r": 0, "l": 120, "t": 160} if down else {"r": 0, "b": 0, "t": 120, "l": 160}
     placed: list[list] = []
     used: set = set()
     labels: list = []
@@ -278,18 +335,26 @@ def lay_out(flow) -> Layout:
                 c += 400
             if (s.id, sa, "in") in used or (t.id, sb, "out") in used:
                 c += 2000
-            # a decision reads in from the left or top and out to the right or bottom
             if t.kind == "decision":
-                c += {"l": 0, "t": 60, "b": 300, "r": 400}[sb]
+                c += enter[sb]
             if s.kind == "decision":
-                c += {"r": 0, "b": 0, "t": 120, "l": 160}[sa]
+                c += leave[sa]
             if best is None or c < best[0]:
                 best = (c, sa, sb, pts)
         _, sa, sb, pts = best
         used |= {(s.id, sa, "out"), (t.id, sb, "in")}
         placed.append((pts, ((s.id, sa), (t.id, sb))))
         routed[idx] = {"points": pts, "label": e.label, "label_at": None}
-    bounds = (LABEL_W + 2, 2, out.width - 2, out.height - 2)
+    bounds = (
+        (0, HEAD_H + 2, out.width, out.height - 2)
+        if down
+        else (
+            LABEL_W + 2,
+            2,
+            out.width - 2,
+            out.height - 2,
+        )
+    )
     for idx in sorted(routed):
         a = routed[idx]
         if a["label"]:
@@ -314,8 +379,8 @@ def problems(lay: Layout) -> list[str]:
         if len(_lines(bx.text, width)) > most:
             found.append(f"{bx.id}: {bx.text!r} runs past {most} lines")
     for lane in lay.lanes:
-        if len(_lines(lane, 17)) > 3:
-            found.append(f"lane {lane!r} runs past 3 lines")
+        if len(_lines(lane, 22 if lay.down else 17)) > (2 if lay.down else 3):
+            found.append(f"lane {lane!r} runs past its lines")
     for n, a in enumerate(lay.arrows):
         pts = a["points"]
         segs = list(zip(pts, pts[1:], strict=False))
@@ -332,8 +397,7 @@ def problems(lay: Layout) -> list[str]:
             x, y, w = a["label_at"]
             lr = (x - w / 2, y - 7, x + w / 2, y + 7)
             for bx in lay.boxes.values():
-                r = bx.rect()
-                if lr[0] < r[2] and lr[2] > r[0] and lr[1] < r[3] and lr[3] > r[1]:
+                if _covers(lr, bx):
                     found.append(f"label {a['label']!r} sits on {bx.id}")
     return found
 
@@ -341,7 +405,7 @@ def problems(lay: Layout) -> list[str]:
 # Drawing -------------------------------------------------------------------------------
 
 NOIR, BLUE, GRAY, LIGHT = "#1A1A1F", "#1B3A5C", "#6B6E74", "#D0D0D0"
-OFS_FONT = "Palatino Linotype, Palatino, Book Antiqua, TeX Gyre Pagella, URW P052, serif"
+OFS_FONT = "Palatino Linotype, Palatino, Book Antiqua, TeX Gyre Pagella, P052, serif"
 PT = 96 / 72
 NUM_ATTRS = f'font-family="{OFS_FONT}" font-size="{7.5 * PT:.1f}" fill="{BLUE}" font-weight="bold"'
 
@@ -372,11 +436,11 @@ def _text(look, cx, cy, text, cls, width=21, size=9.0, italic=False, bold=False,
     return f'<text text-anchor="middle" dominant-baseline="central" {attrs}>{spans}</text>'
 
 
-def svg(flow, look: str = "app", title: str | None = None) -> str:
-    """The chart as one SVG element. `look` is "app" or "ofs"."""
+def svg(flow, look: str = "app", title: str | None = None, down: bool = False) -> str:
+    """The chart as one SVG element. `look` is "app" or "ofs"; `down` runs it down the page."""
     if look not in ("app", "ofs"):
         raise ValueError("look is app or ofs")
-    lay = lay_out(flow)
+    lay = lay_out(flow, down)
     W, H = lay.width, lay.height
     mid = f"ah-{flow.key}-{look}"
     a = look == "app"
@@ -397,14 +461,33 @@ def svg(flow, look: str = "app", title: str | None = None) -> str:
         + "/>"
     )
     rule = 'class="fc-rule"' if a else f'stroke="{LIGHT}" stroke-width="{0.5 * PT:.2f}"'
-    for i, lane in enumerate(lay.lanes):
-        y = i * LANE_H
-        if i % 2 and a:
-            out.append(f'<rect x="0" y="{y}" width="{W:.0f}" height="{LANE_H}" class="fc-band"/>')
-        out.append(f'<line x1="0" y1="{y + 0.5}" x2="{W:.0f}" y2="{y + 0.5}" {rule}/>')
-        out.append(_text(look, LABEL_W / 2, y + LANE_H / 2, lane, "fc-lane", width=17, bold=True))
-    out.append(f'<line x1="0" y1="{H - 0.5}" x2="{W:.0f}" y2="{H - 0.5}" {rule}/>')
-    out.append(f'<line x1="{LABEL_W}" y1="0" x2="{LABEL_W}" y2="{H:.0f}" {rule}/>')
+    if lay.down:
+        for i, lane in enumerate(lay.lanes):
+            x = GUTTER + i * LANE_W
+            if i % 2 and a:
+                out.append(
+                    f'<rect x="{x}" y="0" width="{LANE_W}" height="{H:.0f}" class="fc-band"/>'
+                )
+            out.append(f'<line x1="{x + 0.5}" y1="0" x2="{x + 0.5}" y2="{H:.0f}" {rule}/>')
+            out.append(
+                _text(look, x + LANE_W / 2, HEAD_H / 2, lane, "fc-lane", width=22, bold=True)
+            )
+        x = GUTTER + len(lay.lanes) * LANE_W
+        out.append(f'<line x1="{x - 0.5}" y1="0" x2="{x - 0.5}" y2="{H:.0f}" {rule}/>')
+        out.append(f'<line x1="0" y1="{HEAD_H}" x2="{W:.0f}" y2="{HEAD_H}" {rule}/>')
+    else:
+        for i, lane in enumerate(lay.lanes):
+            y = i * LANE_H
+            if i % 2 and a:
+                out.append(
+                    f'<rect x="0" y="{y}" width="{W:.0f}" height="{LANE_H}" class="fc-band"/>'
+                )
+            out.append(f'<line x1="0" y1="{y + 0.5}" x2="{W:.0f}" y2="{y + 0.5}" {rule}/>')
+            out.append(
+                _text(look, LABEL_W / 2, y + LANE_H / 2, lane, "fc-lane", width=17, bold=True)
+            )
+        out.append(f'<line x1="0" y1="{H - 0.5}" x2="{W:.0f}" y2="{H - 0.5}" {rule}/>')
+        out.append(f'<line x1="{LABEL_W}" y1="0" x2="{LABEL_W}" y2="{H:.0f}" {rule}/>')
     for ar in lay.arrows:
         pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in ar["points"])
         style = 'class="fc-arrow"' if a else f'stroke="{GRAY}" stroke-width="{0.75 * PT:.2f}"'

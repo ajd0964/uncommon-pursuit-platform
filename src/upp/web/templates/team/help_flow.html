@@ -12,6 +12,18 @@
 </header>
 
 <section class="pcard flat">
+  <header><h2>The Procedure</h2><span class="mini">{{ unit.section }}</span></header>
+  <dl class="help-unit">
+    <dt>Purpose</dt><dd>{{ unit.purpose }}</dd>
+    <dt>Trigger</dt><dd>{{ unit.trigger }}</dd>
+    <dt>Owner</dt><dd>{{ unit.owner }}</dd>
+    <dt>Done When</dt><dd>{{ unit.done }}</dd>
+    <dt>Escalation</dt><dd>{{ unit.escalate }}</dd>
+    <dt>Record Kept</dt><dd>{{ unit.record }}</dd>
+  </dl>
+</section>
+
+<section class="pcard flat">
   <header><h2>The Flow</h2><span class="mini">Each lane is who acts · numbered boxes are steps · diamonds are decisions</span></header>
   <div class="fc-wrap" tabindex="0" role="group" aria-label="{{ flow.name }} chart">{{ svg }}</div>
 </section>

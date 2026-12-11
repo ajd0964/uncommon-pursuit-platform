@@ -686,3 +686,7 @@ details.pcard.more[open] > summary::after { content: "−"; }
 .flowchart .fc-lane { font-size: 11.5px; font-weight: 600; fill: var(--plum); }
 .flowchart .fc-branch { font-size: 10.5px; font-style: italic; fill: var(--slate); }
 .flowchart .fc-num { font-size: 10px; font-weight: 700; fill: var(--label); }
+.inst .help-unit { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 12px 16px; font-size: 13px; line-height: 1.5; }
+.inst .help-unit dt { font-variant: small-caps; letter-spacing: .04em; color: var(--slate); }
+.inst .help-unit dd { margin: 0; max-width: 80ch; }
+@media (max-width: 640px) { .inst .help-unit { grid-template-columns: 1fr; } .inst .help-unit dd { margin-bottom: 6px; } }

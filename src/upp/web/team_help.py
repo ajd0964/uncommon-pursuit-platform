@@ -12,6 +12,7 @@ from markupsafe import Markup
 
 from upp.help import chart
 from upp.help.flows import ALL, BY_KEY, GROUPS
+from upp.help.units import UNITS
 from upp.web.core import page, templates
 from upp.web.team import _base, team_door
 
@@ -72,5 +73,6 @@ def help_flow(request: Request, key: str):
             svg=Markup(chart.svg(f, "app")),
             steps=steps,
             related=related,
+            unit=UNITS[f.key],
             **_base(d, "help"),
         )

@@ -12,7 +12,7 @@ INTAKE = flow(
     "/team/intake",
     "Everything a resident asks for by call, text, email or voicemail lands in one queue, "
     "oldest first, in their own words. A team member decides whether each becomes a service "
-    "request; its clock runs from the moment it arrived.",
+    "request. Its clock runs from the moment it arrived.",
     ("Resident Or Caller", "Team Member", "Platform"),
     (
         start("s", "Resident Or Caller", "Call, text, email or voicemail"),
@@ -21,14 +21,12 @@ INTAKE = flow(
             "Team Member",
             "Record the intake in their words",
             "service.intake:record",
-            "Write down what they said and how it reached us. A call's transcript or a message on the record fills it in.",
         ),
         step(
             "queue",
             "Platform",
             "Wait in the queue, oldest first",
             "service.intake:waiting",
-            "The longest wait is the most late.",
         ),
         ask("becomes", "Team Member", "Becomes a request?"),
         step(
@@ -36,7 +34,6 @@ INTAKE = flow(
             "Team Member",
             "File it as a service request",
             "service.intake:file_request",
-            "Choose the kind and write a one-line summary. The clock runs from arrival, not from filing.",
             col=4,
         ),
         step(
@@ -44,11 +41,10 @@ INTAKE = flow(
             "Platform",
             "Close it with the reason",
             "service.intake:close",
-            "Say why it is not becoming a request.",
             col=4,
         ),
         end("e", "Team Member", "Service Request begins", col=5),
-        end("x", "Platform", "Closed; reason kept", col=5),
+        end("x", "Platform", "Closed, reason kept", col=5),
     ),
     (
         ("s", "record"),
@@ -80,7 +76,6 @@ REQUEST = flow(
             "Team Member",
             "Record the request",
             "service.service:report_issue",
-            "Record the need from any channel. The clocks come from the standard in force.",
         ),
         step("clocks", "Platform", "Start the response and resolution clocks", col=2),
         step(
@@ -88,7 +83,6 @@ REQUEST = flow(
             "Team Member",
             "First response",
             "service.service:respond",
-            "Record the first response. The platform marks whether it met the response clock.",
             col=3,
         ),
         step(
@@ -96,28 +90,24 @@ REQUEST = flow(
             "Team Member",
             "Assign a technician or vendor",
             "service.service:assign",
-            "Name who does the work.",
         ),
         step(
             "schedule",
             "Team Member",
             "Schedule the work order",
             "service.service:schedule_work_order",
-            "Set the window. A vendor's access to the home is bounded to it.",
         ),
         step(
             "work",
             "Technician Or Vendor",
-            "Do the work; complete the work order",
+            "Do the work and complete the work order",
             "service.service:complete_work_order",
-            "Mark the work order complete when the work is done.",
         ),
         step(
             "resolve",
             "Technician Or Vendor",
             "Resolve the request",
             "service.actions:resolve_request",
-            "The platform marks whether the resolution clock was met.",
         ),
         ask("right", "Resident", "Right the first time?"),
         end("done", "Resident", "Request resolved", col=9),
@@ -161,28 +151,24 @@ RECOVERY = flow(
             "Team Member",
             "Acknowledge, without defense",
             "service.service:acknowledge",
-            "Acknowledge what happened without defending it.",
         ),
         step(
             "sorry",
             "Team Member",
             "Apologize, naming what went wrong",
             "service.service:apologize",
-            "The apology names what went wrong.",
         ),
         step(
             "act",
             "Team Member",
             "Act now: who owns it, and when",
             "service.service:act",
-            "Name the person who owns it and when it will be done.",
         ),
         step(
             "gesture",
             "Team Member",
             "Leave something behind",
             "service.service:leave_something_behind",
-            "Give the gesture. Over the role's guideline it carries its judgment, written to the daily log.",
         ),
         ask("confirms", "Resident", "Confirms, in their own words?"),
         step(
@@ -190,7 +176,6 @@ RECOVERY = flow(
             "Team Member",
             "Record their confirmation",
             "service.service:confirm_satisfaction",
-            "Record the person's own words.",
             col=6,
         ),
         step(
@@ -198,7 +183,6 @@ RECOVERY = flow(
             "Daily Lineup",
             "Review at the Lineup",
             "service.service:mark_recoveries_reviewed",
-            "Confirmed recoveries are reviewed at the next Lineup.",
         ),
         end("e", "Daily Lineup", "Recovery complete"),
     ),
@@ -237,38 +221,33 @@ FIELD_VISIT = flow(
             "Technician",
             "Open the request in Field Mode",
             "service.field:visit",
-            "Open the visit: the request, its home and any checklist.",
         ),
         step(
             "arrive",
             "Technician",
             "Arrive",
             "service.field:arrive",
-            "Record arrival. It is the first response when none is recorded yet.",
         ),
         step(
             "note",
             "Technician",
             "Notes and photos",
             "service.field:add_photo",
-            "Add notes, before photos and after photos.",
         ),
         ask(
             "steps",
             "Platform",
             "Every field step done?",
             "service.field:resolve_on_site",
-            "The platform names whatever is still to do.",
         ),
         step(
             "resolve",
             "Technician",
             "Resolve on site",
             "service.field:resolve_on_site",
-            "Resolve once every step is done.",
             col=4,
         ),
-        end("e", "Technician", "Resolved; clock recorded"),
+        end("e", "Technician", "Resolved, clock recorded"),
     ),
     (
         ("open", "arrive"),
@@ -292,7 +271,7 @@ WALK = flow(
     "service.inspections",
     "/team/walks",
     "A team member walks a route of home sites with the community's checklist. Each site is "
-    "marked OK or noted with a photo; a note can open a maintenance request on the spot.",
+    "marked OK or noted with a photo. A note can open a maintenance request on the spot.",
     ("Team Member", "Platform"),
     (
         step(
@@ -300,7 +279,6 @@ WALK = flow(
             "Team Member",
             "Start the walk of a route",
             "service.walk:start",
-            "Streets first, in name order. A walk already under way is resumed.",
         ),
         ask("ok", "Team Member", "All checks OK at this site?"),
         step(
@@ -308,7 +286,6 @@ WALK = flow(
             "Team Member",
             "Mark the site OK",
             "service.walk:mark_ok",
-            "Mark the checks OK at the home site.",
             col=2,
         ),
         step(
@@ -316,7 +293,6 @@ WALK = flow(
             "Platform",
             "Record the note with its photo",
             "service.walk:mark_note",
-            "A note sent as a request opens a routine maintenance request, the photo kept as its before photo.",
             col=2,
         ),
         ask("more", "Team Member", "More sites on the route?", col=3),
@@ -343,7 +319,7 @@ PREVENTIVE = flow(
     "service.preventive",
     "/team/maintenance",
     "Equipment is put on plans built from templates. When a piece comes due, the platform "
-    "opens the request and work order; the technician works the checklist, and a failed step "
+    "opens the request and work order. The technician works the checklist, and a failed step "
     "opens a corrective request on the same piece.",
     ("Maintenance Supervisor", "Platform", "Technician"),
     (
@@ -352,21 +328,18 @@ PREVENTIVE = flow(
             "Maintenance Supervisor",
             "Build the template",
             "service.pm:create_template",
-            "Steps, and a calendar, meter or seasonal trigger.",
         ),
         step(
             "plan",
             "Maintenance Supervisor",
             "Put equipment on a plan",
             "service.pm:add_plan",
-            "Choose the equipment, or a kind of equipment, the start date and who does the work.",
         ),
         step(
             "generate",
             "Platform",
             "Open the work as each piece comes due",
             "service.pm:generate",
-            "A service request, and a work order when the plan names who does it. Meter plans use the readings recorded.",
         ),
         ask("service", "Technician", "Piece in service?"),
         step(
@@ -374,7 +347,6 @@ PREVENTIVE = flow(
             "Technician",
             "Skip, with the reason",
             "service.pm:skip",
-            "The request is cancelled and the reason goes on its history.",
             col=4,
         ),
         step(
@@ -382,7 +354,6 @@ PREVENTIVE = flow(
             "Technician",
             "Mark each step",
             "service.pm:mark",
-            "A step that asks for a reading or a photo needs one.",
             col=5,
         ),
         step(
@@ -390,12 +361,11 @@ PREVENTIVE = flow(
             "Technician",
             "Complete the work",
             "service.pm:complete",
-            "Every step marked, the request resolved, the work order completed.",
         ),
         ask("failed", "Platform", "Any step failed?"),
         end("corr", "Platform", "Corrective request opened", col=8),
-        end("done", "Technician", "Done; counted in compliance", col=8),
-        end("skipped", "Platform", "Skipped; counted in compliance", col=5),
+        end("done", "Technician", "Done, counted in compliance", col=8),
+        end("skipped", "Platform", "Skipped, counted in compliance", col=5),
     ),
     (
         ("template", "plan"),
@@ -424,7 +394,7 @@ PARTS = flow(
     "service.parts",
     "/team/maintenance/parts",
     "Parts are kept by stockroom and bin at their average cost. They go out to service "
-    "requests, come back when unused, and are counted; the reorder point suggests the next "
+    "requests, come back when unused, and are counted. The reorder point suggests the next "
     "purchase order.",
     ("Maintenance Team", "Platform"),
     (
@@ -434,42 +404,36 @@ PARTS = flow(
             "Platform",
             "Stock enters its bin at the order's cost",
             "supply.orders:receive",
-            "A stocked line enters its stockroom at the order's cost.",
         ),
         step(
             "issue",
             "Maintenance Team",
             "Issue parts to a service request",
             "supply.stock:issue",
-            "At the line's average cost, expensed to repairs and maintenance.",
         ),
         step(
             "return",
             "Maintenance Team",
             "Return what was not used",
             "supply.stock:return_unused",
-            "At the cost it left at, never more than went out.",
         ),
         step(
             "count",
             "Maintenance Team",
             "Count and adjust",
             "supply.stock:adjust",
-            "The difference posts to inventory adjustments at average cost.",
         ),
         ask(
             "low",
             "Platform",
             "At or below the reorder point?",
             "supply.stock:state",
-            "Out, short, reorder, over or OK.",
         ),
         step(
             "suggest",
             "Platform",
             "Suggest the order back to the maximum",
             "supply.stock:suggest",
-            "Whole units, back up to the bin's maximum.",
             col=6,
         ),
         end("po", "Maintenance Team", "Purchase Order", col=7),
@@ -506,14 +470,12 @@ LINEUP = flow(
             "Platform",
             "Set the Standard of the Day",
             "service.service:next_standard_of_the_day",
-            "S1 to S7 in rotation, from the property's last Lineup.",
         ),
         step(
             "hold",
             "Lineup Leader",
             "Hold the Lineup's five elements",
             "service.service:hold_lineup",
-            "Recognition round, Standard of the Day, story, anticipation check and operational notes.",
         ),
         ask("senior", "Lineup Leader", "Senior designee named?"),
         step("log", "Platform", "Write the designee to the daily log", col=3),
@@ -522,7 +484,6 @@ LINEUP = flow(
             "Lineup Leader",
             "Review confirmed recoveries",
             "service.service:mark_recoveries_reviewed",
-            "Every recovery confirmed since the last Lineup.",
             col=4,
         ),
         end("e", "Lineup Leader", "Shift begins"),
@@ -556,7 +517,6 @@ INCIDENT = flow(
             "Team Member",
             "Report the incident",
             "service.service:report_incident",
-            "Choose the kind (injury, damage, law enforcement, legal exposure, data breach, threat, emergency) and write what happened.",
         ),
         step("clock", "Platform", "Set the standard and the report due time", col=2),
         end("e", "Team Member", "Report due by its clock", col=3),
