@@ -10,7 +10,7 @@
     <h1 class="serif">{{ a.name }} <span class="code big">{{ a.code }}</span></h1>
     <p class="facts-line">{% if a.status == 'open' %}<span class="pill ok">Open</span>{% else %}<span class="pill attn">Closed{% if a.status_note %} · {{ a.status_note }}{% endif %}</span>{% endif %}<span>{{ a.access_words }}</span><span><b>{{ a.price }}</b></span>{% if a.deposit %}<span>Deposit <b>{{ a.deposit|money }}</b>, refundable</span>{% endif %}{% if a.capacity %}<span>Holds <b>{{ a.capacity }}</b></span>{% endif %}{% if a.access != 'open' %}<span><b>{{ a.unit_count }}</b> unit{{ '' if a.unit_count == 1 else 's' }}</span>{% endif %}{% if a.location %}<span>{{ a.location }}</span>{% endif %}</p>
   </div>
-  <div class="actions no-print">{% if a.access != 'open' and a.status == 'open' %}<a class="btn small" href="#book">Book for a household</a>{% endif %}<a class="btn quiet small" href="#edit">Edit</a></div>
+  <div class="actions no-print">{% if a.access != 'open' and a.status == 'open' %}<a class="btn small" href="#book">Book For A Household</a>{% endif %}<a class="btn quiet small" href="#edit">Edit</a></div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -32,7 +32,7 @@
             <label class="field"><span class="label">Add a Photo</span><input class="input" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
             <label class="field"><span class="label">Caption</span><input class="input" name="caption" maxlength="160" autocomplete="off"></label>
           </div>
-          <div class="field"><button class="btn small quiet" type="submit">Add photo</button></div>
+          <div class="field"><button class="btn small quiet" type="submit">Add Photo</button></div>
         </form>
       </div>
     </section>
@@ -154,7 +154,7 @@
           {% for n, name in weekdays %}{% set h = a.hours.get(n) %}
           <div class="hrow"><span>{{ name[:3] }}</span><input class="input" type="time" name="opens_{{ n }}" value="{{ h[0].strftime('%H:%M') if h else '' }}" aria-label="{{ name }} opens"><input class="input" type="time" name="closes_{{ n }}" value="{{ h[1].strftime('%H:%M') if h else '' }}" aria-label="{{ name }} closes"><label class="check"><input type="checkbox" name="closed_{{ n }}" value="yes" {% if a.hours and not h %}checked{% endif %}> Closed</label></div>
           {% endfor %}
-          <div class="field"><button class="btn small" type="submit">Save hours</button></div>
+          <div class="field"><button class="btn small" type="submit">Save Hours</button></div>
         </form>
       </details>
     </section>
@@ -172,7 +172,7 @@
           <label class="field"><span class="label">Add Units</span><input class="input num" name="count" value="1" inputmode="numeric" autocomplete="off"></label>
           <label class="field"><span class="label">Code Prefix</span><input class="input" name="prefix" value="{{ a.code }}" maxlength="10" autocomplete="off"></label>
         </div>
-        <div class="field"><button class="btn small quiet" type="submit">Add units</button></div>
+        <div class="field"><button class="btn small quiet" type="submit">Add Units</button></div>
       </form>
     </section>
     {% endif %}

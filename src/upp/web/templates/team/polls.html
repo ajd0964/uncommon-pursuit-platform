@@ -8,6 +8,7 @@
     <h1 class="serif">Polls</h1>
     <p class="facts-line"><span><b>{{ open_n }}</b> open</span><span>One question, to every household, a street, listed home sites or the team</span><span>Answers by link, portal or a text reply of one number</span></p>
   </div>
+  <div class="actions">{% if me.can('insight.polls', 'A') %}<a class="btn small" href="#new-poll">New Poll</a>{% endif %}</div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -53,7 +54,7 @@
 
   <div class="colstack">
     <section class="pcard">
-      <header><h2>New Poll</h2></header>
+      <header><h2 id="new-poll">New Poll</h2></header>
       <div class="pbody">
         <form method="post" action="/team/polls/new">
           {% include "team/_csrf.html" %}

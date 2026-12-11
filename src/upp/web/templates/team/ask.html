@@ -15,7 +15,7 @@
     {% if not on %}<p class="mini">Questions are switched off at this community (AI Controls).</p>
     {% elif can_ask %}
     <form method="post" action="/team/ask">
-      {% include "team/_csrf.html" %}
+      <input type="hidden" name="csrf" value="{{ me.csrf }}">{# a question, not a change: no confirmation (decision 0078) #}
       <label class="field"><span class="label">Your Question</span><input class="input" name="question" value="{{ question }}" maxlength="500" required placeholder="{{ hint }}"></label>
       <div class="field"><button class="btn small" type="submit">Ask</button></div>
     </form>

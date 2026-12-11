@@ -94,7 +94,7 @@ def test_placing_receiving_and_a_matching_invoice_close_the_order(world):
     token = csrf(c, f"/team/maintenance/orders/{kit}")
     c.post(f"/team/maintenance/orders/{kit}/place", data={"csrf": token})
     page = c.get(f"/team/maintenance/orders/{kit}").text
-    assert "Record what arrived" in page
+    assert "Record What Arrived" in page
     form = {"csrf": token, "packing_slip": "PS-77"}
     for name in re.findall(r'name="(got_[^"]+)"', page):
         form[name] = re.search(rf'name="{name}" value="([^"]+)"', page).group(1)
@@ -117,7 +117,7 @@ def test_placing_receiving_and_a_matching_invoice_close_the_order(world):
 def test_an_order_starts_from_the_reorder_list(world):
     c = client(world)
     page = c.get("/team/maintenance/parts").text
-    assert "Start an order" in page
+    assert "Start An Order" in page
     vendor = q(
         world,
         "SELECT v.id FROM service.vendor v JOIN identity.party p ON p.id = v.party_id "
@@ -131,4 +131,4 @@ def test_an_order_starts_from_the_reorder_list(world):
     )
     assert "done=order_drafted" in r.headers["location"]
     page = c.get(r.headers["location"].split("?")[0]).text
-    assert "Dryer vent hose" in page and "Submit for approval" in page
+    assert "Dryer vent hose" in page and "Submit For Approval" in page

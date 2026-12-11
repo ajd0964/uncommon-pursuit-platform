@@ -9,6 +9,7 @@
     <h1 class="serif">Month-End Close</h1>
     {% if chosen %}<p class="facts-line"><span><b>{{ chosen.name }}</b></span><span>Closing <b>{{ last.strftime('%B %Y') }}</b></span><span>Certify by <b>{{ certify_by|day('short') }}</b> (business day 10)</span></p>{% endif %}
   </div>
+  <div class="actions">{% if me.can('acct.close', 'A') %}<a class="btn small" href="#open-close">Open A Close</a>{% endif %}</div>
 </header>
 
 {% if request.query_params.get('problem') %}<p class="note guidance u-mb-20px" role="alert">{% if request.query_params.get('problem') == 'fiscal' %}A year-end close opens on the first month of the fiscal year, {{ fy.strftime('%B %Y') if fy else '' }}.{% else %}Choose the month to close.{% endif %}</p>{% endif %}
@@ -54,7 +55,7 @@
 
 {% if me.can('acct.close', 'A') %}
 <section class="pcard">
-  <header><h2>Open A Close</h2><span class="mini">Every task of the written procedure, dated by business day</span></header>
+  <header><h2 id="open-close">Open A Close</h2><span class="mini">Every task of the written procedure, dated by business day</span></header>
   <form class="pbody grid-form" method="post" action="/team/close">
     {% include "team/_csrf.html" %}
     <input type="hidden" name="entity_id" value="{{ chosen.id }}">

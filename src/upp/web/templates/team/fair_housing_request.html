@@ -41,7 +41,7 @@
     <label class="field"><span class="label">Decision</span><select class="select" name="status"><option value="granted">Granted</option><option value="granted_alternative">Granted another way, agreed with the person</option><option value="denied">Denied</option><option value="withdrawn">Withdrawn by the person</option></select></label>
     <label class="field"><span class="label">Ground, for a denial only</span><select class="select" name="ground"><option value="">None</option>{% for k, l in fh.DENIAL_GROUNDS %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">As the person will read it</span><textarea class="textarea" name="decision" rows="4" maxlength="2000"></textarea><span class="hint">A denial follows the talk with the person and counsel's review, and explains itself in full.</span></label>
-    <div class="field"><button class="btn small" type="submit">Record the decision</button></div>
+    <div class="field"><button class="btn small" type="submit">Record The Decision</button></div>
   </form>
 </section>
 {% else %}

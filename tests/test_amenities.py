@@ -345,7 +345,7 @@ def test_amenity_record_calendar_roster_and_team_booking(world):
     )
     assert r.status_code == 303 and "/team/amenities/bookings/" in r.headers["location"]
     bpage = c.get(r.headers["location"]).text
-    assert "Clubhouse booking" in bpage and "$75.00" in bpage and "Cancel booking" in bpage
+    assert "Clubhouse booking" in bpage and "$75.00" in bpage and "Cancel Booking" in bpage
     assert "Clubhouse Use Agreement · accepted" in bpage
     # The household's timeline shows it.
     act = c.get(f"/team/residents/{home}/activity").text

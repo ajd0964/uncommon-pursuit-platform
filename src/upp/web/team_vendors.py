@@ -17,6 +17,7 @@ from upp.comms.calls import calls as vendor_calls
 from upp.comms.calls import seconds_words
 from upp.web.core import form_of, go, page
 from upp.web.team import _base, _today, properties, team_door
+from upp.web.vocab import REGION_CODES, REGIONS
 
 router = APIRouter(prefix="/team")
 
@@ -118,18 +119,23 @@ def vendors_page(request: Request, show: str = "all", trade: str = "", q: str = 
                     for x in (v["name"], v["trade_words"], v["phone"], v["email"])
                 )
             ]
+        from upp.web import views
+
+        shown, vb = views.bar(request, d, views.VENDORS, shown)
         return page(
             request,
             "team/vendors.html",
             d,
             **ctx,
             vendors=shown,
+            vb=vb,
             counts=counts,
             open_jobs=sum(v["open_jobs"] for v in everyone),
             show=show,
             trade=trade,
             q=q,
             trades=TRADES,
+            regions=REGIONS,
             today=today,
             problem=request.query_params.get("problem"),
         )
@@ -155,7 +161,14 @@ async def add_vendor(request: Request):
             return (form.get(k) or "").strip() or None
 
         name, trade, email = clean("name"), form.get("trade", ""), clean("email")
-        if not name or trade not in TRADE_WORDS or (email and not EMAIL.match(email)):
+        contact_email, region = clean("contact_email"), clean("region")
+        if (
+            not name
+            or trade not in TRADE_WORDS
+            or (email and not EMAIL.match(email))
+            or (contact_email and not EMAIL.match(contact_email))
+            or (region and region not in REGION_CODES)
+        ):
             return go("/team/vendors?problem=vendor#add", None)
         party = d.value(
             "INSERT INTO identity.party (kind, organization_name, registered_entity_id) "
@@ -165,8 +178,21 @@ async def add_vendor(request: Request):
         )
         new = d.value(
             "INSERT INTO service.vendor (party_id, home_property_id, trade, phone, email, "
-            "license_number, insurance_until, w9_on_file) VALUES (:party, :p, "
-            "CAST(:t AS service.vendor_trade), :ph, :em, :lic, :ins, :w9) RETURNING id",
+            "license_number, insurance_until, w9_on_file, fax, address_line1, address_line2, "
+            "city, region, postal_code, contact_name, contact_title, contact_phone, "
+            "contact_email) VALUES (:party, :p, CAST(:t AS service.vendor_trade), :ph, :em, "
+            ":lic, :ins, :w9, :fax, :a1, :a2, :city, :reg, :zip, :cn, :ct, :cp, :ce) "
+            "RETURNING id",
+            fax=clean("fax"),
+            a1=clean("address_line1"),
+            a2=clean("address_line2"),
+            city=clean("city"),
+            reg=region,
+            zip=clean("postal_code"),
+            cn=clean("contact_name"),
+            ct=clean("contact_title"),
+            cp=clean("contact_phone"),
+            ce=contact_email,
             party=party,
             p=prop["id"],
             t=trade,

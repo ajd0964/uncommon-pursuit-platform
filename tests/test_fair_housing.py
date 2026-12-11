@@ -209,7 +209,7 @@ def test_resident_asks_in_the_portal_and_the_principal_decides(world):
     try:
         p = client(world)
         detail = p.get(f"/team/fair-housing/requests/{rid}").text
-        assert "Record the decision" in detail
+        assert "Record The Decision" in detail
         no = p.post(
             f"/team/fair-housing/requests/{rid}/decide",
             data={
