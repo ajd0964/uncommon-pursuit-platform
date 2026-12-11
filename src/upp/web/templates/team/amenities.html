@@ -9,7 +9,7 @@
     <h1 class="serif">Amenities</h1>
     <p class="facts-line"><span><b>{{ s.amenities }}</b> on the register</span><span><b>{{ s.bookable }}</b> reserved or rented</span><span>Bookings hold the one calendar, so no unit is ever booked twice</span></p>
   </div>
-  <div class="actions"><a class="btn small" href="#add">Add amenity</a></div>
+  <div class="actions"><a class="btn small" href="#add">Add Amenity</a></div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
@@ -79,7 +79,7 @@
       </div>
       <label class="field"><span class="label">Description</span><textarea class="textarea" name="description" rows="2" maxlength="1200">{{ form.description or '' }}</textarea></label>
       <label class="field"><span class="label">Rules</span><textarea class="textarea" name="rules" rows="2" maxlength="4000">{{ form.rules or '' }}</textarea></label>
-      <div class="field"><button class="btn small" type="submit">Add amenity</button></div>
+      <div class="field"><button class="btn small" type="submit">Add Amenity</button></div>
       <p class="mini u-mt-6px">Hours, photos, the waiver and booking windows are set on the amenity's record once it is added.</p>
     </form>
   </div>

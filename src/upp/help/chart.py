@@ -1,4 +1,4 @@
-"""Swimlane flowcharts drawn from a process's own definition (decision 0078).
+"""Swimlane flowcharts drawn from a process's own definition (decision 0080).
 
 A chart is data first: lanes (who acts), steps (what they do, each tied to the function in
 the code that does it) and arrows between them. This module lays the chart out and routes

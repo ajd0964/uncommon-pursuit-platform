@@ -14,8 +14,8 @@
     <form method="post" action="/team/surveys/{{ sv_.id }}/publish">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Publish</button></form>
     <form method="post" action="/team/surveys/{{ sv_.id }}/discard">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Discard Draft</button></form>
     {% elif sv_.status == 'live' %}
-    {% if draft_revision %}<a class="btn small" href="/team/surveys/{{ draft_revision }}">Open the Revision</a>{% else %}<form method="post" action="/team/surveys/{{ sv_.id }}/revise">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Revise</button></form>{% endif %}
-    {% if sv_.kind == 'custom' %}<form method="post" action="/team/surveys/{{ sv_.id }}/send">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send to Every Household</button></form>{% endif %}
+    {% if draft_revision %}<a class="btn small" href="/team/surveys/{{ draft_revision }}">Open The Revision</a>{% else %}<form method="post" action="/team/surveys/{{ sv_.id }}/revise">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Revise</button></form>{% endif %}
+    {% if sv_.kind == 'custom' %}<form method="post" action="/team/surveys/{{ sv_.id }}/send">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send To Every Household</button></form>{% endif %}
     <form method="post" action="/team/surveys/{{ sv_.id }}/retire">{% include "team/_csrf.html" %}<button class="btn quiet small" type="submit">Retire</button></form>
     {% endif %}
   </div>

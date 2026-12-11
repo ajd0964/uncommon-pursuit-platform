@@ -1,4 +1,4 @@
-"""Each process as the manual's procedure unit (decision 0078).
+"""Each process as the manual's procedure unit (decision 0080).
 
 The OFS user manual writes every procedure as the same seven fields, in this order: purpose,
 trigger, owner, steps, completion standard, escalation and record kept. The chart carries the
@@ -10,7 +10,7 @@ Escalation follows what the platform enforces where it enforces something (an au
 figure, a clock, a second approver). Where it enforces nothing, the step up is the Property
 Manager, who holds the General Manager's seat, the District Manager above the Property
 Manager, or the Controller for the books. That default is a ruling held for the Principal's
-veto in decision 0078.
+veto in decision 0080.
 """
 
 from __future__ import annotations

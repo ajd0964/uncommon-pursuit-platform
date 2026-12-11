@@ -1,0 +1,44 @@
+{# Views and filters on a register (decision 0078): the module's standard views, the
+   person's own conditions, and saved views. Needs `vb` from upp.web.views.bar. #}
+<section class="viewbar" id="views" aria-label="Views and filters">
+  <div class="vrow">
+    <span class="k">Views</span>
+    <nav class="vchips" aria-label="Standard views">
+      <a href="{{ vb.all_href }}" {% if not vb.preset and not vb.view %}aria-current="true"{% endif %}>All <span class="count">{{ vb.total }}</span></a>
+      {% for p in vb.presets %}<a href="{{ p.href }}" {% if vb.preset == p.key and not vb.view %}aria-current="true"{% endif %}>{{ p.label }} <span class="count">{{ p.count }}</span></a>{% endfor %}
+      {% for v in vb.views %}<a class="saved" href="{{ vb.spec.path }}?view={{ v.id }}" {% if vb.view and vb.view.id == v.id %}aria-current="true"{% endif %} title="{{ 'Shared with the team' if v.shared else 'Yours' }}">{{ v.name }}{% if v.shared %} <span class="mini">Shared</span>{% endif %}</a>{% endfor %}
+    </nav>
+  </div>
+  <div class="vrow">
+    <span class="k">Filters</span>
+    {% for c in vb.conds %}<span class="vpill">{{ c.words }}<a href="{{ c.drop }}" aria-label="Remove the filter {{ c.words }}">&times;</a></span>{% endfor %}
+    <details class="vadd">
+      <summary class="btn small quiet">Add Filter</summary>
+      <form method="get" action="{{ vb.spec.path }}" class="vform">
+        {% for k, v in vb.keep %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+        <label><span class="k">Field</span><select name="vf" required>{% for f in vb.spec.fields %}<option value="{{ f.key }}" data-kind="{{ f.kind }}">{{ f.label }}</option>{% endfor %}</select></label>
+        <label><span class="k">Test</span><select name="vo">{% for kind, ops in vb.ops.items() %}<optgroup data-kind="{{ kind }}" label="{{ {'text': 'Words', 'choice': 'Choice', 'number': 'Numbers', 'date': 'Dates', 'flag': 'Yes or no'}[kind] }}">{% for k, l in ops %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+        <label><span class="k">Value</span><input name="vv" autocomplete="off" placeholder="Value"></label>
+        <button class="btn small" type="submit">Apply</button>
+      </form>
+    </details>
+    <span class="sp"></span>
+    <span class="mini">{{ vb.shown }} of {{ vb.total }}</span>
+    {% if vb.filtered or vb.view %}<a class="link small" href="{{ vb.reset }}">Reset</a>{% endif %}
+    {% if vb.filtered and not vb.view %}
+    <details class="vadd">
+      <summary class="btn small quiet">Save View</summary>
+      <form method="post" action="/team/views" class="vform">
+        {% include "team/_csrf.html" %}
+        <input type="hidden" name="module" value="{{ vb.spec.module }}"><input type="hidden" name="query" value="{{ vb.query }}">
+        <label><span class="k">Name</span><input name="name" required maxlength="60" autocomplete="off"></label>
+        <label class="vcheck"><input type="checkbox" name="shared" value="yes"> Share with the team</label>
+        <button class="btn small" type="submit">Save View</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if vb.view and vb.view.mine %}
+    <form method="post" action="/team/views/{{ vb.view.id }}/retire">{% include "team/_csrf.html" %}<button class="btn small quiet" type="submit">Delete View</button></form>
+    {% endif %}
+  </div>
+</section>

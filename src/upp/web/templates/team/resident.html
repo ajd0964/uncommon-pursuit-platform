@@ -13,13 +13,13 @@
   </div>
   <div class="actions no-print">
     <div class="reach" role="group" aria-label="Reach the household">
-      {% for key, label, scheme in [('call', 'Call', '/team/calls/dial?to='), ('text', 'Text', 'sms:'), ('email', 'Email', '/team/inbox/new?to=')] %}{% set r = reach[key] %}
+      {% for key, label, scheme in [('call', 'Call', '/team/calls/dial?to='), ('text', 'Text', '/team/texts?phone='), ('email', 'Email', '/team/inbox/new?to=')] %}{% set r = reach[key] %}
       {% if r %}<a class="btn quiet small" href="{{ scheme }}{{ r[1] if key == 'email' else r[1]|dial }}" title="{{ label }} {{ r[0] }} · {{ r[1] }}">{{ label }}</a>
       {% else %}<span class="btn quiet small is-off" aria-disabled="true" title="{{ {'call': 'No phone number on file', 'text': 'No mobile number on file', 'email': 'No email on file'}[key] }}">{{ label }}</span>{% endif %}
       {% endfor %}
     </div>
     <a class="btn quiet small" href="/team/residents/{{ a.id }}/statement">Statement</a>
-    {% if a.status == 'draft' and a.site %}<form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send the lease for signature</button></form>{% endif %}
+    {% if a.status == 'draft' and a.site %}<form method="post" action="/team/residents/{{ a.id }}/send-lease">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Send The Lease For Signature</button></form>{% endif %}
   </div>
 {% if me.can('residents.households') %}<p class="actions no-print u-mt-10px"><a class="btn small quiet" href="/team/residents/{{ a.id }}/people">People</a>{% if me.can('leasing.leases') %}<a class="btn small quiet" href="/team/residents/{{ a.id }}/lease/terms">Lease Terms</a>{% endif %}<a class="btn small quiet" href="/team/residents/{{ a.id }}/more">More Details</a></p>{% endif %}
 </header>
@@ -96,7 +96,7 @@
           <label class="field"><span class="label">What is it about</span><select class="select" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">How it reached you</span><select class="select" name="channel">{% for k, l in channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
             <label class="field"><span class="label">In their words</span><textarea class="textarea" name="their_words" required></textarea><span class="hint">Write it the way they said it. The response clock starts when you save.</span></label>
-          <div class="field"><button class="btn small" type="submit">Save request</button></div>
+          <div class="field"><button class="btn small" type="submit">Save Request</button></div>
         </form>
       </details>
     </section>
@@ -156,7 +156,7 @@
             <label class="field"><span class="label">How it was made</span><select class="select" name="channel">{% for k, l in promise_channels %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
             <label class="field"><span class="label">How they plan to pay</span><select class="select" name="pay_by"><option value="">Not said</option><optgroup label="Preferred">{% for k, l in methods_preferred %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup><optgroup label="Also accepted">{% for k, l in methods_also %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup></select><span class="hint">Bank transfer, credit card and debit card are preferred. No cash or personal checks.</span></label>
             <label class="field"><span class="label">In their words</span><input class="input" name="their_words" autocomplete="off"><span class="hint">Optional</span></label>
-            <div class="field"><button class="btn small" type="submit">Record promise</button></div>
+            <div class="field"><button class="btn small" type="submit">Record Promise</button></div>
           </form>
         </details>{% endif %}
         {% if promise and promise.status in ('open', 'due', 'broken') %}
@@ -176,7 +176,7 @@
           <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(a.balance) if a.balance > 0 else '' }}" required></label>
           <label class="field"><span class="label">Paid by</span><select class="select" name="method"><optgroup label="Preferred">{% for k, l in methods_preferred %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup><optgroup label="Also accepted">{% for k, l in methods_also %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup></select><span class="hint">Bank transfer, credit card and debit card are preferred. No cash or personal checks.</span></label>
           <label class="field"><span class="label">Reference</span><input class="input" name="reference" autocomplete="off"><span class="hint">Optional. Money order or cashier's check number, or the card's last four digits; never the full card number.</span></label>
-          <div class="field"><button class="btn small" type="submit">Record payment</button></div>
+          <div class="field"><button class="btn small" type="submit">Record Payment</button></div>
         </form>
       </details>
       {% endif %}
@@ -204,7 +204,7 @@
           {% if not legal.case_number %}<label class="field"><span class="label">Case number</span><input class="input" name="case_number" autocomplete="off"><span class="hint">Optional, once filed</span></label>{% endif %}
           {% if not legal.court %}<label class="field"><span class="label">Court</span><input class="input" name="court" autocomplete="off"><span class="hint">Optional</span></label>{% endif %}
           <label class="field"><span class="label">Note</span><input class="input" name="note" autocomplete="off"><span class="hint">Optional</span></label>
-          <div class="field"><button class="btn small" type="submit">Record step</button></div>
+          <div class="field"><button class="btn small" type="submit">Record Step</button></div>
         </form>
       </details>
       <details class="pbody">
@@ -212,7 +212,7 @@
         <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/legal/close">
           {% include "team/_csrf.html" %}
           <label class="field"><span class="label">How it ended</span><select class="select" name="outcome">{% for k, l in legal_outcomes %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
-          <div class="field"><button class="btn small quiet" type="submit">Close matter</button></div>
+          <div class="field"><button class="btn small quiet" type="submit">Close Matter</button></div>
         </form>
       </details>
       {% endif %}
@@ -237,7 +237,7 @@
           <label class="field"><span class="label">Why</span><select class="select" name="reason">{% for k, l in legal_reasons %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">Served on</span><input class="input" type="date" name="on_date" value="{{ today_local.isoformat() }}" max="{{ today_local.isoformat() }}" required><span class="hint">The demand for possession or notice to quit. The household shows an eviction status from here until the matter is closed.</span></label>
           <label class="field"><span class="label">Note</span><input class="input" name="note" autocomplete="off"><span class="hint">Optional</span></label>
-          <div class="field"><button class="btn small quiet" type="submit">Record notice</button></div>
+          <div class="field"><button class="btn small quiet" type="submit">Record Notice</button></div>
         </form>
       </details>
       {% endif %}
@@ -294,7 +294,7 @@
           <label class="field"><span class="label">With</span><select class="select" name="person">{% for p in lessees %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
           <label class="field"><span class="label">Who called</span><select class="select" name="direction"><option value="out">We called them</option><option value="in">They called us</option></select></label>
           <label class="field"><span class="label">What was said</span><textarea class="textarea" name="notes" required></textarea></label>
-          <div class="field"><button class="btn small" type="submit">Save the call</button></div>
+          <div class="field"><button class="btn small" type="submit">Save The Call</button></div>
         </form>
       </details>
       {% endif %}

@@ -105,8 +105,15 @@ def account_balance(world, name: str) -> Decimal:
 _n = iter(range(1000, 9999))
 
 
+def on_test_calendar(world):
+    """Acknowledgments are stamped by the clock; put them on this module's own calendar (DAY)
+    so the 48-hour acknowledgment measure does not depend on the day the suite runs."""
+    with world["plain"].begin() as c:
+        c.execute(text("UPDATE payables.bill SET acknowledged_at = received_on + time '09:00'"))
+
+
 def invoice(world, vendor="Demo Plumbing Co.", amount="300.00", by=None, bill_date=DAY):
-    return ap.receive_invoice(
+    b = ap.receive_invoice(
         world["ledger"],
         property_id=world["prop"],
         vendor_id=world["vendors"][vendor],
@@ -116,6 +123,8 @@ def invoice(world, vendor="Demo Plumbing Co.", amount="300.00", by=None, bill_da
         amount=Decimal(amount),
         by_party=by or world["ada"],
     )
+    on_test_calendar(world)
+    return b
 
 
 def through_entry(world, vendor="Demo Plumbing Co.", amount="300.00", principal=False):
@@ -640,7 +649,7 @@ def test_a_worthwhile_discount_is_taken_on_its_day_and_posted_and_a_return_rever
 
 
 def test_vendor_bank_and_payment_rows_follow_the_callers_scope(world):
-    """QA M6 (decision 0075): the application role sees payables rows only where it sees the
+    """QA M6 (decision 0077): the application role sees payables rows only where it sees the
     vendor or the payment request, and the vault's bank lookup answers only for those."""
     bid = ready_bank(world, account="000555666777")
     token = q(world, "SELECT token FROM payables.vendor_bank WHERE id = :b", b=bid)

@@ -8,6 +8,7 @@
     <h1 class="serif">Broadcasts</h1>
     <p class="facts-line"><span><b>{{ history|length }}</b> sent so far</span><span>{{ prop.name if prop else 'No property in scope' }}</span><span>Each household gets its own copy on its record; opt-outs apply person by person</span></p>
   </div>
+  <div class="actions">{% if me.can('comms.broadcasts', 'A') %}<a class="btn small" href="#new-broadcast">New Broadcast</a>{% endif %}</div>
 </header>
 
 {% if not live %}<p class="note u-mb-20px">Messaging keys are not set yet. Broadcasts are written on every household's record but not sent.</p>{% endif %}
@@ -24,13 +25,13 @@
   <label><span class="k">Home Sites</span><input name="sites" value="{{ sites }}" placeholder="e.g. 004, 012, 031" autocomplete="off"></label>
   <label><span class="k">By</span><select name="channel">{% for k, l in channels %}<option value="{{ k }}" {% if channel == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
   <label><span class="k">About</span><select name="purpose">{% for k, l in purposes %}<option value="{{ k }}" {% if purpose == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-  <button class="btn quiet small" type="submit">Count who hears it</button>
+  <button class="btn quiet small" type="submit">Count Who Hears It</button>
   <span class="sp"></span>{% if to != 'all' or channel != 'sms' or purpose != 'community' or sites %}<a class="link small" href="/team/broadcasts">Reset</a>{% endif %}
 </form>
 
 {% if counts %}
 <section class="pcard">
-  <header><h2>New Broadcast</h2><span class="mini">{{ aud.label }} · {{ channel_words[channel] }} · {{ purpose_words[purpose] }}</span></header>
+  <header><h2 id="new-broadcast">New Broadcast</h2><span class="mini">{{ aud.label }} · {{ channel_words[channel] }} · {{ purpose_words[purpose] }}</span></header>
   <div class="pbody">
     <p class="bc-counts"><span><b>{{ counts.households }}</b> households</span><span><b>{{ counts.reach }}</b> people will get it</span><span><b>{{ counts.opted_out }}</b> opted out</span><span><b>{{ counts.no_contact }}</b> with no {{ {'sms': 'mobile number', 'voice': 'phone number', 'email': 'email address'}[channel] }}</span></p>
     {% if purpose == 'legal' %}<p class="mini u-mt-6px">A required notice is sent even to people who opted out, except by text to anyone who replied STOP. Send it by the method the lease or the law requires as well.</p>{% endif %}

@@ -58,7 +58,7 @@
         <label class="field"><span class="label">Ownership, %</span><input class="input num" name="ownership_pct" inputmode="decimal" value="0"></label>
         <label class="field"><span class="label">Controls the business</span><select class="input" name="controls"><option value="no">No</option><option value="yes">Yes</option></select></label>
       </div>
-      <div class="field"><button class="btn quiet small" type="submit">Add person</button></div>
+      <div class="field"><button class="btn quiet small" type="submit">Add Person</button></div>
     </form>
   </div>
 </section>
@@ -75,8 +75,8 @@
     {% endif %}
     <form method="post" action="/team/card-payments/onboarding/cards" class="u-mt-10px">
       {% include "team/_csrf.html" %}
-      {% if m.accepts_cards %}<input type="hidden" name="on" value="no"><button class="btn quiet small" type="submit">Turn card payments off</button>
-      {% else %}<input type="hidden" name="on" value="yes"><button class="btn small" type="submit"{% if gaps %} disabled{% endif %}>Turn card payments on</button>{% endif %}
+      {% if m.accepts_cards %}<input type="hidden" name="on" value="no"><button class="btn quiet small" type="submit">Turn Card Payments Off</button>
+      {% else %}<input type="hidden" name="on" value="yes"><button class="btn small" type="submit"{% if gaps %} disabled{% endif %}>Turn Card Payments On</button>{% endif %}
     </form>
   </div>
 </aside>

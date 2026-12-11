@@ -8,7 +8,7 @@
     <h1 class="serif">{{ b.vendor_name }} · {{ b.number }}</h1>
     <p class="facts-line"><span><b>{{ b.amount|money }}</b></span><span>Dated {{ b.bill_date|day('short') }}</span><span>Due <b>{{ b.due_on|day('short') }}</b></span>{% if b.po_invoice_id %}<span class="pill">Purchase order</span>{% endif %}</p>
   </div>
-  <div class="actions">{% if b.vendor_phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ b.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="sms:{{ b.vendor_phone|dial }}">Text</a>{% endif %}{% if b.vendor_email %}<a class="btn small quiet" href="/team/inbox/new?to={{ b.vendor_email|urlencode }}">Email</a>{% endif %}<a class="btn small quiet" href="/team/payables/vendors/{{ b.vendor_id }}">Terms And Bank</a></div>
+  <div class="actions">{% if b.vendor_phone %}<a class="btn small quiet" href="/team/calls/dial?to={{ b.vendor_phone|dial }}">Call</a><a class="btn small quiet" href="/team/texts?to=v:{{ b.vendor_id }}#new">Text</a>{% endif %}{% if b.vendor_email %}<a class="btn small quiet" href="/team/inbox/new?to={{ b.vendor_email|urlencode }}">Email</a>{% endif %}<a class="btn small quiet" href="/team/payables/vendors/{{ b.vendor_id }}">Terms And Bank</a></div>
 </header>
 
 {% if problem %}<p class="note guidance u-mb-20px" role="alert">{% if problem == 'someone_other' %}A different person takes this step: the one who received an invoice does not approve it.{% elif problem == 'authority' %}This invoice is above the General Manager's authority of {{ limit|money }}. The Principal approves it (D17 §11).{% elif problem == 'come_to' %}The lines must come to the invoice's amount, {{ b.amount|money }}.{% else %}That step is not open for this invoice now. Give a reason and a date where asked.{% endif %}</p>{% endif %}

@@ -50,7 +50,7 @@
     <label class="field"><span class="label">Plan image</span><input class="input" type="file" name="plan" accept="image/png,image/jpeg" required></label>
     <label class="field"><span class="label">Title</span><input class="input" name="title" value="{{ 'Site plan' if not m.plan else m.plan.title }}" autocomplete="off"><span class="hint">For example Recorded plat, 1972</span></label>
     {% if m.plan %}<label class="field"><span class="label">Sites already placed</span><select class="select" name="carry"><option value="yes">Keep them where they are</option><option value="no">Place them again</option></select></label>{% endif %}
-    <div class="field span"><button class="btn small" type="submit">File the plan</button></div>
+    <div class="field span"><button class="btn small" type="submit">File The Plan</button></div>
   </form>
 </section>
 {% endblock %}

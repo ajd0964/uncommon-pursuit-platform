@@ -9,8 +9,8 @@
     <h1 class="serif">Maintenance</h1>
     <p class="facts-line"><span><b>{{ counts.all }}</b> piece{{ '' if counts.all == 1 else 's' }} on a preventive plan</span><span>{{ prop.name if scope else 'Every property under your access' }}</span><span>As of {{ today|day }}</span></p>
   </div>
-  <div class="actions">
-    <form method="post" action="/team/maintenance/generate">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Open work that is due</button></form>
+  <div class="actions">{% if me.can('service.preventive', 'A') %}<a class="btn small" href="/team/maintenance/templates">Add Preventive Plan</a>{% endif %}
+    <form method="post" action="/team/maintenance/generate">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Open Work That Is Due</button></form>
   </div>
 </header>
 {% include "team/_maintenance_tabs.html" %}

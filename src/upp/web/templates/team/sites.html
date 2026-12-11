@@ -2,21 +2,22 @@
 {% from "team/_ui.html" import labels as show_labels %}
 {% block title %}{{ units_word }}{% endblock %}
 {% block main %}
-<header class="head"><div><h1>{{ units_word }}</h1><p class="sub">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div>
+<header class="ph"><div><h1 class="serif">{{ units_word }}</h1><p class="facts-line">{{ occupied }} of {{ total }} occupied · {{ total - occupied }} open</p></div>
   <div class="actions">{% if me.can('units.types') %}<a class="btn small quiet" href="/team/unit-types">Unit Types</a>{% endif %}{% if me.can('units.homes') and prop and prop.asset_class == 'manufactured_housing' %}<a class="btn small quiet" href="/team/homes">Homes</a>{% endif %}{% if me.can('units.sites', 'A') %}<a class="btn small" href="/team/sites/new">Add Unit</a>{% endif %}</div></header>
 {% if structures %}<p class="filter-note">Buildings and floors: {% for b in structures %}{% if me.can('units.sites', 'E') %}<a class="link" href="/team/sites/{{ b.id }}/edit">{{ b.words }} {{ b.code }}</a>{% else %}{{ b.words }} {{ b.code }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 
-<form method="get" action="/team/sites" class="filterbar" role="search">
-  <label class="search-field"><span>Search</span><input type="search" name="q" value="{{ q }}" placeholder="Unit, name or household" autocomplete="off"></label>
-  <label><span>Occupancy</span><select name="show">
+<form method="get" action="/team/sites" class="fbar" role="search">
+  <label><span class="k">Search</span><input type="search" name="q" value="{{ q }}" placeholder="Unit, name or household" autocomplete="off"></label>
+  <label><span class="k">Occupancy</span><select name="show">
     {% for key, label in [('all', 'All'), ('occupied', 'Occupied'), ('vacant', 'Open')] %}<option value="{{ key }}" {% if show == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>
-  <label><span>Unit type</span><select name="kind"><option value="">All</option>
+  <label><span class="k">Unit type</span><select name="kind"><option value="">All</option>
     {% for code, name in kinds %}<option value="{{ code }}" {% if kind == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
   </select></label>
-  <button class="btn small apply" type="submit">Apply</button>
-  <a class="reset" href="/team/sites">Reset</a>
+  <button class="btn small quiet apply" type="submit">Apply</button>
+  <span class="sp"></span><a class="link small" href="/team/sites">Reset</a>
 </form>
+{% if vb %}{% include "team/_viewbar.html" %}{% endif %}
 <p class="filter-note">{{ rows|length }} of {{ total }} match. Click a column heading to sort.{% if kinds %} Unit types: {% for kid, name in type_links %}<a class="link" href="/team/unit-types/{{ kid }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>
 
 {% if not rows %}

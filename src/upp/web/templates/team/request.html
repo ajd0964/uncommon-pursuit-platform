@@ -16,7 +16,7 @@
       <ol class="list flush u-mt-6px">{% for c in checks %}<li class="item"><span class="what"><span class="title">{{ c.position }}. {{ c.instruction }}</span>{% if c.result %}<span class="meta u-ws-normal">{{ {'ok': 'OK', 'attention': 'Needs attention', 'failed': 'Failed', 'not_applicable': 'Not applicable'}[c.result] }}{% if c.reading is not none %} · {{ c.reading|float }} {{ c.needs_reading }}{% endif %}{% if c.note %} · {{ c.note }}{% endif %}</span>{% else %}<span class="meta">Not yet marked{% if c.needs_reading %} · asks for a reading in {{ c.needs_reading }}{% endif %}{% if c.needs_photo %} · asks for a photo{% endif %}</span>{% endif %}</span>{% if c.result %}<span class="end small {{ 'muted' if c.result in ('ok', 'not_applicable') else '' }}">{{ c.at|clock(tz) }}</span>{% endif %}</li>{% endfor %}</ol>
       <p class="muted small u-mt-10px">Due {{ pmo.due_on|day }}{% if pmo.due_meter is not none %} at {{ '{:,.0f}'.format(pmo.due_meter) }} {{ pmo.meter_unit }}{% endif %} · source: {{ pmo.source }}{% if pmo.completed_at %} · completed {{ pmo.completed_at|clock(tz) }}{% if pmo.minutes %} in {{ pmo.minutes }} minutes{% endif %}{% elif pmo.skipped_at %} · skipped: {{ pmo.skipped_why }}{% endif %}</p>
       {% if not pmo.completed_at and not pmo.skipped_at %}
-      <div class="actions u-mt-10px"><a class="btn small" href="/field/requests/{{ i.id }}">Work it in Field Mode</a></div>
+      <div class="actions u-mt-10px"><a class="btn small" href="/field/requests/{{ i.id }}">Work It In Field Mode</a></div>
       <details class="u-mt-10px"><summary class="link small">Skip this time</summary>
         <form class="u-mt-10px" method="post" action="/team/requests/{{ i.id }}/pm-skip">{% include "team/_csrf.html" %}
           <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"><span class="hint">Out of service, replaced, or the season did not come. The request is cancelled with this reason.</span></label>
@@ -33,13 +33,13 @@
       <form class="u-mt-10px grid-form" method="post" action="/team/requests/{{ i.id }}/parts">{% include "team/_csrf.html" %}
         <label class="field span"><span class="label">From stock</span><select class="select" name="line">{% for r in stock_choices %}<option value="{{ r.stockroom_id }}:{{ r.part_id }}">{{ r.name }} · {{ r.stockroom }} ({{ r.on_hand|qty }} on hand)</option>{% endfor %}</select></label>
         <label class="field"><span class="label">How many</span><input class="input" name="quantity" value="1" inputmode="decimal" required autocomplete="off"></label>
-        <div class="field span"><button class="btn small" type="submit">Use parts</button></div></form>
+        <div class="field span"><button class="btn small" type="submit">Use Parts</button></div></form>
       {% endif %}
       {% if parts.lines %}<details class="u-mt-10px"><summary class="link small">Return unused parts</summary>
         <form class="u-mt-10px grid-form" method="post" action="/team/requests/{{ i.id }}/parts/return">{% include "team/_csrf.html" %}
           <label class="field span"><span class="label">Part</span><select class="select" name="line">{% for n in parts.lines %}<option value="{{ n.stockroom_id }}:{{ n.part_id }}">{{ n.name }} · {{ n.quantity|qty }} out</option>{% endfor %}</select></label>
           <label class="field"><span class="label">How many</span><input class="input" name="quantity" value="1" inputmode="decimal" required autocomplete="off"></label>
-          <div class="field span"><button class="btn small quiet" type="submit">Return to stock</button></div></form></details>{% endif %}
+          <div class="field span"><button class="btn small quiet" type="submit">Return To Stock</button></div></form></details>{% endif %}
     </section>
     {% endif %}
     {% if pmo and i.status in ('open', 'responded') %}
@@ -48,7 +48,7 @@
       <label class="field"><span class="label">What was done</span>
         <textarea class="textarea" name="note" required placeholder="Ran under load for 30 minutes; the transfer switch took the load cleanly."></textarea>
         <span class="hint">Completes the preventive work once every step of the checklist is marked.</span></label>
-      <div class="field actions"><button class="btn" type="submit">Complete preventive work</button></div>
+      <div class="field actions"><button class="btn" type="submit">Complete Preventive Work</button></div>
     </form>
     {% elif i.status in ('open', 'responded') %}
     <form method="post" action="/team/requests/{{ i.id }}/{{ 'respond' if i.status == 'open' else 'resolve' }}" class="card">
@@ -70,14 +70,14 @@
         <details class="rform"><summary>{{ 'Correct the transcript' if v.words else 'Type the transcript' }}</summary>
           <form method="post" action="/team/requests/{{ i.id }}/voice/{{ v.id }}/transcript">{% include "team/_csrf.html" %}
             <label class="field"><span class="label">What the note says</span><textarea class="textarea" name="words" required>{{ v.words or '' }}</textarea><span class="hint">Saved beside the recording with your name; the earlier transcript stays on the record.</span></label>
-            <div class="field"><button class="btn small" type="submit">Save transcript</button></div></form></details>
+            <div class="field"><button class="btn small" type="submit">Save Transcript</button></div></form></details>
       </li>{% endfor %}</ul>{% else %}<p class="muted small">No voice notes yet.</p>{% endif %}
       {% if shots %}<div class="thumbs u-mt-10px">{% for p in shots %}<a href="/field/photos/{{ p.id }}" title="{{ p.stage|capitalize }}, {{ p.taken_at|clock(tz) }}"><img src="/field/photos/{{ p.id }}" alt="{{ p.stage|capitalize }} photo, {{ p.taken_at|clock(tz) }}" width="96" height="96" loading="lazy"></a>{% endfor %}</div>{% endif %}
       <form class="u-mt-14px stack" method="post" action="/team/requests/{{ i.id }}/attach" enctype="multipart/form-data">{% include "team/_csrf.html" %}
         <div class="cols c2"><label class="field"><span class="label">Photo</span><input class="input" type="file" name="photo" accept="image/*"></label>
         <label class="field"><span class="label">Taken</span><select class="select" name="stage"><option value="before">Before the work</option><option value="after">After the work</option></select></label></div>
         <div class="field"><span class="label">Voice note</span>{% include "_voice_input.html" %}</div>
-        <div class="field"><button class="btn small" type="submit">Add to request</button></div>
+        <div class="field"><button class="btn small" type="submit">Add To Request</button></div>
       </form>
     </div>
     {% if events %}

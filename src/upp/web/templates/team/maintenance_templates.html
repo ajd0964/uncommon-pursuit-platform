@@ -8,7 +8,7 @@
     <h1 class="serif">Templates</h1>
     <p class="facts-line"><span><b>{{ templates|length }}</b> in use</span><span>The library follows the seasons in each property's supplement (D17 S-09)</span></p>
   </div>
-  <div class="actions"><a class="btn small" href="#add">Add template</a></div>
+  <div class="actions"><a class="btn small" href="#add">Add Template</a></div>
 </header>
 {% include "team/_maintenance_tabs.html" %}
 {% if problem == 'template' %}<p class="note guidance u-mb-20px" role="alert">A template needs a name, a kind, how often, at least one step and where its schedule comes from (the manufacturer's manual, for example).</p>{% endif %}
@@ -44,7 +44,7 @@
     <label class="field"><span class="label">Minutes it takes</span><input class="input" name="est_minutes" inputmode="numeric"></label>
     <label class="field span"><span class="label">Source</span><input class="input" name="source" required autocomplete="off" placeholder="Manufacturer's manual, maintenance section"><span class="hint">Where the schedule comes from</span></label>
     <label class="field span"><span class="label">Steps</span><textarea class="input" name="steps" rows="6" required placeholder="Drain and flush the tank&#10;Test the relief valve (photo)&#10;Record the outlet temperature (reading: °F)"></textarea><span class="hint">One per line. End a line with (photo) to ask for a photo, or (reading: unit) to ask for a figure.</span></label>
-    <div class="field span"><button class="btn small" type="submit">Save template</button></div>
+    <div class="field span"><button class="btn small" type="submit">Save Template</button></div>
   </form>
 </section>
 {% endblock %}

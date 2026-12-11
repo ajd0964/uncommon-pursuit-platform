@@ -8,11 +8,12 @@
     <h1 class="serif">Email Signatures</h1>
     <p class="facts-line"><span>In force: <b>{{ in_force.name if in_force else 'none yet' }}</b>{% if in_force %} · {{ 'this community' if in_force.property_id else 'portfolio' }}{% endif %}</span><span>Filled from each person's own details</span><span>Never edited: a change is a new version</span></p>
   </div>
+  <div class="actions">{% if me.can('comms.signatures', 'A') %}<a class="btn small" href="#publish-version">Publish Version</a>{% endif %}</div>
 </header>
 <div class="cols c-main-rail">
   <div class="colstack">
     <section class="pcard">
-      <header><h2>Publish A Version</h2><span class="mini">Replaces the version in force for its scope</span></header>
+      <header><h2 id="publish-version">Publish A Version</h2><span class="mini">Replaces the version in force for its scope</span></header>
       <form class="pbody" method="post" action="/team/signatures">{% include "team/_csrf.html" %}
         <div class="cols c2"><label class="field"><span class="label">Name</span><input class="input" name="name" value="{{ in_force.name if in_force else 'Community Signature' }}" required autocomplete="off"></label>
         <label class="field"><span class="label">For</span><select class="select" name="scope"><option value="property">{{ prop.name if prop else 'This community' }}</option><option value="portfolio">Every community without its own</option></select></label></div>
