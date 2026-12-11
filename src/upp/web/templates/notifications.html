@@ -1,0 +1,51 @@
+{% extends base %}
+{% block title %}{{ _("Notifications") }}{% endblock %}
+{% block main %}
+{% set console = me.is_team %}
+{% if console %}
+<nav class="crumbs" aria-label="Where you are"><a href="/team">Today</a><span>/</span><span aria-current="page">Notifications</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">You · Everything That Needs You</p>
+    <h1 class="serif">Notifications</h1>
+    <p class="facts-line"><span><b>{{ counts.unread }}</b> unread</span><span><b>{{ counts.open }}</b> open</span><span><b>{{ counts.saved }}</b> saved</span><span>Kept 90 days unless saved; the record keeps every one</span></p>
+  </div>
+  <div class="actions">
+    <a class="btn quiet small" href="/notifications/settings">Notification Settings</a>
+    {% if counts.unread %}<form method="post" action="/notifications/read-all">{% include "team/_csrf.html" %}<button class="btn small" type="submit">Mark All Read</button></form>{% endif %}
+  </div>
+</header>
+{% else %}
+<header class="u-mb-24px"><h1>{{ _("Notifications") }}</h1><p class="muted u-mt-4px">{{ _("What has happened, and what needs you. Nothing promotional, ever.") }}</p></header>
+<p class="u-mb-20px nactions"><a class="link small" href="/notifications/settings">{{ _("Notification Settings") }}</a>{% if counts.unread %}<span aria-hidden="true">·</span><form class="inline" method="post" action="/notifications/read-all"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">{{ _("Mark all read") }}</button></form>{% endif %}</p>
+{% endif %}
+
+<nav class="{{ 'rtabs' if console else 'segments' }}" aria-label="{{ _('Show') }}">
+  {% for k, l in shows %}<a href="/notifications?show={{ k }}" {% if show == k %}aria-current="page"{% endif %}>{{ _(l) }}{% if k == 'unread' and counts.unread %} <span class="count">{{ counts.unread }}</span>{% endif %}</a>{% endfor %}
+</nav>
+
+{% if rows %}
+<ol class="ninbox{% if console %} inst-list{% endif %}">
+  {% set ns = namespace(day=none) %}
+  {% for n in rows %}
+  {% set d = n.created_at|day('short') %}
+  {% if d != ns.day %}{% set ns.day = d %}<li class="nday"><span class="eyebrow">{{ 'Today' if n.created_at.date() == today.date() else d }}</span></li>{% endif %}
+  <li class="nrow{% if not n.read_at %} unread{% endif %}{% if n.priority == 'urgent' %} urgent{% endif %}">
+    <a class="nmain" href="/notifications/open/{{ n.id }}">
+      <span class="ndot" aria-hidden="true"></span>
+      <span class="nwhat"><span class="ntitle">{{ n.title }}</span><span class="nbody">{{ n.body }}</span>
+        <span class="nmeta">{{ n.created_at|clock(tz) }}{% if n.property_name %} · {{ n.property_name }}{% endif %}{% if n.priority == 'urgent' %} · <span class="pill urgent">{{ _("Urgent") }}</span>{% endif %}{% if n.carried %} · <span class="mini">{{ _("Also by") }} {% for c in n.carried.split(' ') %}{% set ch, st = c.split(':') %}{{ {'email': _('email'), 'sms': _('text'), 'push': _('push')}[ch] }}{% if st in ('held', 'bundled') %} ({{ _('waiting') }}){% elif st in ('suppressed', 'skipped', 'failed') %} ({{ _('not sent') }}){% elif st == 'logged' %} ({{ _('logged') }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</span></span>
+    </a>
+    <span class="nacts">
+      {% if n.done_at %}<form method="post" action="/notifications/{{ n.id }}/undo"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="back" value="/notifications?show={{ show }}"><button class="linkbtn small" type="submit">{{ _("Reopen") }}</button></form>
+      {% else %}<form method="post" action="/notifications/{{ n.id }}/done"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="back" value="/notifications?show={{ show }}"><button class="linkbtn small" type="submit">{{ _("Done") }}</button></form>{% endif %}
+      {% if n.saved_at %}<form method="post" action="/notifications/{{ n.id }}/unsave"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="back" value="/notifications?show={{ show }}"><button class="linkbtn small" type="submit">{{ _("Unsave") }}</button></form>
+      {% else %}<form method="post" action="/notifications/{{ n.id }}/save"><input type="hidden" name="csrf" value="{{ me.csrf }}"><input type="hidden" name="back" value="/notifications?show={{ show }}"><button class="linkbtn small" type="submit">{{ _("Save") }}</button></form>{% endif %}
+    </span>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<div class="{{ 'pcard flat' if console else 'card quiet' }}"><p class="{{ 'pbody mini' if console else '' }}">{% if show == 'unread' %}{{ _("You are caught up. Nothing is waiting for you.") }}{% elif show == 'saved' %}{{ _("Nothing saved. Save a notification to keep it past 90 days.") }}{% elif show == 'done' %}{{ _("Nothing marked done yet.") }}{% else %}{{ _("Nothing here yet. When something needs you, it will appear here first.") }}{% endif %}</p></div>
+{% endif %}
+{% endblock %}

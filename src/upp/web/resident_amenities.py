@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Request
 
 from upp.amenity import service as am
+from upp.notify import events
 from upp.web.core import FLASHES, form_of, go, page
 from upp.web.resident import _ctx, resident_door
 
@@ -129,7 +130,7 @@ async def book(request: Request, amenity_id: uuid.UUID):
             day = date.fromisoformat(form.get("day") or "")
         except ValueError:
             raise am.AmenityRefused("Please choose the day.") from None
-        am.book(
+        booking_id = am.book(
             request.app.state.ledger,
             amenity_id=amenity_id,
             agreement_id=home["agreement_id"],
@@ -150,6 +151,10 @@ async def book(request: Request, amenity_id: uuid.UUID):
             return _detail(
                 request, d, amenity_id, form.get("day"), problem=str(why), code=422, form=form
             )
+    events.after(
+        request,
+        lambda s: events.booking_confirmed(s, events.sender_of(request), booking_id),
+    )
     return go("/amenities", "amenity_thanks")
 
 

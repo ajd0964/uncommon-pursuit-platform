@@ -137,6 +137,10 @@ def _record(session: Session, **values) -> uuid.UUID:
     ).scalar_one()
 
 
+# The AI's name (owner 2026-12-09): always disclosed as AI.
+STEWARD = "Steward"
+
+
 def draft(
     session: Session,
     feature: str,
@@ -221,6 +225,9 @@ def draft(
         cost=reply.cost,
         **{**common, "model": reply.model},
     )
+    from upp.notify import events
+
+    events.steward_drafted(session, property_id, aid, STEWARD, f.name.lower())
     return Drafted(aid, "drafted", words, found, None, dropped)
 
 

@@ -227,6 +227,7 @@ def publish_and_send(s: Session, sender: Sender, property_id, day: date, now: da
     entries = items(conn, e["id"])
     community = _community(conn, property_id)
     counts = {"sent": 0, "skipped": 0, "not_reached": 0}
+    told: list = []
     for r in recipients(conn, property_id):
         if r["frequency"] == "off" or (
             r["frequency"] == "weekly" and day.isoweekday() != WEEKLY_DAY
@@ -263,7 +264,13 @@ def publish_and_send(s: Session, sender: Sender, property_id, day: date, now: da
             )
             reached = reached or result.status in ("sent", "logged", "delivered")
         counts["sent" if reached else "not_reached"] += 1
+        if reached:
+            told.append(r["party_id"])
     _q(conn, "UPDATE digest.edition SET sent_at = clock_timestamp() WHERE id = :e", e=e["id"])
+    if told:
+        from upp.notify import events
+
+        events.digest_sent(s, property_id, day, told)
     return counts
 
 

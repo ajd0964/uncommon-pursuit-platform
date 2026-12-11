@@ -717,3 +717,33 @@ dialog.confirm .cacts { display: flex; justify-content: flex-end; gap: 8px; padd
 .inst .viewbar .vform select, .inst .viewbar .vform input:not([type="checkbox"]) { box-sizing: border-box; height: var(--control-desk); min-height: var(--control-desk); border: 1px solid var(--limestone); border-radius: var(--r-sm); padding: 0 8px; font: inherit; font-size: var(--fs-base); background: #FFFFFF; }
 .inst .viewbar .vcheck { display: flex !important; align-items: center; gap: 6px; font-size: var(--fs-base); height: var(--control-desk); }
 @media (max-width: 760px) { .inst .viewbar .vform { position: static; min-width: 0; } }
+/* The bell on the console (decision 0079) ----------------------------------------------- */
+.inst .topbar .bell { color: #FFFFFF; margin-left: auto; }
+.inst .topbar .bell + .who { margin-left: 0; }
+.inst .bell summary { list-style: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; cursor: pointer; border-radius: var(--r-md); }
+.inst .bell summary::-webkit-details-marker { display: none; }
+.inst .bell summary:hover, .inst .bell[open] summary { background: var(--plum-deep); }
+.inst .bell .menu { position: absolute; top: 40px; right: 0; width: 360px; z-index: 40; background: #FFFFFF; color: var(--noir); border: 1px solid var(--limestone); border-radius: var(--r-md); box-shadow: 0 12px 32px rgba(26, 26, 31, .14); padding: 6px 0; }
+.inst .bell .menu ul { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
+.inst .bell .menu li a { display: block; padding: 8px 14px; color: var(--noir); text-decoration: none; border-left: 2px solid transparent; }
+.inst .bell .menu li.unread a { border-left-color: var(--plum); }
+.inst .bell .menu li a:hover { background: var(--panel); }
+.inst .bell .menu li a b { display: block; font-size: var(--fs-sm); font-weight: 600; }
+.inst .bell .menu li a span { display: block; font-size: var(--fs-sm); color: var(--slate); line-height: 1.4; }
+.inst .bell .menu .mini { padding: 10px 14px; margin: 0; }
+.inst .bell .menu .foot { display: flex; justify-content: space-between; margin: 0; padding: 8px 14px 4px; border-top: 1px solid var(--rule-2); font-size: var(--fs-sm); }
+.inst .bell .menu .foot a { color: var(--plum); }
+.inst .rtabs .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--plum); color: #FFFFFF; font-size: var(--fs-2xs); line-height: 18px; text-align: center; margin-left: 4px; }
+.inst .ninbox .nrow { padding: 9px 0; }
+.inst .ninbox .nbody { font-size: var(--fs-sm); }
+.inst .ninbox .ntitle { font-size: var(--fs-base); }
+.inst .ninbox .nmeta { font-size: var(--fs-xs); }
+.inst .nsettings .pcard { margin-bottom: 12px; }
+.inst .nsettings .t td.c { text-align: center; width: 70px; }
+.inst .nsettings .t td.c input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--plum); vertical-align: middle; }
+.inst .nsettings .t td.wrap { white-space: normal; height: auto; padding-top: 6px; padding-bottom: 6px; }
+.inst .nsettings .nabout { font-size: var(--fs-xs); }
+.inst .nsettings .row2 { max-width: 520px; }
+.inst .nsettings .input { font-size: var(--fs-base); }
+.field .fhead .bell { color: #FFFFFF; }
+.field .fhead .r .end { display: flex; align-items: center; gap: 8px; }

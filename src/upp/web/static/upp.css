@@ -720,3 +720,37 @@ details.more > summary::after { content: "▾"; color: var(--slate); font-size: 
 details.more[open] > summary::after { transform: rotate(180deg); }
 details.more > .facts { padding: 2px 0 16px; }
 .facts dd small { display: block; color: var(--slate); font-weight: 400; font-size: var(--fs-sm); margin-top: 2px; }
+/* The bell and the notification inbox (decision 0079) ---------------------------------- */
+.bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--r-md); color: inherit; text-decoration: none; }
+.bell i { display: block; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/><path d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/></svg>") center / contain no-repeat; mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/><path d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/></svg>") center / contain no-repeat; }
+.bell .badge { position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--bronze); color: #FFFFFF; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px; text-align: center; }
+.portal .topbar .bell, .portal .topbar .bell:hover { color: #FFFFFF; margin-left: auto; }
+.portal .topbar { justify-content: space-between; }
+.ninbox { list-style: none; margin: 0; padding: 0; }
+.ninbox .nday { padding: 14px 0 6px; }
+.ninbox .nrow { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--limestone); }
+.ninbox .nrow:last-child { border-bottom: 1px solid var(--limestone); }
+.ninbox .nmain { display: flex; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.ninbox .ndot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1px var(--limestone); }
+.ninbox .unread .ndot { background: var(--plum); box-shadow: none; }
+.ninbox .urgent .ndot { background: var(--bronze); box-shadow: none; }
+.ninbox .nwhat { min-width: 0; }
+.ninbox .ntitle { display: block; font-weight: 600; }
+.ninbox .unread .ntitle { color: var(--noir); }
+.ninbox .nbody { display: block; margin-top: 2px; color: var(--charcoal); font-size: var(--fs-md); line-height: 1.45; }
+.ninbox .nmeta { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--slate); }
+.ninbox .nacts { display: flex; gap: 12px; flex: none; padding-top: 2px; }
+.ninbox .nacts form { margin: 0; }
+form.inline { display: inline; }
+.ngrid { width: 100%; border-collapse: collapse; }
+.ngrid th, .ngrid td { padding: 10px 6px; border-bottom: 1px solid var(--limestone); text-align: left; vertical-align: top; }
+.ngrid th.c, .ngrid td.c { text-align: center; width: 64px; }
+.ngrid td.c input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--noir); }
+.ngrid .locked td { color: var(--slate); }
+.nabout { display: block; font-size: var(--fs-base); color: var(--slate); font-weight: 400; margin-top: 2px; }
+.ndays { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.ndays .check { font-size: var(--fs-md); }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.segments a .count { margin-left: 6px; font-size: var(--fs-sm); color: var(--slate); }
+.nactions { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.nactions form, .nactions .linkbtn { display: inline; }

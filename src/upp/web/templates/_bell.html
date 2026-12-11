@@ -1,0 +1,15 @@
+{# The bell (decision 0079): the unread count and, on the console, the latest eight. #}
+{% set unread = notify_unread(me) if me else 0 %}
+{% if popover %}
+<details class="bell{% if unread %} has{% endif %}">
+  <summary aria-label="{{ _('Notifications') }}{% if unread %}, {{ unread }} {{ _('unread') }}{% endif %}"><i aria-hidden="true"></i>{% if unread %}<span class="badge">{{ unread if unread < 100 else '99+' }}</span>{% endif %}</summary>
+  <div class="menu" role="dialog" aria-label="{{ _('Latest notifications') }}">
+    {% set latest = notify_latest(me) %}
+    {% if latest %}<ul>{% for n in latest %}<li{% if not n.read_at %} class="unread"{% endif %}><a href="/notifications/open/{{ n.id }}"><b>{{ n.title }}</b><span>{{ n.body|truncate(90) }}</span></a></li>{% endfor %}</ul>
+    {% else %}<p class="mini">{{ _("You are caught up.") }}</p>{% endif %}
+    <p class="foot"><a href="/notifications">{{ _("All notifications") }}</a><a href="/notifications/settings">{{ _("Settings") }}</a></p>
+  </div>
+</details>
+{% else %}
+<a class="bell{% if unread %} has{% endif %}" href="/notifications" aria-label="{{ _('Notifications') }}{% if unread %}, {{ unread }} {{ _('unread') }}{% endif %}"><i aria-hidden="true"></i>{% if unread %}<span class="badge">{{ unread if unread < 100 else '99+' }}</span>{% endif %}</a>
+{% endif %}

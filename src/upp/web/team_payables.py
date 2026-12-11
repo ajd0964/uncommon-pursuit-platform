@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy.exc import DBAPIError
 
+from upp.notify import events
 from upp.payables import portal
 from upp.payables import service as ap
 from upp.payables.bank import BankRefused
@@ -220,6 +221,7 @@ async def receive(request: Request):
         )
     except ap.Refused as e:
         return go("/team/payables?problem=" + _problem(e) + "#receive")
+    events.after(request, lambda s: events.invoice_received(s, sender(request), new))
     return go(f"/team/payables/invoices/{new}", "ap_received")
 
 
@@ -452,6 +454,7 @@ async def make_request(request: Request):
         )
     except ap.Refused as e:
         return go(f"/team/payables/requests?pay_on={when}&problem=" + _problem(e))
+    events.after(request, lambda s: events.payment_requested(s, sender(request), run_id))
     return go(f"/team/payables/requests/{run_id}", "ap_requested")
 
 
@@ -513,6 +516,7 @@ async def issue_request(request: Request, run_id: uuid.UUID):
             now=ap.now_utc(),
             sender=sender(request),
         )
+        events.after(request, lambda s: events.vendor_paid(s, sender(request), run_id))
         return "ap_issued"
 
     return await _run_act(request, run_id, step)

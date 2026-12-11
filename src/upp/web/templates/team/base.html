@@ -20,6 +20,7 @@
   </details>
   <form class="gsearch" method="get" action="/team/search" role="search" aria-label="Search the portfolio"><label class="sr-only" for="topsearch">Search the portfolio</label>
     <input id="topsearch" type="search" name="q" value="{{ q or '' }}" placeholder="Search properties, households, home sites, requests" autocomplete="off"></form>
+  {% with popover=true %}{% include "_bell.html" %}{% endwith %}
   <div class="who"><span class="name">{{ me.name }}</span></div>
 </header>
 <nav class="tabbar" id="console-rail" aria-label="Console">

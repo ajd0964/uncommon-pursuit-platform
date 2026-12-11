@@ -1,0 +1,89 @@
+{% extends base %}
+{% block title %}{{ _("Notification Settings") }}{% endblock %}
+{% block main %}
+{% set console = me.is_team %}
+{% if console %}
+<nav class="crumbs" aria-label="Where you are"><a href="/notifications">Notifications</a><span>/</span><span aria-current="page">Notification Settings</span></nav>
+<header class="ph">
+  <div>
+    <p class="eyebrow">You · How You Hear From The Platform</p>
+    <h1 class="serif">Notification Settings</h1>
+    <p class="facts-line"><span>In-app is always on</span><span>Security and emergencies cannot be switched off</span><span>Times are at {{ prop.name if prop else 'your property' }}</span></p>
+  </div>
+</header>
+{% else %}
+<header class="u-mb-24px"><h1>{{ _("Notification Settings") }}</h1><p class="muted u-mt-4px">{{ _("Choose how you hear from us. Your inbox here is always on; security and emergencies always reach you.") }}</p></header>
+{% endif %}
+{% if problem %}<p class="note guidance u-mb-20px" role="alert">{{ problem }}</p>{% endif %}
+
+<form method="post" action="/notifications/settings" class="nsettings{% if not console %} stack-lg{% endif %}">
+  <input type="hidden" name="csrf" value="{{ me.csrf }}">
+
+  <section class="{{ 'pcard flat' if console else 'card' }}">
+    {% if console %}<header><h2>What Reaches You, And How</h2><span class="mini">A row is a kind of event; a column is a way out of the platform</span></header>{% else %}<h2 class="u-mb-12px">{{ _("What reaches you, and how") }}</h2>{% endif %}
+    <div class="{{ 'tscroll' if console else '' }}" {% if console %}tabindex="0"{% endif %}>
+    <table class="{{ 't' if console else 'ngrid' }}">
+      <thead><tr><th>{{ _("Kind") }}</th>{% for c in channels %}<th class="c">{{ _(channel_words[c]) }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for key, name, about in categories %}
+        <tr><td class="wrap"><b>{{ _(name) }}</b><span class="nabout">{{ _(about) }}</span></td>
+          {% for c in channels %}<td class="c"><label class="sr-only" for="on-{{ key }}-{{ c }}">{{ _(name) }} {{ _("by") }} {{ _(channel_words[c]) }}</label><input id="on-{{ key }}-{{ c }}" type="checkbox" name="on" value="{{ key }}:{{ c }}" {% if grid[(key, c)] %}checked{% endif %}></td>{% endfor %}</tr>
+        {% endfor %}
+        {% for key, name, about in locked %}
+        <tr class="locked"><td class="wrap"><b>{{ _(name) }}</b><span class="nabout">{{ _(about) }}</span></td>
+          {% for c in channels %}<td class="c"><input type="checkbox" checked disabled aria-label="{{ _(name) }} {{ _('by') }} {{ _(channel_words[c]) }}, {{ _('always on') }}"></td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="{{ 'pcard flat' if console else 'card' }}">
+    {% if console %}<header><h2>Quiet Hours</h2><span class="mini">Texts and push wait until they end; email still goes; urgent notices break through</span></header><div class="pbody">{% else %}<h2 class="u-mb-6px">{{ _("Quiet hours") }}</h2><p class="muted small u-mb-12px">{{ _("Texts and push wait until quiet hours end. Email still arrives. Security and emergencies always break through.") }}</p>{% endif %}
+    {% set on = setting.quiet_start is not none or (setting.unset and which == 'resident') %}
+    {% set qs = setting.quiet_start if setting.quiet_start is not none else (resident_quiet[0] if which == 'resident' else none) %}
+    {% set qe = setting.quiet_end if setting.quiet_end is not none else (resident_quiet[1] if which == 'resident' else none) %}
+    <label class="check"><input type="checkbox" name="quiet" value="on" {% if on %}checked{% endif %}> {{ _("Keep quiet hours") }}</label>
+    <div class="row2 u-mt-12px">
+      <label class="field"><span class="label">{{ _("From") }}</span><input class="input" type="time" name="quiet_start" value="{{ qs.strftime('%H:%M') if qs else '21:00' }}"></label>
+      <label class="field"><span class="label">{{ _("Until") }}</span><input class="input" type="time" name="quiet_end" value="{{ qe.strftime('%H:%M') if qe else '08:00' }}"></label>
+    </div>
+    <fieldset class="u-bd-0 u-p-0 u-m-0 u-mt-12px"><legend class="label">{{ _("On these days") }}</legend>
+      <div class="ndays">{% for i, w in [(0, _('Mon')), (1, _('Tue')), (2, _('Wed')), (3, _('Thu')), (4, _('Fri')), (5, _('Sat')), (6, _('Sun'))] %}<label class="check"><input type="checkbox" name="quiet_day" value="{{ i }}" {% if i in setting.quiet_days %}checked{% endif %}> {{ w }}</label>{% endfor %}</div></fieldset>
+    {% if console %}</div>{% endif %}
+  </section>
+
+  <section class="{{ 'pcard flat' if console else 'card' }}">
+    {% if console %}<header><h2>Pause And Daily Summary</h2></header><div class="pbody">{% else %}<h2 class="u-mb-12px">{{ _("Pause and daily summary") }}</h2>{% endif %}
+    <div class="row2">
+      <label class="field"><span class="label">{{ _("Pause texts and push") }}</span>
+        <select class="input" name="pause">
+          <option value="">{% if setting.paused_until and setting.paused_until > now_utc() %}{{ _("Paused until") }} {{ setting.paused_until|clock(tz) }}{% else %}{{ _("Not paused") }}{% endif %}</option>
+          <option value="60">{{ _("For an hour") }}</option><option value="240">{{ _("For four hours") }}</option><option value="1440">{{ _("Until this time tomorrow") }}</option>
+          {% if setting.paused_until %}<option value="off">{{ _("Resume now") }}</option>{% endif %}
+        </select></label>
+      <label class="field"><span class="label">{{ _("Daily summary email") }}</span>
+        <select class="input" name="summary">
+          <option value="" {% if setting.summary_hour is none %}selected{% endif %}>{{ _("Send each email as it happens") }}</option>
+          {% for h in [7, 8, 9, 12, 17, 18, 20] %}<option value="{{ h }}" {% if setting.summary_hour == h %}selected{% endif %}>{{ _("One summary at") }} {{ '%d:00 %s'|format(h if h <= 12 else h - 12, 'AM' if h < 12 else 'PM') }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <p class="{{ 'mini' if console else 'muted small' }} u-mt-6px">{{ _("A summary bundles ordinary email into one message a day. Urgent notices are never bundled.") }}</p>
+    {% if console %}</div>{% endif %}
+  </section>
+
+  <p><button class="btn {{ 'small' if console else 'block' }}" type="submit">{{ _("Save") }}</button></p>
+</form>
+
+<section class="{{ 'pcard flat' if console else 'card' }} u-mt-20px" id="devices" data-push-key="{{ push_key or '' }}" data-csrf="{{ me.csrf }}">
+  {% if console %}<header><h2>Devices Receiving Push</h2><span class="mini">A device asks once; remove it here any time</span></header><div class="pbody">{% else %}<h2 class="u-mb-6px">{{ _("Devices receiving push") }}</h2>{% endif %}
+  {% if devices %}
+  <ul class="list flush">{% for dv in devices %}<li class="item"><span class="what"><span class="title">{{ dv.user_agent or _("A device") }}</span><span class="meta">{{ _("Added") }} {{ dv.created_at|day('short') }}{% if dv.last_used_at %} · {{ _("last reached") }} {{ dv.last_used_at|day('short') }}{% endif %}</span></span>
+    <span class="end"><form method="post" action="/notifications/push/{{ dv.id }}/remove"><input type="hidden" name="csrf" value="{{ me.csrf }}"><button class="linkbtn small" type="submit">{{ _("Remove") }}</button></form></span></li>{% endfor %}</ul>
+  {% else %}<p class="{{ 'mini' if console else 'muted small' }}">{{ _("No device receives push yet.") }}</p>{% endif %}
+  <p class="u-mt-12px"><button class="btn quiet {{ 'small' if console else '' }}" type="button" id="push-on" hidden>{{ _("Turn On Push For This Device") }}</button>
+  <span class="{{ 'mini' if console else 'muted small' }}" id="push-note">{% if not push_key %}{{ _("Push keys are not set on this server yet; the inbox, email and text still work.") }}{% else %}{{ _("Turn on push to hear from us the moment something needs you, even with the app closed.") }}{% endif %}</span></p>
+  {% if console %}</div>{% endif %}
+</section>
+<script src="/static/notify.js" defer></script>
+{% endblock %}

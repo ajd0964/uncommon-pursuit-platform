@@ -21,7 +21,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from upp.api.door import Problem, api_door, op
-from upp.api.routes import households, me, properties, service_requests, sessions, tokens
+from upp.api.routes import (
+    households,
+    me,
+    notifications,
+    properties,
+    service_requests,
+    sessions,
+    tokens,
+)
 from upp.web.core import transaction
 
 VERSION = "1.0.0"
@@ -155,7 +163,7 @@ def create_api(engine, ledger) -> FastAPI:
             ),
         )
 
-    for module in (sessions, me, tokens, properties, households, service_requests):
+    for module in (sessions, me, tokens, properties, households, service_requests, notifications):
         api.include_router(module.router)
 
     @op(api.get, "/openapi.json", feature=None, right="V", include_in_schema=False)
