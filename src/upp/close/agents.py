@@ -18,8 +18,10 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from upp.close.procedure import month_end, year_end
+from upp.ledger.statements import as_dict as gaap_dict
+from upp.ledger.statements import build as gaap_build
 
-VERSION = "1"
+VERSION = "2"
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 FLUX_PERCENT = Decimal("10")  # D02 v157 §19 (ruling: used as the flux threshold)
@@ -37,6 +39,7 @@ PL_TYPES = (
     "OTHER_EXPENSE",
 )
 REVENUE_TYPES = ("OPERATING_REVENUE", "NON_OPERATING_REVENUE")
+OPERATING_EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE")
 
 
 @dataclass
@@ -106,8 +109,20 @@ def cutoff(conn: Connection, s: Scope) -> Paper:
         e=s.entity_id,
         end=s.end,
     )
+    from upp.receivables.service import unposted_nights
+
+    stays = [r for r in unposted_nights(conn, s.entity_id, s.after) if r["f"] < s.after]
     total = sum((_q(r["amount"]) for r in rows), ZERO)
     ex = [
+        {
+            "kind": "unposted_nights",
+            "ref": str(r["id"]),
+            "what": f"Stay {r['reference']} has nights from {r['f']:%b %-d} not posted: run "
+            "the night audit before the month closes",
+            "amount": "0.00",
+        }
+        for r in stays
+    ] + [
         {
             "kind": "unentered_invoice",
             "ref": str(r["id"]),
@@ -117,14 +132,23 @@ def cutoff(conn: Connection, s: Scope) -> Paper:
         }
         for r in rows
     ]
-    return Paper(
+    words = (
         "Every invoice received in the month is entered."
         if not rows
         else f"{len(rows)} invoice(s) received by month end, {_money(total)}, are not entered: "
-        "enter them, or accrue them with a close adjustment.",
-        ties=not rows,
+        "enter them, or accrue them with a close adjustment."
+    )
+    if stays:
+        words += f" {len(stays)} in-house stay(s) have nights in the month not yet posted."
+    return Paper(
+        words,
+        ties=not rows and not stays,
         difference=total,
-        figures={"unentered": len(rows), "unentered_total": str(total)},
+        figures={
+            "unentered": len(rows),
+            "unentered_total": str(total),
+            "unposted_stays": len(stays),
+        },
         exceptions=ex,
     )
 
@@ -697,11 +721,14 @@ def statements(conn: Connection, entity, start: date, end: date) -> dict:
             fy=fy,
         )
     )
-    revenue = -sum((_q(r["movement"]) for r in tb if r["type"] in REVENUE_TYPES), ZERO)
+    # NOI is operating revenue less operating expense; non-operating income and other
+    # expense fall below it, into net income, now shown beside it (decision 0081).
+    revenue = -sum((_q(r["movement"]) for r in tb if r["type"] == "OPERATING_REVENUE"), ZERO)
     expense = sum(
-        (_q(r["movement"]) for r in tb if r["type"] in PL_TYPES and r["type"] not in REVENUE_TYPES),
+        (_q(r["movement"]) for r in tb if r["type"] in OPERATING_EXPENSE_TYPES),
         ZERO,
     )
+    net_income = -sum((_q(r["movement"]) for r in tb if r["type"] in PL_TYPES), ZERO)
     collected = -_q(
         _val(
             conn,
@@ -746,6 +773,8 @@ def statements(conn: Connection, entity, start: date, end: date) -> dict:
         "revenue": str(revenue),
         "expense": str(expense),
         "noi": str(revenue - expense),
+        "net_income": str(net_income),
+        "financial_statements": gaap_dict(gaap_build(conn, [entity], start, end)),
         "collections": str(collected),
         "homes": homes,
         "revenue_per_home": str(_q(revenue / homes)) if homes else None,
@@ -754,7 +783,12 @@ def statements(conn: Connection, entity, start: date, end: date) -> dict:
 
 def package(conn: Connection, s: Scope) -> Paper:
     st = statements(conn, s.entity_id, s.start, s.end)
-    tied = Decimal(st["debits"]) == Decimal(st["credits"])
+    fs = st["financial_statements"]
+    tied = (
+        Decimal(st["debits"]) == Decimal(st["credits"])
+        and fs["balance_sheet"]["balances"]
+        and fs["cash_flows"]["ties"]
+    )
     return Paper(
         f"Package assembled: revenue {_money(Decimal(st['revenue']))}, NOI "
         f"{_money(Decimal(st['noi']))}, collections {_money(Decimal(st['collections']))}.",

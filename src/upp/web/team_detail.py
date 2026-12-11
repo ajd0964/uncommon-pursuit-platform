@@ -127,8 +127,10 @@ TENURE_BANDS = [
     (10, 20, "10 to 20 years"),
     (20, 200, "20 years or more"),
 ]
-INCOME_TYPES = ("OPERATING_REVENUE", "NON_OPERATING_REVENUE")
-EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE", "OTHER_EXPENSE")
+# Net operating income takes operating revenue and operating expense only; non-operating
+# income and other expense fall below it, into net income (decision 0081).
+INCOME_TYPES = ("OPERATING_REVENUE",)
+EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE")
 
 
 def _community(d: Door, prop: dict) -> dict:

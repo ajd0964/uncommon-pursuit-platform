@@ -89,7 +89,11 @@ def _post_charge(
     period: tuple[date, date] | None,
     schedule_id: uuid.UUID | None,
     space_id: uuid.UUID | None,
+    earned_on: date | None = None,
 ) -> uuid.UUID:
+    """Bill one charge. It posts on the day it is earned (`earned_on`, by default the day it
+    falls due): revenue is recognized in the period it is earned, never before (ASC 606-10-
+    25-23; ASC 842-30-25-11 for lease income; decision 0081)."""
     conn = s.connection()
     books = use_books(s, agreement["issuing_entity_id"])
     t = draft(
@@ -98,7 +102,7 @@ def _post_charge(
         books["Resident receivables"],
         [(books[account_name], amount)],
         narration=description,
-        when=_at_noon(due_on),
+        when=_at_noon(earned_on or due_on),
     )
     record_context(
         s,
@@ -201,7 +205,7 @@ def assess_late_fees(engine: Engine, property_id: uuid.UUID, as_of: date) -> int
         due = _rows(
             c,
             "SELECT DISTINCT ON (oc.agreement_id, oc.due_on) oc.agreement_id, oc.due_on, "
-            "  oc.party_id, lp.amount AS fee, a.issuing_entity_id, a.property_id "
+            "  oc.party_id, lp.amount AS fee, lp.grace_days, a.issuing_entity_id, a.property_id "
             "FROM ledger.open_charge oc "
             "JOIN agreement.agreement a ON a.id = oc.agreement_id "
             "JOIN agreement.late_fee_policy lp ON lp.agreement_id = a.id "
@@ -232,6 +236,9 @@ def assess_late_fees(engine: Engine, property_id: uuid.UUID, as_of: date) -> int
                 period=None,
                 schedule_id=None,
                 space_id=None,
+                # A late fee is variable lease income, earned the day the grace runs out,
+                # not the day the rent fell due (ASC 842-30-25-11(b)).
+                earned_on=row["due_on"] + timedelta(days=row["grace_days"] + 1),
             )
     return len(due)
 
@@ -707,10 +714,47 @@ def deposit_held(engine_or_conn, agreement_id: uuid.UUID) -> Decimal:
 # Stays ---------------------------------------------------------------------------------------
 
 
+def month_segments(first: date, until: date) -> list[tuple[date, date]]:
+    """The nights from `first` up to (not including) `until`, cut at each month's end."""
+    out = []
+    f = first
+    while f < until:
+        nxt = (f.replace(day=28) + timedelta(days=4)).replace(day=1)
+        u = min(nxt, until)
+        out.append((f, u))
+        f = u
+    return out
+
+
+def unposted_nights(conn, property_id: uuid.UUID, through: date) -> list[dict]:
+    """In-house stays with nights before `through` not yet posted: a month cannot close
+    with a night stayed in it and not in its revenue (ASC 606-10-25-27)."""
+    return _rows(
+        conn,
+        "SELECT a.id, a.reference, cs.amount, "
+        "greatest(lower(cs.effective), coalesce((SELECT max(upper(ch.period)) FROM "
+        "ledger.charge ch WHERE ch.charge_schedule_id = cs.id), lower(cs.effective))) AS f "
+        "FROM agreement.charge_schedule cs JOIN agreement.agreement a ON a.id = cs.agreement_id "
+        "WHERE a.property_id = :p AND a.status IN ('active', 'notice_given') "
+        "AND cs.frequency = 'nightly' AND lower(cs.effective) < :t",
+        p=property_id,
+        t=through,
+    )
+
+
+def post_nights_through(engine: Engine, property_id: uuid.UUID, through: date) -> int:
+    """The night audit: post every in-house stay's nights before `through`, each in its
+    month. Run nightly, and at the latest before a month is soft closed."""
+    with engine.connect() as c:
+        stays = [r["id"] for r in unposted_nights(c, property_id, through) if r["f"] < through]
+    return sum(post_stay(engine, sid, through) for sid in dict.fromkeys(stays))
+
+
 def post_stay(engine: Engine, agreement_id: uuid.UUID, through: date) -> int:
     """Post a stay's nightly lines for each night before `through` not yet charged, one
-    charge per line covering its nights, and return how many were posted (decision 0076: a
-    stay posts at check-out until the nightly audit is built)."""
+    charge per line and month covering its nights, each dated its last night, and return how
+    many were posted (decisions 0076 and 0081). Check-out posts what the night audit
+    (post_nights_through) has not."""
     with engine.connect() as c:
         a = _rows(
             c,
@@ -741,23 +785,27 @@ def post_stay(engine: Engine, agreement_id: uuid.UUID, through: date) -> int:
         )
     posted = 0
     for line in lines:
-        nights = (line["u"] - line["f"]).days
-        if nights <= 0:
+        if (line["u"] - line["f"]).days <= 0:
             continue
-        with unit_of_work(engine) as s:
-            _post_charge(
-                s,
-                agreement=a,
-                party=guest,
-                code=line["code"],
-                description=f"{line['description']}, {nights} night{'s' if nights > 1 else ''} "
-                f"from {line['f']:%B %-d}",
-                amount=(line["amount"] * nights).quantize(CENT, ROUND_HALF_UP),
-                account_name=line["ledger_account"],
-                due_on=line["u"],
-                period=(line["f"], line["u"]),
-                schedule_id=line["id"],
-                space_id=space,
-            )
-        posted += 1
+        # A night is earned the night it is stayed (ASC 606-10-25-27(a)): nights in two
+        # months post as two charges, each in its own month (decision 0081).
+        for f, u in month_segments(line["f"], line["u"]):
+            nights = (u - f).days
+            with unit_of_work(engine) as s:
+                _post_charge(
+                    s,
+                    agreement=a,
+                    party=guest,
+                    code=line["code"],
+                    description=f"{line['description']}, {nights} "
+                    f"night{'s' if nights > 1 else ''} from {f:%B %-d}",
+                    amount=(line["amount"] * nights).quantize(CENT, ROUND_HALF_UP),
+                    account_name=line["ledger_account"],
+                    due_on=line["u"],
+                    period=(f, u),
+                    schedule_id=line["id"],
+                    space_id=space,
+                    earned_on=u - timedelta(days=1),
+                )
+            posted += 1
     return posted

@@ -1236,6 +1236,9 @@ def book(
                 t.post(s)
         elif q["fee"] > 0:
             what = f"{a['name']} booking {ref}"
+            # The fee is earned on the day the amenity is used, not the day it is booked
+            # (ASC 606-10-25-23, decision 0081). Paid ahead, it is the household's credit,
+            # which the balance sheet shows as a liability until that day.
             t = _post(
                 s,
                 books,
@@ -1243,7 +1246,7 @@ def book(
                 books["Resident receivables"],
                 [(books[REVENUE], q["fee"])],
                 narration=what,
-                on=today,
+                on=max(day, today),
                 ctx=ctx,
             )
             fee_charge = _charge_row(
@@ -1348,7 +1351,23 @@ def _open(conn, charge_id) -> Decimal:
 
 
 def _credit_fee(s, books, b, charge_id, amount, reason, on) -> None:
+    """Credit a fee. A fee credited before the day it was earned is credited on that day,
+    so the revenue and its reversal fall in the same period (decision 0081)."""
     from python_accounting.transactions import CreditNote
+
+    earned = (
+        s.connection()
+        .execute(
+            text(
+                "SELECT t.transaction_date::date FROM ledger.charge c "
+                "JOIN ledger.transaction t ON t.id = c.transaction_id WHERE c.id = :c"
+            ),
+            {"c": charge_id},
+        )
+        .scalar()
+    )
+    if earned and earned > on:
+        on = earned
 
     t = _post(
         s,

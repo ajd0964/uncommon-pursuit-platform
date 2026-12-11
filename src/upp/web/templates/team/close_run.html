@@ -102,7 +102,7 @@
     {% endif %}
     {% endif %}
     {% if t.code in ('M12', 'Y06') and t.figures %}
-    <p class="facts-line"><span>Revenue <b>{{ t.figures.revenue|money }}</b></span><span>Expense <b>{{ t.figures.expense|money }}</b></span><span>NOI <b>{{ t.figures.noi|money }}</b></span><span>Collections <b>{{ t.figures.collections|money }}</b></span>{% if t.figures.revenue_per_home %}<span>Revenue per home <b>{{ t.figures.revenue_per_home|money }}</b></span>{% endif %}</p>
+    <p class="facts-line"><span>Revenue <b>{{ t.figures.revenue|money }}</b></span><span>Expense <b>{{ t.figures.expense|money }}</b></span><span>NOI <b>{{ t.figures.noi|money }}</b></span>{% if t.figures.net_income is defined %}<span>Net income <b>{{ t.figures.net_income|money }}</b></span>{% endif %}<span>Collections <b>{{ t.figures.collections|money }}</b></span>{% if t.figures.revenue_per_home %}<span>Revenue per home <b>{{ t.figures.revenue_per_home|money }}</b></span>{% endif %}</p>
     {% endif %}
     {% endif %}
     {% if t.reviewer %}<p class="mini">{{ 'Done' if not t.agent else ('Signed off' if t.state == 'signed_off' else 'Marked not applicable') }} by <b>{{ t.reviewer }}</b> {{ t.reviewed_at|day('short') if t.reviewed_at else '' }}{% if t.review_note %} · {{ t.review_note }}{% endif %}</p>
