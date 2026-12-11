@@ -36,6 +36,7 @@ from upp.web import (
     team_amenities,
     team_api,
     team_assets,
+    team_banks,
     team_benchmarks,
     team_calls,
     team_close,
@@ -65,6 +66,7 @@ from upp.web import (
     team_parts,
     team_payables,
     team_payments,
+    team_people,
     team_polls,
     team_portfolio,
     team_property_entry,
@@ -256,6 +258,8 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(security_pages.router)
     app.include_router(notify_pages.router)
     app.include_router(team_access.router)
+    app.include_router(team_people.router)
+    app.include_router(team_banks.router)
     app.include_router(team_api.router)
     app.include_router(team_dashboard.router)
     app.include_router(team_portfolio.router)

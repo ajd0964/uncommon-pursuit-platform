@@ -1,0 +1,46 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Bank Accounts{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/ledger', 'General Ledger'), (None, 'Bank Accounts')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name if prop else 'Portfolio' }} · Bank Accounts</p>
+    <h1 class="serif">Bank Accounts</h1>
+    <p class="facts-line"><span><b>{{ banks|selectattr('closed_on', 'none')|list|length }}</b> open</span><span>Each with its own cash account in the chart, reconciled on its own</span></p>
+  </div>
+  {% if me.can('acct.bank_rec', 'A') %}<div class="actions"><a class="btn small" href="#add">Add Bank Account</a></div>{% endif %}
+</header>
+{{ ui.problem_note(problem) }}
+<section class="pcard flat">
+  <header><h2>Bank Accounts</h2><span class="mini">Payments land in the operating account; deposits are held in trust</span></header>
+  {% if banks %}
+  <div class="tscroll" tabindex="0">
+  <table class="t">
+    <thead><tr><th data-sort="text">Property</th><th data-sort="text">Name</th><th>For</th><th>Bank</th><th>Account</th><th>Cash Account</th><th>Opened</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for b in banks %}
+      <tr><td><span class="code">{{ b.shortcode }}</span> {{ b.place }}</td><td>{{ b.name }}</td><td>{{ purpose_words.get(b.purpose, b.purpose) }}{% if b.is_trust %} <span class="pill">Trust</span>{% endif %}</td><td>{{ b.institution }}</td><td class="mono">Ending {{ b.account_last4 }}</td><td>{{ b.gl_code }} · {{ b.gl_name }}</td><td>{{ b.opened_on|day }}</td><td>{% if b.closed_on %}<span class="pill">Closed {{ b.closed_on|day }}</span>{% else %}<span class="pill ok">Open</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="pbody mini">No bank account yet. Add the operating account so payments have somewhere to land.</p>{% endif %}
+</section>
+{% if me.can('acct.bank_rec', 'A') %}
+<section class="pcard" id="add">
+  <header><h2>Add Bank Account</h2><span class="mini">Only the last four digits are kept here</span></header>
+  <form class="pbody grid-form" method="post" action="/team/ledger/banks">
+    {% include "team/_csrf.html" %}
+    {{ ui.select('Property', 'entity_id', places, f.entity_id or (places[0][0] if places|length == 1 else ''), blank='Choose' if places|length > 1 else none) }}
+    {{ ui.select('For', 'purpose', purposes, f.purpose or 'operating') }}
+    {{ ui.input('Name', 'name', f.name or 'Operating', required=True, hint='As the team calls it, such as Operating or Deposit Trust') }}
+    {{ ui.input('Bank', 'institution', f.institution, required=True) }}
+    {{ ui.input('Last four digits', 'account_last4', f.account_last4, required=True, attrs='inputmode="numeric" pattern="[0-9]{4}" maxlength="4"') }}
+    {{ ui.input('Opened on', 'opened_on', f.opened_on or today.isoformat(), type='date', required=True) }}
+    {{ ui.select('Held in trust', 'is_trust', [('no', 'No'), ('yes', 'Yes')], f.is_trust or 'no', hint='A security deposit account is always held in trust') }}
+    {{ ui.submit('Add Bank Account') }}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

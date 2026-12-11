@@ -11,13 +11,15 @@ so the ledger's history stays whole. Hotel stays have their own screens (team_st
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import text
 
 from upp.agreement import Charge, add_charge, change_charge, create_agreement
+from upp.identity import invite as invitations
+from upp.identity.invite import account_of
 from upp.identity.service import create_organization, create_person
 from upp.ledger import unit_of_work
 from upp.ledger.books import ensure_account, use_books
@@ -25,6 +27,7 @@ from upp.receivables.service import _rule
 from upp.web.core import FLASHES, form_of, go, page
 from upp.web.entry import Refused, attempt, day_of, email_of, money_of, need, text_of
 from upp.web.team import _base, team_door
+from upp.web.team_comms import sender
 from upp.web.vocab import (
     LEASE_MODE,
     LEASE_REASON,
@@ -39,6 +42,10 @@ router = APIRouter(prefix="/team")
 
 FLASHES.update(
     {
+        "portal_invited": (
+            "ok",
+            "Invitation sent. The link lets them choose a password, once, within seven days.",
+        ),
         "lease_drafted": ("ok", "Lease drafted. Review it, then send it for signature."),
         "people_saved": ("ok", "People saved."),
         "person_added": ("ok", "Person added to the household."),
@@ -531,6 +538,7 @@ def _parties(d, agreement_id):
         )
     ]
     for r in rows:
+        r["account"] = account_of(d.session, r["id"]) if r["kind"] != "organization" else None
         r["contacts"] = {
             c["channel"]: c["value"]
             for c in d.rows(
@@ -564,6 +572,50 @@ def _people_page(request, d, agreement_id, *, problem=None, status=200):
 def people(request: Request, agreement_id: uuid.UUID):
     with team_door(request) as d:
         return _people_page(request, d, agreement_id)
+
+
+@router.post("/residents/{agreement_id}/people/{party_id}/invite")
+async def invite_person(request: Request, agreement_id: uuid.UUID, party_id: uuid.UUID):
+    """A resident portal sign-in for a person on the household (decision 0082): the link to
+    choose a password goes to their email on file, so a new lease can be signed in the
+    portal. The team never knows the password."""
+    with team_door(request) as d:
+        await form_of(request, d)
+        a = _household(d, agreement_id)
+        p = next((x for x in _parties(d, agreement_id) if x["id"] == party_id), None)
+        if p is None or p["until"] is not None:
+            raise HTTPException(404, "That person is not on this household.")
+        if p["kind"] == "organization":
+            return _people_page(
+                request,
+                d,
+                agreement_id,
+                problem="A company signs in through the people who act for it. Add them "
+                "to the household, then invite them.",
+                status=422,
+            )
+        try:
+            with attempt(d):
+                invitations.invite(
+                    d.session,
+                    party=party_id,
+                    email=p["contacts"].get("email") or "",
+                    door="resident",
+                    given_name=p["preferred_name"] or p["given_name"] or "",
+                    place=d.value(
+                        "SELECT coalesce(display_name, legal_name) FROM entity.entity "
+                        "WHERE id = :e",
+                        e=a["property_id"],
+                    ),
+                    property_id=a["property_id"],
+                    by_party=d.party_id,
+                    now=datetime.now(UTC),
+                    sender=sender(request),
+                    base_url=str(request.base_url).rstrip("/"),
+                )
+        except (Refused, invitations.Refused) as why:
+            return _people_page(request, d, agreement_id, problem=str(why), status=422)
+    return go(f"/team/residents/{agreement_id}/people", "portal_invited")
 
 
 @router.post("/residents/{agreement_id}/people/{party_id}")

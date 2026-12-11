@@ -12,6 +12,19 @@
 </header>
 {% if not live %}<p class="note u-mb-20px">Email keys are not set yet. Emails are written on the record and the thread but not sent; replies arrive once the inbound address is connected.</p>{% endif %}
 
+{% if prop and not prop_box and me.can('comms.inbox', 'A') %}
+<section class="pcard" id="mailbox">
+  <header><h2>Set Up {{ prop.name }}'s Mailbox</h2><span class="mini">The address its email is sent from and received at</span></header>
+  {% if mailbox_problem %}<p class="pbody note guidance" role="alert">{{ mailbox_problem }}</p>{% endif %}
+  <form class="pbody grid-form" method="post" action="/team/inbox/mailboxes">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Address</span><input class="input" type="email" name="address" required autocomplete="off"><span class="hint">Such as office@community.example</span></label>
+    <label class="field"><span class="label">Shown as</span><input class="input" type="text" name="label" value="{{ prop.name }}" required maxlength="80"></label>
+    <div class="field span"><button class="btn" type="submit">Add Mailbox</button></div>
+  </form>
+</section>
+{% endif %}
+
 <form class="fbar" method="get" action="/team/inbox" role="search">
   <label><span class="k">Folder</span><select name="folder">{% for k, l in folders %}<option value="{{ k }}" {% if folder == k %}selected{% endif %}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
   <label><span class="k">Mailbox</span><select name="box"><option value="">Every mailbox</option>{% for b in boxes %}<option value="{{ b.id }}" {% if box == b.id %}selected{% endif %}>{{ b.label }} · {{ b.address }}{% if b.open %} ({{ b.open }}){% endif %}</option>{% endfor %}</select></label>
