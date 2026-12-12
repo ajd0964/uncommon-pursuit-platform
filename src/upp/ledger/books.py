@@ -79,7 +79,21 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     # A count of stock bought and expensed before the platform's books: the correction of
     # earlier periods' expense, kept apart from owners' contributions (ASC 250-10-45-23).
     "Retained earnings adjustments": Account.AccountType.EQUITY,
+    # Collectibility and credit losses (decision 0084). Lease income not probable of
+    # collection is taken back from lease income into its own allowance (ASC 842-30-25-13);
+    # other receivables carry an allowance for expected credit losses (ASC 326-20). Both
+    # allowances sit against receivables in current assets.
+    "Allowance for uncollectible lease income": Account.AccountType.CONTRA_ASSET,
+    "Allowance for credit losses": Account.AccountType.CONTRA_ASSET,
+    "Credit loss expense": Account.AccountType.OPERATING_EXPENSE,
 }
+
+# Contra accounts that net against receivables, so the balance sheet shows them in current
+# assets beside what they reduce (decision 0084).
+RECEIVABLE_ALLOWANCES = (
+    "allowance for uncollectible lease income",
+    "allowance for credit losses",
+)
 
 # Excluded from net operating income, a real estate measure that is before depreciation and
 # impairment; both stay operating expenses in the GAAP income statement (decision 0083).

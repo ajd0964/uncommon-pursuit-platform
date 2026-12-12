@@ -151,6 +151,23 @@
 </section>
 {% endif %}
 
+{% if credit and r.period_state == 'soft_closed' and r.state != 'certified' and me.can('acct.close', 'E') %}
+<section class="pcard" id="credit-losses">
+  <header><h2>Allowance For Credit Losses</h2><span class="mini">Receivables that are not lease income (stays, amenity bookings, fees for services), at {{ end|day('short') }}</span></header>
+  <div class="pbody">
+    <p class="facts-line">{% for k, w, a in credit.buckets %}<span>{{ w }} <b>{{ a|money }}</b></span>{% endfor %}</p>
+    <p class="facts-line"><span>Open <b>{{ credit.open|money }}</b></span><span>Loss rate, last 12 months <b>{% if credit.loss_rate is not none %}{{ '%.2f'|format(credit.loss_rate * 100) }}%{% else %}No history{% endif %}</b></span><span>Rate applied <b>{{ credit.suggested|money if credit.suggested is not none else 'Set by judgment' }}</b></span><span>Allowance now <b>{{ credit.allowance|money }}</b></span></p>
+    {% if credit.set %}<p class="mini">Set for the month at {{ credit.set[0].allowance|money }}: {{ credit.set[0].basis }}</p>{% endif %}
+  </div>
+  <form class="pbody grid-form" method="post" action="/team/close/{{ r.id }}/credit-losses">
+    {% include "team/_csrf.html" %}
+    <label class="field"><span class="label">Allowance at month end</span><input class="input num" name="allowance" inputmode="decimal" required value="{{ '%.2f'|format(credit.suggested if credit.suggested is not none else credit.allowance) }}"></label>
+    <label class="field span"><span class="label">Basis</span><input class="input" name="basis" required placeholder="Loss rate of the last 12 months, adjusted for current conditions and the outlook"><span class="hint">The change posts to Credit loss expense, dated {{ end|day('short') }}, and is listed in M09.</span></label>
+    <div class="field span"><button class="btn small" type="submit">Set Allowance</button></div>
+  </form>
+</section>
+{% endif %}
+
 {% if r.state != 'certified' and me.can('acct.year_end' if r.kind == 'year' else 'acct.close_certify', 'E') %}
 <section class="pcard" id="certify">
   <header><h2>Certify And Lock</h2><span class="mini">{% if r.kind == 'year' %}The Principal certifies the year; the fiscal year closes in the ledger{% else %}Every task signed off; the month locks and the package is filed (kept permanently, D17 §14){% endif %}</span></header>

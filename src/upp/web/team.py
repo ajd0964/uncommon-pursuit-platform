@@ -492,6 +492,29 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             "AND lower(acc.name) = 'security deposits held'",
             a=agreement_id,
         )
+        # The deposit the lease calls for, less what has been received (decision 0084), and
+        # where its collectibility stands.
+        deposit_due = d.value(
+            "SELECT greatest(coalesce((SELECT sum(amount) FROM agreement.charge_schedule "
+            "WHERE agreement_id = :a AND code = 'security_deposit'), 0) - coalesce((SELECT "
+            "sum(amount) FROM ledger.deposit WHERE agreement_id = :a), 0), 0)",
+            a=agreement_id,
+        )
+        from upp.receivables.collectibility import LEASE_TYPES, latest, reserved_on
+        from upp.web.team_collectibility import PROBLEMS as COLLECT_PROBLEMS
+
+        conn = d.session.connection()
+        collect = latest(conn, agreement_id)
+        reserved = reserved_on(conn, agreement_id)
+        # What a write-off would take: the open charges (an opening balance carried over from
+        # another system is not a charge and stays until it is billed as one).
+        open_charges = d.value(
+            "SELECT coalesce(sum(open_amount), 0) FROM ledger.open_charge WHERE agreement_id = :a",
+            a=agreement_id,
+        )
+        is_lease = d.value(
+            "SELECT type::text FROM agreement.agreement WHERE id = :a", a=agreement_id
+        )
         requests = d.rows(
             "SELECT i.id, i.summary, i.status, i.reported_at, i.response_due, i.category, "
             "i.responded_at, i.resolved_at, c.response_late FROM service.service_issue i "
@@ -570,6 +593,19 @@ def resident_detail(request: Request, agreement_id: uuid.UUID):
             lease=lease_summary(d, agreement_id),
             documents=openable(d, documents_for(d, agreement_id)),
             deposit=deposit,
+            deposit_due=deposit_due,
+            collect=collect,
+            reserved=reserved,
+            open_charges=open_charges,
+            is_lease=is_lease in LEASE_TYPES,
+            can_close=d.can("acct.close", "AE"),
+            collect_problems=COLLECT_PROBLEMS,
+            can_receive_deposit=d.value(
+                "SELECT EXISTS (SELECT 1 FROM ledger.bank_account b JOIN agreement.agreement a "
+                "ON a.issuing_entity_id = b.entity_id WHERE a.id = :a AND b.is_trust "
+                "AND b.purpose = 'security_deposits' AND b.closed_on IS NULL)",
+                a=agreement_id,
+            ),
             requests=requests,
             **_copilot(d, a["property_id"], agreement_id),
             moments=moments,

@@ -1195,6 +1195,8 @@ GUARDS: tuple[tuple[str, str], ...] = (
     (r"^/team/texts", "comms.messages"),
     (r"^/team/residents/[^/]+/activity", "residents.timeline"),
     (r"^/team/residents/[^/]+/request", "service.requests"),
+    # Collectibility and write-offs are the controller's acts (decision 0084).
+    (r"^/team/residents/[^/]+/(collectibility|write-off)", "acct.close"),
     (r"^/team/residents", "residents.households"),
     (r"^/team/requests/[^/]+/recovery", "service.recovery"),
     (r"^/team/requests/[^/]+/pm-skip", "service.preventive"),

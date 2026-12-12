@@ -21,7 +21,7 @@ from upp.close.procedure import month_end, year_end
 from upp.ledger.statements import as_dict as gaap_dict
 from upp.ledger.statements import build as gaap_build
 
-VERSION = "3"
+VERSION = "4"
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 FLUX_PERCENT = Decimal("10")  # D02 v157 §19 (ruling: used as the flux threshold)
@@ -336,6 +336,28 @@ def deposits(conn: Connection, s: Scope) -> Paper:
                 f"{_money(liability)} by {_money(liability - trust)}",
             }
         )
+    # A lease's deposit that is due and not received (decision 0084). It is no liability
+    # until the money is held; this is a follow-up, not a posting.
+    for r in _rows(
+        conn,
+        "SELECT a.reference, sum(cs.amount) - coalesce((SELECT sum(d.amount) FROM ledger.deposit d "
+        "WHERE d.agreement_id = a.id AND d.received_on <= :end), 0) AS due "
+        "FROM agreement.charge_schedule cs JOIN agreement.agreement a ON a.id = cs.agreement_id "
+        "WHERE a.property_id = :e AND a.status IN ('active', 'notice_given') "
+        "AND cs.code = 'security_deposit' AND lower(cs.effective) <= :end "
+        "GROUP BY a.id, a.reference ORDER BY a.reference",
+        e=s.entity_id,
+        end=s.end,
+    ):
+        if _q(r["due"]) > 0:
+            ex.append(
+                {
+                    "kind": "deposit_due",
+                    "ref": r["reference"],
+                    "what": f"{r['reference']}: security deposit of {_money(_q(r['due']))} "
+                    "is due and not received",
+                }
+            )
     if not trust_ids and liability:
         ex.append(
             {
@@ -529,6 +551,75 @@ def accruals(conn: Connection, s: Scope) -> Paper:
         difference=ZERO,
         figures={"accruals": accrued},
         exceptions=[],
+    )
+
+
+def credit_losses(conn: Connection, s: Scope) -> Paper:
+    """Leases far behind that are still assessed probable, the leases held on a cash basis,
+    and the allowance for credit losses on other receivables against the estimate. The
+    allowance is a person's estimate: the step ties once it is set for the month (or there
+    is nothing to set) and no lease is waiting for an assessment."""
+    from upp.receivables.collectibility import estimate
+
+    behind = _rows(
+        conn,
+        "SELECT a.id, a.reference, sum(oc.open_amount) AS open, min(oc.due_on) AS oldest "
+        "FROM ledger.open_charge oc JOIN ledger.charge_kind k ON k.charge_id = oc.id "
+        "JOIN agreement.agreement a ON a.id = oc.agreement_id WHERE a.issuing_entity_id = :e "
+        "AND k.lease_income AND oc.open_amount > 0 AND oc.due_on < :cut "
+        "AND coalesce((SELECT c.probable FROM ledger.collectibility c WHERE c.agreement_id = a.id "
+        "ORDER BY c.at DESC LIMIT 1), true) GROUP BY a.id, a.reference ORDER BY a.reference",
+        e=s.entity_id,
+        cut=s.end - timedelta(days=90),
+    )
+    held = _rows(
+        conn,
+        "SELECT a.reference, sum(r.reserved) AS reserved FROM ledger.charge_reserved r "
+        "JOIN ledger.charge c ON c.id = r.charge_id JOIN agreement.agreement a "
+        "ON a.id = c.agreement_id WHERE a.issuing_entity_id = :e AND r.reserved > 0 "
+        "GROUP BY a.reference ORDER BY a.reference",
+        e=s.entity_id,
+    )
+    est = estimate(conn, s.entity_id, s.end)
+    needs_set = (est["open"] > 0 or est["allowance"] > 0) and not est["set"]
+    ex = [
+        {
+            "kind": "assess_collectibility",
+            "ref": r["reference"],
+            "what": f"{r['reference']}: {_money(_q(r['open']))} open since {r['oldest']} and "
+            "still assessed probable; assess collectibility",
+        }
+        for r in behind
+    ]
+    if needs_set:
+        ex.append(
+            {
+                "kind": "allowance_not_set",
+                "ref": "",
+                "what": f"Other receivables of {_money(est['open'])} are open; set the "
+                "allowance for credit losses for the month",
+            }
+        )
+    rate = est["loss_rate"]
+    return Paper(
+        "Collectibility is assessed and the allowance for credit losses is set."
+        if not ex
+        else "; ".join(e["what"] for e in ex) + ".",
+        ties=not ex,
+        difference=ZERO,
+        figures={
+            "other_receivables_open": str(est["open"]),
+            "by_age": [{"age": w, "amount": str(a)} for _k, w, a in est["buckets"]],
+            "billed_12m": str(est["billed_12m"]),
+            "written_off_12m": str(est["written_off_12m"]),
+            "loss_rate": None if rate is None else str(rate),
+            "suggested_allowance": None if est["suggested"] is None else str(est["suggested"]),
+            "allowance": str(est["allowance"]),
+            "leases_on_cash_basis": [
+                {"lease": r["reference"], "reserved": str(_q(r["reserved"]))} for r in held
+            ],
+        },
+        exceptions=ex,
     )
 
 
@@ -1108,6 +1199,7 @@ AGENTS: dict[str, tuple[str, Callable[[Connection, Scope], Paper]]] = {
     "schedules": ("Depreciation And Prepaids Agent", schedules),
     "accruals": ("Accrual Review Agent", accruals),
     "subsequent": ("Subsequent Events Agent", subsequent),
+    "credit_losses": ("Collectibility Agent", credit_losses),
     "impairment": ("Asset Register Agent", impairment),
     "intercompany": ("Intercompany Agent", intercompany),
     "adjustments": ("Journal Agent", adjustments),

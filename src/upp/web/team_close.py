@@ -43,6 +43,7 @@ FLASHES.update(
         "close_soft": ("ok", "Month soft closed. Only close adjustments post to it now."),
         "close_adjusted": ("ok", "Close adjustment posted and listed for review."),
         "close_schedules": ("ok", "Depreciation and prepaid expense posted through month end."),
+        "close_allowance": ("ok", "Allowance for credit losses set for the month."),
         "close_certified": ("ok", "Certified. The month is locked and the package is filed."),
         "close_year": ("ok", "Year certified. The fiscal year is closed in the ledger."),
         "close_reopened": ("ok", "Reopened. The agents prepare their tasks again."),
@@ -161,6 +162,9 @@ def close_run(request: Request, run_id: uuid.UUID):
         }
         done = sum(1 for t in ts if t["state"] in ("signed_off", "not_applicable"))
         chart = sorted(STANDARD_CHART)
+        from upp.receivables.collectibility import estimate
+
+        credit = estimate(conn, r["entity_id"], end) if r["kind"] == "month" else None
         return page(
             request,
             "team/close_run.html",
@@ -183,6 +187,7 @@ def close_run(request: Request, run_id: uuid.UUID):
             words=close.STATE_WORDS,
             period_words=close.PERIOD_WORDS,
             chart=chart,
+            credit=credit,
             principal=_is_principal(d),
             problem=request.query_params.get("problem"),
         )
@@ -355,6 +360,23 @@ async def schedules(request: Request, run_id: uuid.UUID):
         depreciate(_ledger(request), r["entity_id"], end)
         amortize(_ledger(request), r["entity_id"], end)
         return "close_schedules"
+
+    return await _act(request, run_id, "acct.close", "E", step)
+
+
+@router.post("/{run_id}/credit-losses")
+async def credit_losses(request: Request, run_id: uuid.UUID):
+    """A person sets the month's allowance for credit losses with its basis (decision 0084)."""
+
+    def step(form, who):
+        close.set_credit_allowance(
+            _ledger(request),
+            run_id,
+            by_party=who["party"],
+            allowance=(form.get("allowance") or "").replace(",", "").replace("$", "").strip(),
+            basis=form.get("basis", ""),
+        )
+        return "close_allowance"
 
     return await _act(request, run_id, "acct.close", "E", step)
 
