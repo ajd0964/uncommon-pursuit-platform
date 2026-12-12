@@ -256,4 +256,4 @@ def test_treasury_settings_terms_and_the_payment_calendar(world):
     assert "Payment Calendar" in page and "Cash needed" in page
     assert "No card program is connected" in page
     home = ctl.get("/team/payables").text
-    assert "Late Fees And Finance Charges" in home and "Early-Pay Discounts Taken" in home
+    assert "Vendor Late Charges And Interest" in home and "Early-Pay Discounts Taken" in home

@@ -667,3 +667,52 @@ def test_vendor_bank_and_payment_rows_follow_the_callers_scope(world):
         assert c.execute(text("SELECT last4 FROM vault.bank_facts(:t)"), {"t": token}).scalar() == (
             "6777"
         )
+
+
+def test_a_years_insurance_is_a_prepaid_expensed_month_by_month(world):
+    """ASC 340-10 (decision 0083): a service over more than one month is a prepaid expense."""
+    _date = date
+    b = invoice(world, "Demo Electric LLC", amount="1200.00")
+    ap.approve_invoice(world["ledger"], b, by_party=world["ben"], is_principal=True, today=DAY)
+    policy = ap.Line(
+        "Insurance expense",
+        Decimal("1200.00"),
+        "Policy year 2027",
+        service_from=_date(2027, 1, 1),
+        service_to=_date(2027, 12, 31),
+    )
+    with pytest.raises(ap.Refused, match="not spread"):
+        ap.enter_invoice(
+            world["ledger"],
+            b,
+            lines=[
+                ap.Line(
+                    "Parts and supplies inventory",
+                    Decimal("1200.00"),
+                    None,
+                    _date(2027, 1, 1),
+                    _date(2027, 12, 31),
+                )
+            ],  # fmt: skip
+            by_party=world["cyd"],
+        )
+    prepaid0 = account_balance(world, "Prepaid expenses")
+    expense0 = account_balance(world, "Insurance expense")
+    ap.enter_invoice(world["ledger"], b, lines=[policy], by_party=world["cyd"])
+    assert account_balance(world, "Prepaid expenses") - prepaid0 == Decimal("1200.00")
+    assert account_balance(world, "Insurance expense") == expense0
+    months = ap.amortization_for(Decimal("1200.00"), ap_service(2027))
+    assert len(months) == 12 and sum(a for _, a in months) == Decimal("1200.00")
+    assert months[0][1] == Decimal("101.92")  # 31 of 365 days
+    assert ap.amortize(world["ledger"], world["prop"], _date(2027, 3, 31)) == 3
+    assert ap.amortize(world["ledger"], world["prop"], _date(2027, 3, 31)) == 0
+    spent = sum((a for _, a in months[:3]), Decimal(0))
+    assert account_balance(world, "Insurance expense") - expense0 == spent
+    with pytest.raises(ap.Refused, match="credit memo"):
+        ap.void_bill(world["ledger"], b, by_party=world["ben"], why="Wrong policy", today=DAY)
+
+
+def ap_service(year):
+    from psycopg.types.range import Range
+
+    return Range(date(year, 1, 1), date(year + 1, 1, 1), "[)")

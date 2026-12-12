@@ -42,7 +42,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from python_accounting.models import Account
 from python_accounting.transactions import JournalEntry
@@ -52,7 +52,7 @@ from sqlalchemy.engine import Connection, Engine
 from upp.comms.providers import Sender
 from upp.db import set_context
 from upp.ledger import unit_of_work
-from upp.ledger.books import draft, ensure_account, record_context, use_books
+from upp.ledger.books import draft, ensure_account, open_date, record_context, use_books
 from upp.payables import bank as vault_bank
 from upp.payables import nacha, treasury
 from upp.payables.rails import (
@@ -68,7 +68,7 @@ from upp.payables.rails import (
 PAYABLE = "Vendor payables"
 IN_TRANSIT = "Vendor payments in transit"
 DISCOUNTS = "Purchase discounts"
-LATE_CHARGES = "Late fees and finance charges"
+LATE_CHARGES = "Vendor late charges and interest"
 # Where a bill line may be coded, in the order the form offers them.
 CODING = (
     "Repairs and maintenance",
@@ -118,6 +118,38 @@ class Line:
     account: str
     amount: Decimal
     description: str | None = None
+    # The service the line pays for, first and last day. A service over more than one month
+    # is a prepaid expense, amortized over it (ASC 340-10; decision 0083).
+    service_from: date | None = None
+    service_to: date | None = None
+
+
+PREPAID = "Prepaid expenses"
+# Accounts a service period can spread: expenses, never stock, capital or goods received.
+SPREADABLE = (
+    "Repairs and maintenance",
+    "Contract services",
+    "Landscaping and grounds",
+    "Utilities",
+    "Common area expense",
+    "Professional fees",
+    "Insurance expense",
+    "Office and administrative",
+)
+
+
+def _spread(ln: Line) -> bool:
+    """Whether a line is a prepaid expense: its service runs into a later month."""
+    if ln.service_from is None and ln.service_to is None:
+        return False
+    if ln.service_from is None or ln.service_to is None or ln.service_to < ln.service_from:
+        raise Refused("A service period has a first day and a last day, in order.")
+    if ln.account not in SPREADABLE:
+        raise Refused(f"{ln.account} is not spread over a service period.")
+    return (ln.service_from.year, ln.service_from.month) != (
+        ln.service_to.year,
+        ln.service_to.month,
+    )
 
 
 @dataclass(frozen=True)
@@ -789,17 +821,41 @@ def enter_invoice(engine: Engine, bill_id, *, lines: list[Line], by_party) -> in
                 {"b": bill_id, "a": ln.account, "d": ln.description, "m": ln.amount},
             )
         books = use_books(s, b["property_id"])
+        spread = [_spread(ln) for ln in lines]
         for ln in lines:
             ensure_account(s, books, ln.account)
+        if any(spread):
+            ensure_account(s, books, PREPAID)
         t = draft(
             s,
             JournalEntry,
             books[PAYABLE],
-            [(books[ln.account], ln.amount) for ln in lines],
+            [
+                (books[PREPAID if sp else ln.account], ln.amount)
+                for ln, sp in zip(lines, spread, strict=True)
+            ],
             narration=f"Invoice {b['number']} from {b['vendor_name']}",
             when=_noon(b["bill_date"]),
             credited=True,
         )
+        for ln, sp in zip(lines, spread, strict=True):
+            if sp:
+                conn.execute(
+                    text(
+                        "INSERT INTO payables.prepaid (bill_id, property_id, account_name, "
+                        "description, total, service) VALUES (:b, :p, :a, :d, :t, "
+                        "daterange(:f, :u, '[]'))"
+                    ),
+                    {
+                        "b": bill_id,
+                        "p": b["property_id"],
+                        "a": ln.account,
+                        "d": ln.description,
+                        "t": ln.amount,
+                        "f": ln.service_from,
+                        "u": ln.service_to,
+                    },
+                )
         record_context(
             s, t.id, "payables", property_id=b["property_id"], party_id=b["vendor_party"]
         )
@@ -942,11 +998,37 @@ def void_bill(engine: Engine, bill_id, *, why: str, by_party, today: date) -> No
         if b["posted_tx"]:
             books = use_books(s, b["property_id"])
             lines = bill_lines(conn, bill_id)
+            prepaid = {
+                (r["account_name"], r["total"]): r["amortized"]
+                for r in conn.execute(
+                    text(
+                        "SELECT p.account_name, p.total, (SELECT count(*) FROM "
+                        "payables.prepaid_posting x WHERE x.prepaid_id = p.id) AS amortized "
+                        "FROM payables.prepaid p WHERE p.bill_id = :b"
+                    ),
+                    {"b": bill_id},
+                ).mappings()
+            }
+            if any(prepaid.values()):
+                raise Refused(
+                    "Part of this invoice's prepaid service is already expensed: ask the "
+                    "vendor for a credit memo rather than voiding it."
+                )
             t = draft(
                 s,
                 JournalEntry,
                 books[PAYABLE],
-                [(books[ln["account_name"]], ln["amount"]) for ln in lines],
+                [
+                    (
+                        books[
+                            PREPAID
+                            if (ln["account_name"], ln["amount"]) in prepaid
+                            else ln["account_name"]
+                        ],
+                        ln["amount"],
+                    )
+                    for ln in lines
+                ],
                 narration=f"Invoice {b['number']} from {b['vendor_name']} voided",
                 when=_noon(today),
                 credited=False,
@@ -1690,3 +1772,111 @@ def next_pay_date(conn, property_id, today: date) -> date:
 
 def now_utc() -> datetime:
     return datetime.now(UTC)
+
+
+# Prepaid expenses (decision 0083) ------------------------------------------------------------
+
+
+def _months_of(service) -> list[tuple[date, int]]:
+    """Each month a service period touches, with its days in that month."""
+    first, last = service.lower, service.upper - timedelta(days=1)
+    out = []
+    m = first.replace(day=1)
+    while m <= last:
+        nxt = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
+        days = (min(nxt - timedelta(days=1), last) - max(m, first)).days + 1
+        out.append((m, days))
+        m = nxt
+    return out
+
+
+def amortization_for(total: Decimal, service) -> list[tuple[date, Decimal]]:
+    """The expense of each month, by days of service, the last month taking the cents."""
+    months = _months_of(service)
+    days = sum(d for _, d in months)
+    out, given = [], Decimal(0)
+    for i, (m, d) in enumerate(months):
+        amt = (
+            total - given
+            if i == len(months) - 1
+            else (total * d / days).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        )
+        given += amt
+        out.append((m, amt))
+    return out
+
+
+def unamortized(conn, property_id, through: date) -> list[dict]:
+    """Prepaid months up to `through` not yet expensed."""
+    last = through.replace(day=1)
+    out = []
+    for p in conn.execute(
+        text(
+            "SELECT p.*, b.number, b.bill_date FROM payables.prepaid p "
+            "JOIN payables.bill b ON b.id = p.bill_id "
+            "WHERE p.property_id = :e AND b.status <> 'voided'"
+        ),
+        {"e": property_id},
+    ).mappings():
+        done = {
+            r[0]
+            for r in conn.execute(
+                text("SELECT month FROM payables.prepaid_posting WHERE prepaid_id = :p"),
+                {"p": p["id"]},
+            )
+        }
+        for m, amt in amortization_for(Decimal(p["total"]), p["service"]):
+            if m <= last and m not in done:
+                out.append(
+                    {
+                        "id": p["id"],
+                        "number": p["number"],
+                        "month": m,
+                        "amount": amt,
+                        "account": p["account_name"],
+                        "bill_date": p["bill_date"],
+                    }
+                )
+    return out
+
+
+def amortize(engine: Engine, property_id, through: date) -> int:
+    """Expense every prepaid month up to `through` not yet expensed, each at its month end."""
+    with engine.connect() as c:
+        due = unamortized(c, property_id, through)
+    for row in due:
+        with unit_of_work(engine) as s:
+            conn = s.connection()
+            books = use_books(s, property_id)
+            ensure_account(s, books, row["account"])
+            ensure_account(s, books, PREPAID)
+            end = (row["month"].replace(day=28) + timedelta(days=4)).replace(day=1)
+            t = draft(
+                s,
+                JournalEntry,
+                books[PREPAID],
+                [(books[row["account"]], row["amount"])],
+                narration=f"Prepaid {row['account'].lower()}, invoice {row['number']}, "
+                f"{row['month']:%B %Y}",
+                # A month of service before the invoice arrived is expensed when it arrives,
+                # and a month already closed is never reopened for it (accrue at close).
+                when=open_date(
+                    s,
+                    property_id,
+                    max(
+                        datetime.combine(end - timedelta(days=1), time(23, 30)),
+                        datetime.combine(row["bill_date"], time(12)),
+                    ),
+                ),
+                credited=True,
+            )
+            record_context(s, t.id, "payables", property_id=property_id)
+            t.post(s)
+            conn.execute(
+                text(
+                    "INSERT INTO payables.prepaid_posting (prepaid_id, month, amount, "
+                    "transaction_id) VALUES (:p, :m, :a, :t)"
+                ),
+                {"p": row["id"], "m": row["month"], "a": row["amount"], "t": t.id},
+            )
+    return len(due)

@@ -308,3 +308,77 @@ async def rename_account(request: Request, account_id: int):
         a.name = name
         s.flush()
     return go("/team/ledger/accounts", "account_renamed")
+
+
+# The fixed asset register (decision 0083) ----------------------------------------------------
+
+FLASHES.update({"asset_registered": ("ok", "Asset registered; it depreciates from next month.")})
+
+
+def _assets_page(request, d, *, problem=None, status=200):
+    from upp.capital.service import CLASSES, register_rows
+
+    prop = _prop(d)
+    rows = register_rows(d.session, [prop["id"]])
+    resp = page(
+        request,
+        "team/fixed_assets.html",
+        d,
+        **_base(d, "ledger"),
+        assets=rows,
+        classes=[(k, v[0]) for k, v in CLASSES.items()],
+        lives={k: v[1] for k, v in CLASSES.items()},
+        cost_total=sum((r["cost"] for r in rows if r["disposed_on"] is None), Decimal(0)),
+        carrying_total=sum((r["carrying"] for r in rows if r["disposed_on"] is None), Decimal(0)),
+        problem=problem,
+    )
+    resp.status_code = status
+    return resp
+
+
+@router.get("/fixed-assets")
+def fixed_assets(request: Request):
+    with team_door(request) as d:
+        return _assets_page(request, d)
+
+
+@router.post("/fixed-assets")
+async def register_asset(request: Request):
+    """Put an asset on the register; its cost moves out of Capital improvements (where an
+    invoice codes it) into its class's account, unless it is already there."""
+    from upp.capital import service as capital
+
+    with team_door(request) as d:
+        form = await form_of(request, d)
+        prop = _prop(d)
+        if not d.can("acct.journal", "A"):
+            raise HTTPException(403)
+        try:
+            name = need(form, "name", "asset's name", 160)
+            cls = form.get("asset_class") or ""
+            cost = money_of(form, "cost", "cost", required=True)
+            on = day_of(form, "placed_in_service", "date placed in service", required=True)
+            years = (form.get("life_years") or "").strip()
+            life = int(round(float(years) * 12)) if years else None
+            moved = form.get("moved_from") or "Capital improvements"
+            if moved not in ("Capital improvements", "already"):
+                raise Refused("Choose where the cost sits today.")
+        except (Refused, ValueError) as why:
+            return _assets_page(request, d, problem=str(why), status=422)
+        party = d.party_id
+    try:
+        capital.register(
+            request.app.state.ledger,
+            prop["id"],
+            name=name,
+            asset_class=cls,
+            cost=cost,
+            placed_in_service=on,
+            life_months=life,
+            moved_from=None if moved == "already" else moved,
+            by_party=party,
+        )
+    except capital.Refused as why:
+        with team_door(request) as d:
+            return _assets_page(request, d, problem=str(why), status=422)
+    return go("/team/ledger/fixed-assets", "asset_registered")

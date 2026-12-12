@@ -347,11 +347,13 @@ def _gather(conn, property_ids: list[uuid.UUID], *, today: date, unit_types: lis
         "JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id "
         "JOIN ledger.account acc ON acc.id = m.account_id "
         "WHERE b.entity_id = ANY(:p) AND m.day > :a AND m.day <= :b "
-        "AND acc.account_type::text = ANY(:types) GROUP BY 1, 2, 3",
+        "AND acc.account_type::text = ANY(:types) AND lower(acc.name) <> ALL(:nx) "
+        "GROUP BY 1, 2, 3",
         p=ids,
         a=year_ago,
         b=today,
         types=list(INCOME_TYPES + EXPENSE_TYPES),
+        nx=["depreciation expense", "impairment loss"],
     ):
         raw[r.entity_id]["lines"].append(r)
     for r in _q(

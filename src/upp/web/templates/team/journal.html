@@ -2,7 +2,7 @@
 {% block title %}Journal Entries{% endblock %}
 {% block main %}
 <header class="ph"><div><h1 class="serif">Journal Entries</h1><p class="facts-line">Manual entries at {{ prop.name }}, newest first. A posted entry is reversed, never edited.</p></div>
-  <div class="actions"><a class="btn small quiet" href="/team/ledger">General Ledger</a><a class="btn small quiet" href="/team/ledger/accounts">Chart Of Accounts</a>{% if me.can('acct.journal', 'A') %}<a class="btn small" href="/team/ledger/journal/new">New Journal Entry</a>{% endif %}</div></header>
+  <div class="actions"><a class="btn small quiet" href="/team/ledger">General Ledger</a><a class="btn small quiet" href="/team/ledger/accounts">Chart Of Accounts</a><a class="btn small quiet" href="/team/ledger/fixed-assets">Fixed Assets</a>{% if me.can('acct.journal', 'A') %}<a class="btn small" href="/team/ledger/journal/new">New Journal Entry</a>{% endif %}</div></header>
 {% if not rows %}
 <div class="card quiet empty-state u-mt-24px"><p class="display">No manual journal entries yet.</p></div>
 {% else %}

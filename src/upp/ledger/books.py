@@ -58,13 +58,32 @@ STANDARD_CHART: dict[str, Account.AccountType] = {
     # Treasury timing (decision 0067): early-pay discounts taken, kept below NOI; and any late
     # fee, interest or finance charge a vendor bills, coded where it shows (target: none).
     "Purchase discounts": Account.AccountType.NON_OPERATING_REVENUE,
-    "Late fees and finance charges": Account.AccountType.OTHER_EXPENSE,
+    # Renamed by decision 0083 so it is never mistaken for residents' "Late fees" revenue.
+    "Vendor late charges and interest": Account.AccountType.OTHER_EXPENSE,
     # Rent for every asset class (decision 0076): apartments and rental homes, commercial
     # suites, and seasonal stays, beside lot rent and rooms revenue above.
     "Residential rent": Account.AccountType.OPERATING_REVENUE,
     "Commercial base rent": Account.AccountType.OPERATING_REVENUE,
     "Seasonal rent": Account.AccountType.OPERATING_REVENUE,
+    # Assets and expenses in their periods (decision 0083; ASC 360, ASC 340). Land is never
+    # depreciated; the rest of the register is, straight-line, into one contra account.
+    "Land": Account.AccountType.NON_CURRENT_ASSET,
+    "Buildings and improvements": Account.AccountType.NON_CURRENT_ASSET,
+    "Furniture, fixtures and equipment": Account.AccountType.NON_CURRENT_ASSET,
+    "Accumulated depreciation": Account.AccountType.CONTRA_ASSET,
+    "Depreciation expense": Account.AccountType.OPERATING_EXPENSE,
+    "Impairment loss": Account.AccountType.OPERATING_EXPENSE,
+    "Gain or loss on disposal of assets": Account.AccountType.NON_OPERATING_REVENUE,
+    "Prepaid expenses": Account.AccountType.CURRENT_ASSET,
+    "Accrued expenses": Account.AccountType.CURRENT_LIABILITY,
+    # A count of stock bought and expensed before the platform's books: the correction of
+    # earlier periods' expense, kept apart from owners' contributions (ASC 250-10-45-23).
+    "Retained earnings adjustments": Account.AccountType.EQUITY,
 }
+
+# Excluded from net operating income, a real estate measure that is before depreciation and
+# impairment; both stay operating expenses in the GAAP income statement (decision 0083).
+NOI_EXCLUDED = ("depreciation expense", "impairment loss")
 
 
 @dataclass
@@ -186,6 +205,24 @@ def local_now(s, ledger_entity_id: int) -> datetime:
     if not zone:
         return datetime.now()
     return datetime.now(ZoneInfo(zone)).replace(tzinfo=None)
+
+
+def open_date(s, entity_id: uuid.UUID, wanted: datetime) -> datetime:
+    """`wanted` if its month is open; otherwise now, so a scheduled posting (a month's
+    depreciation, a prepaid month) for a month already closed lands in the current period
+    rather than being refused or reopening the month (decision 0083)."""
+    state = (
+        s.connection()
+        .execute(
+            text("SELECT close.month_state(:e, CAST(:d AS date))"),
+            {"e": entity_id, "d": wanted.date()},
+        )
+        .scalar()
+    )
+    if state in (None, "open"):
+        return wanted
+    now = datetime.now().replace(microsecond=0)
+    return max(now, wanted)
 
 
 def draft(

@@ -439,7 +439,13 @@ def test_a_stay_is_booked_moved_checked_in_and_out_and_another_cancelled(world):
         for c in ("101", "102")
     }
     assert team.get("/team/stays").status_code == 200
-    today = date.today()
+    # The property's own day, as the stay screens judge arrival: the server's UTC date runs
+    # a day ahead of an Eastern hotel each evening.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    zone = q(world, "SELECT time_zone FROM inventory.property_profile WHERE entity_id = :p", p=pid)
+    today = datetime.now(ZoneInfo(zone)).date() if zone else date.today()
     stay = {
         "space_id": str(room["101"]),
         "arrive": today.isoformat(),

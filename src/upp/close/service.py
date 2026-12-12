@@ -454,9 +454,13 @@ def post_adjustment(
     credit: str,
     amount: Decimal,
     narration: str,
+    reverses: bool = False,
 ) -> int:
     """A person posts a close adjustment into the soft-closed month, dated its last day.
-    Agents never post (ruling held for Ara's veto)."""
+    Agents never post (ruling held for Ara's veto). An accrual (`reverses`), such as a
+    month's utilities consumed and not yet billed, posts with its reversal on the first day
+    of the next month, so the invoice that follows is entered as usual and the expense
+    lands once, in the month it was incurred (decision 0083)."""
     amount = Decimal(amount).quantize(Decimal("0.01"))
     if amount <= 0:
         raise Refused("An adjustment is a positive amount.")
@@ -492,10 +496,25 @@ def post_adjustment(
             )
             record_context(s, t.id, "close_adjustment", property_id=r["entity_id"])
             t.post(s)
+            back = None
+            if reverses:
+                nxt = month_end(r["month"]) + timedelta(days=1)
+                rt = draft(
+                    s,
+                    JournalEntry,
+                    books[debit],
+                    [(books[credit], amount)],
+                    narration=f"Reversal: {narration.strip()}",
+                    when=datetime.combine(nxt, time(0, 30)),
+                    credited=True,
+                )
+                record_context(s, rt.id, "close_adjustment", property_id=r["entity_id"])
+                rt.post(s)
+                back = rt.id
             conn.execute(
                 text(
                     "INSERT INTO close.adjustment (entity_id, month, transaction_id, narration, "
-                    "posted_by_party) VALUES (:e, :m, :t, :n, :p)"
+                    "posted_by_party, reversal_transaction_id) VALUES (:e, :m, :t, :n, :p, :rv)"
                 ),
                 {
                     "e": r["entity_id"],
@@ -503,6 +522,7 @@ def post_adjustment(
                     "t": t.id,
                     "n": narration.strip(),
                     "p": by_party,
+                    "rv": back,
                 },
             )
             return t.id

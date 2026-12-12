@@ -17,7 +17,7 @@
   <header><h2>Add An Account</h2></header>
   <form class="pbody grid-form" method="post" action="/team/ledger/accounts">{% include "team/_csrf.html" %}
     {{ ui.input('Name', 'name', '', required=True) }}
-    {{ ui.select('Type', 'type', types, 'OPERATING_EXPENSE') }}
+    {{ ui.select('Type', 'type', types, '', blank='Choose a type', hint='Revenue, expense, asset, liability or equity: chosen, never assumed') }}
     {{ ui.submit('Add Account') }}
   </form>
 </section>
