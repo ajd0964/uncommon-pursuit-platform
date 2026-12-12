@@ -347,6 +347,11 @@ def return_payment(
             },
         ).scalar_one()
         t.post(s)
+        # Cash that came back on a lease not probable of collection was never income
+        # (decision 0084).
+        from upp.receivables.collectibility import reserve_new_charge
+
+        reserve_new_charge(s, charge_id, on)
         conn.execute(
             text("UPDATE payments.intent SET status = :k, returned_charge_id = :c WHERE id = :i"),
             {"k": kind, "c": charge_id, "i": intent_id},

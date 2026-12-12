@@ -450,6 +450,16 @@ FLASHES: dict[str, tuple[str, str]] = {
     ),
     "legal_exists": ("guidance", "This lease already has an open matter. Record its next step."),
     "legal_none": ("guidance", "There is no open matter on this lease. Record the notice first."),
+    "collect_probable": (
+        "ok",
+        "Assessed as probable of collection. Lease income held back is recognized.",
+    ),
+    "collect_not_probable": (
+        "ok",
+        "Assessed as not probable of collection. Its lease income now waits for the cash.",
+    ),
+    "written_off": ("ok", "Written off, with the reason on the record."),
+    "deposit_received": ("ok", "Security deposit received into the trust account."),
     "promise_recorded": (
         "ok",
         "Promise recorded. It shows as kept once payments reach the amount by the day promised.",

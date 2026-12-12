@@ -530,6 +530,62 @@ def post_adjustment(
     return _db(go)
 
 
+def set_credit_allowance(engine: Engine, run_id, *, by_party, allowance, basis: str) -> int | None:
+    """A person sets the month's allowance for credit losses on receivables that are not
+    lease income (ASC 326-20-30-1), with its basis. The change posts into the soft-closed
+    month as a close adjustment, dated its last day (decision 0084)."""
+    from upp.receivables.collectibility import Refused as CollectRefused
+    from upp.receivables.collectibility import record_allowance
+
+    try:
+        amount = Decimal(str(allowance)).quantize(Decimal("0.01"))
+    except (ArithmeticError, ValueError) as e:
+        raise Refused("Give the allowance as an amount.") from e
+
+    def go():
+        with unit_of_work(engine) as s:
+            conn = s.connection()
+            set_context(conn, actor=_actor(by_party))
+            r = run(conn, run_id)
+            if r["kind"] != "month":
+                raise Refused("The allowance is set for a month.")
+            if r["period_state"] != "soft_closed":
+                raise Refused(
+                    "Soft close the month first; the allowance posts to a soft-closed month."
+                )
+            end = month_end(r["month"])
+            try:
+                txn = record_allowance(
+                    s,
+                    r["entity_id"],
+                    as_of=end,
+                    allowance=amount,
+                    basis=basis,
+                    by_party=by_party,
+                    when=datetime.combine(end, time(23, 0)),
+                    subledger="close_adjustment",
+                )
+            except CollectRefused as e:
+                raise Refused(str(e)) from e
+            if txn is not None:
+                conn.execute(
+                    text(
+                        "INSERT INTO close.adjustment (entity_id, month, transaction_id, "
+                        "narration, posted_by_party) VALUES (:e, :m, :t, :n, :p)"
+                    ),
+                    {
+                        "e": r["entity_id"],
+                        "m": r["month"],
+                        "t": txn,
+                        "n": f"Allowance for credit losses set to {amount:,.2f}",
+                        "p": by_party,
+                    },
+                )
+            return txn
+
+    return _db(go)
+
+
 def _package_bytes(conn: Connection, r: dict, ts: list[dict]) -> bytes:
     sc = _scope(r)
     body = {

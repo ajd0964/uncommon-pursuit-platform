@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-VERSION = "2026-12-12.1"
+VERSION = "2026-12-12.2"
 
 
 @dataclass(frozen=True)
@@ -168,6 +168,17 @@ MONTH: tuple[Step, ...] = (
         "ASC 855-10-25-1 to 25-3 (decision 0083)",
         "Events after month end and before certification are reviewed: recognized if they "
         "confirm a condition at month end, disclosed if they arose after it",
+    ),
+    Step(
+        "M16",
+        "Review",
+        "Collectibility And Credit Losses",
+        "credit_losses",
+        7,
+        "ASC 842-30-25-12, 25-13 (lease collectibility); ASC 326-20-30-1, 35-8 (credit losses "
+        "on other receivables); decision 0084",
+        "Every lease more than 90 days behind is assessed for collectibility, and the "
+        "allowance for credit losses on other receivables is set for the month with its basis",
     ),
 )
 

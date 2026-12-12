@@ -294,3 +294,19 @@ def test_events_and_settlements_are_append_only(world):
         c.execute(text("UPDATE payments.intent_event SET amount = 1"))
     with pytest.raises(DBAPIError), world["ledger"].begin() as c:
         c.execute(text("DELETE FROM payments.settlement"))
+
+
+def test_a_chargeback_on_a_lease_not_probable_is_never_income(world):
+    """Decision 0084: cash that comes back on a lease assessed not probable of collection
+    reopens the balance with its income held back again."""
+    from upp.receivables import collectibility as col
+
+    a = household(world)
+    col.assess(world["ledger"], a, probable=False, on=DAY, why="Months behind", by_party=None)
+    r = charge_card(
+        world["ledger"], a, amount=Decimal("40.00"), token="tok_visa_4242", received_on=DAY
+    )
+    charge = return_payment(world["ledger"], r.intent_id, kind="charged_back", on=DAY)
+    assert q(
+        world, "SELECT reserved FROM ledger.charge_reserved WHERE charge_id = :c", c=charge
+    ) == (Decimal("40.00"))

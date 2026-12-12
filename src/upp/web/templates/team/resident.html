@@ -37,6 +37,7 @@
 {% if problem == 'not_waiting' %}<p class="note guidance u-mb-20px" role="alert">This lease is not waiting for a signature, so it was not sent.</p>{% endif %}
 {% if problem == 'signed' %}<p class="note guidance u-mb-20px" role="alert">Someone has already signed this version; it can no longer change.</p>{% endif %}
 {% if problem == 'no_signer' %}<p class="note guidance u-mb-20px" role="alert">This lease has no one named to sign it. Add the resident on People first.</p>{% endif %}
+{% if problem in collect_problems %}<p class="note guidance u-mb-20px" role="alert">{{ collect_problems[problem] }}</p>{% endif %}
 {% if problem == 'request' %}<p class="note guidance u-mb-20px" role="alert">Please choose what it is about, how it reached you, and write it in their words.</p>{% endif %}
 
 {% if a.status == 'pending_signature' %}
@@ -124,7 +125,7 @@
       </div>
     </section>
     {% endif %}
-    <section class="pcard">
+    <section class="pcard" id="balance">
       <header><h2>Balance</h2><span class="sp"></span><a class="link small" href="/team/residents/{{ a.id }}/statement">Statement</a></header>
       <div class="pbody">
         <p class="figure-lg">{{ a.balance|money }}</p>
@@ -138,7 +139,42 @@
         <div><dt>Last payment</dt><dd>{% if last_payment %}{{ (-last_payment.amount)|money }} · {{ last_payment.at|day('short') }}{% else %}None on the platform{% endif %}</dd></div>
         <div><dt>Each month</dt><dd>{{ monthly|money }}</dd></div>
         <div><dt>Deposit held</dt><dd>{{ deposit|money if deposit else '$0.00' }}</dd></div>
+        {% if deposit_due %}<div><dt>Deposit due</dt><dd><span class="pill attn">{{ deposit_due|money }}</span></dd></div>{% endif %}
+        {% if is_lease %}<div><dt>Collectibility</dt><dd>{% if collect and not collect.probable %}<span class="pill urgent">Not probable</span>{% else %}Probable{% endif %}{% if collect %} <span class="mini">· {{ collect.assessed_on|day('short') }}{% if collect.who %} · {{ collect.who }}{% endif %}</span>{% endif %}</dd></div>{% endif %}
+        {% if reserved %}<div><dt>Lease income held back</dt><dd>{{ reserved|money }} <span class="mini">until it is paid</span></dd></div>{% endif %}
       </dl>
+      {% if deposit_due and can_receive_deposit and a.status not in ('ended', 'cancelled') %}
+      <details class="pbody">
+        <summary class="link small">Receive the security deposit</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/deposit">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Amount received</span><input class="input num" name="amount" inputmode="decimal" value="{{ '%.2f'|format(deposit_due) }}" required><span class="hint">Held in the trust account; a liability to the resident until it is settled at move-out.</span></label>
+          <div class="field"><button class="btn small" type="submit">Receive Deposit</button></div>
+        </form>
+      </details>
+      {% endif %}
+      {% if is_lease and can_close %}
+      <details class="pbody">
+        <summary class="link small">{{ 'Assess as probable again' if collect and not collect.probable else 'Assess collectibility' }}</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/collectibility">
+          {% include "team/_csrf.html" %}
+          <input type="hidden" name="probable" value="{{ 'yes' if collect and not collect.probable else 'no' }}">
+          <p class="mini">{% if collect and not collect.probable %}The lease income held back is recognized today.{% else %}Not probable of collection: its open lease income is held back today, and each later charge waits for the cash (ASC 842-30-25-13).{% endif %}</p>
+          <label class="field"><span class="label">Why</span><input class="input" name="why" required autocomplete="off"><span class="hint">What shows it: payment history, a judgment, a move-out, a bankruptcy filing.</span></label>
+          <div class="field"><button class="btn small" type="submit">{{ 'Assess As Probable' if collect and not collect.probable else 'Assess As Not Probable' }}</button></div>
+        </form>
+      </details>
+      {% if open_charges > 0 and ((collect and not collect.probable) or a.status in ('ended', 'cancelled')) %}
+      <details class="pbody">
+        <summary class="link small">Write off the open charges</summary>
+        <form class="u-mt-10px" method="post" action="/team/residents/{{ a.id }}/write-off">
+          {% include "team/_csrf.html" %}
+          <label class="field"><span class="label">Why it cannot be collected</span><input class="input" name="why" required autocomplete="off"></label>
+          <div class="field"><button class="btn small quiet" type="submit">Write Off {{ open_charges|money }}</button></div>
+        </form>
+      </details>
+      {% endif %}
+      {% endif %}
       <div class="promise" id="promise">
         <header class="subhead"><h3>Promise to Pay</h3>{% if promise %}<span class="pill {{ promise_pill[promise.status] }}">{{ promise_words[promise.status] }}</span>{% endif %}</header>
         {% if promise %}

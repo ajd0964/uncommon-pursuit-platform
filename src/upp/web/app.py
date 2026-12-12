@@ -40,6 +40,7 @@ from upp.web import (
     team_benchmarks,
     team_calls,
     team_close,
+    team_collectibility,
     team_collections,
     team_comms,
     team_copilot,
@@ -289,6 +290,7 @@ def create_app(engine: Engine | None = None, ledger: Engine | None = None) -> Fa
     app.include_router(views.router)  # saved views on every register (decision 0078)
     app.include_router(team_legal.router)
     app.include_router(team_collections.router)
+    app.include_router(team_collectibility.router)
     app.include_router(team_comms.router)
     app.include_router(team_calls.router)
     app.include_router(team_inbox.router)

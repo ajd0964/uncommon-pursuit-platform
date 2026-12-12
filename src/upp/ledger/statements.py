@@ -35,6 +35,8 @@ from decimal import Decimal
 
 from sqlalchemy import text
 
+from upp.ledger.books import RECEIVABLE_ALLOWANCES
+
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
 
@@ -204,7 +206,9 @@ def _position(lines: list[dict]) -> dict[str, Section]:
     for (t, name), bal in sorted(other.items(), key=lambda kv: kv[0][1]):
         if not bal:
             continue
-        if t in CURRENT_ASSET_TYPES:
+        if t in CURRENT_ASSET_TYPES or name.lower() in RECEIVABLE_ALLOWANCES:
+            # An allowance against receivables is shown in current assets, as a negative
+            # line beneath what it reduces (decision 0084).
             ca.lines.append(Line(name, q(bal)))
         elif t in NONCURRENT_ASSET_TYPES:
             nca.lines.append(Line(name, q(bal)))
@@ -308,6 +312,9 @@ def build(conn, entity_ids: list[uuid.UUID], start: date, end: date) -> Statemen
         activity = _classify_flow(t, name)
         if t in EQUITY_TYPES:
             label = name
+        elif t == "CONTRA_ASSET":
+            # A contra asset grows with a credit (depreciation, an allowance): added back.
+            label = f"{'Decrease' if signed > 0 else 'Increase'} in {name.lower()}"
         elif t in CURRENT_ASSET_TYPES or t in NONCURRENT_ASSET_TYPES:
             label = f"{'Increase' if signed > 0 else 'Decrease'} in {name.lower()}"
         else:

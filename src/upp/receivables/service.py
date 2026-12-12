@@ -132,6 +132,11 @@ def _post_charge(
         tx=t.id,
     )
     t.post(s)
+    # While the lease is not probable of collection, its income waits for the cash
+    # (ASC 842-30-25-13; decision 0084).
+    from upp.receivables.collectibility import reserve_new_charge
+
+    reserve_new_charge(s, charge_id, earned_on or due_on)
     return charge_id
 
 
@@ -246,8 +251,20 @@ def assess_late_fees(engine: Engine, property_id: uuid.UUID, as_of: date) -> int
 # Payments -----------------------------------------------------------------------------------
 
 
-def _apply(s, *, source_txn, source: dict, agreement_id: uuid.UUID, amount: Decimal, ledger_id):
-    """Apply up to `amount` to the agreement's open charges, oldest first."""
+def _apply(
+    s,
+    *,
+    source_txn,
+    source: dict,
+    agreement_id: uuid.UUID,
+    amount: Decimal,
+    ledger_id,
+    on: date,
+):
+    """Apply up to `amount` to the agreement's open charges, oldest first. Cash applied to
+    a charge whose income is reserved is recognized as it arrives (decision 0084)."""
+    from upp.receivables.collectibility import release_on_cash
+
     conn = s.connection()
     open_charges = _rows(
         conn,
@@ -288,6 +305,7 @@ def _apply(s, *, source_txn, source: dict, agreement_id: uuid.UUID, amount: Deci
             )
         )
         s.flush()
+        release_on_cash(s, ch["id"], take, on)
         left -= take
     return amount - left
 
@@ -391,6 +409,7 @@ def record_payment_in(
         agreement_id=agreement_id,
         amount=amount,
         ledger_id=books.ledger_entity.id,
+        on=received_on,
     )
     return payment_id
 
@@ -624,6 +643,10 @@ def settle_deposit(
                         ),
                         {"d": deposit_id, "c": x.charge_id, "amt": x.amount, "tx": t.id},
                     )
+                    # The deposit is cash collected on the charge (decision 0084).
+                    from upp.receivables.collectibility import release_on_cash
+
+                    release_on_cash(s, x.charge_id, x.amount, settled_on)
         refund = d["amount"] - total
         lines = []
         damages = total - rent_due
