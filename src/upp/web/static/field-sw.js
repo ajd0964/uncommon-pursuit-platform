@@ -1,7 +1,7 @@
 // Field mode service worker (decision 0022). Keeps field pages and their styles on the
 // phone so a team member can keep working with no signal. Pages are fetched from the
 // network first and saved; when there is no signal the saved copy is shown.
-const CACHE = "upp-field-v1";
+const CACHE = "upp-field-v2";
 const SHELL = [
   "/field", "/field/offline", "/field/report",
   "/static/upp.css", "/static/console.css", "/static/field.css", "/static/field.js",

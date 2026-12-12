@@ -493,3 +493,25 @@ def test_the_api_serves_the_inbox_settings_and_log(world):
     # The OpenAPI document names the right the log needs.
     doc = api.get("/api/v1/openapi.json").json()
     assert "comms.notifications" in doc["paths"]["/notifications/log"]["get"]["description"]
+
+
+def test_a_co_lessee_taken_off_the_lease_is_no_longer_told(world):
+    """A lessee whose place on the lease ended (team_households) gets no more notices (O1)."""
+    from sqlalchemy.orm import Session
+
+    from upp.identity.service import create_person
+
+    agreement = world["homes"][world["residents"][0]]
+    with Session(world["plain"]) as s:
+        before = {r.party_id for r in ns.lessees(s, agreement)}
+        gone = create_person(s, "Former", "Colessee")
+        s.execute(
+            text(
+                "INSERT INTO agreement.agreement_party (agreement_id, party_id, role, valid) "
+                "VALUES (:a, :p, 'lessee', daterange(current_date - 60, current_date - 1))"
+            ),
+            {"a": agreement, "p": gone},
+        )
+        after = {r.party_id for r in ns.lessees(s, agreement)}
+        s.rollback()
+    assert before and gone not in after and after == before

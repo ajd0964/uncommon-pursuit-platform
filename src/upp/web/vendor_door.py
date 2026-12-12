@@ -172,8 +172,8 @@ async def welcome_password(request: Request, token: str):
             None,
             step="gone" if gone else "password",
             token=token,
-            problem=None if gone else "short",
-            min_password=portal.MIN_PASSWORD,
+            problem=None if gone else "refused",
+            reason=str(e),
         )
     if auth_id is None:
         return go("/sign-in", "welcome")

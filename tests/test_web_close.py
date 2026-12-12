@@ -89,7 +89,9 @@ def test_controller_closes_a_month_in_the_console(world):
             data={"csrf": token, "task_id": str(uuid.uuid4()), "note": "x"},
             follow_redirects=False,
         )
-        assert "not%20part%20of%20this%20close" in r.headers["location"], step
+        assert r.status_code == 422 and "not part of this close" in r.text, step
+    # The page's words are the platform's own; a link cannot put words in an alert (W1-17).
+    assert "Wire the funds now" not in c.get(url + "?problem=Wire%20the%20funds%20now").text
     c.post(f"{url}/soft-close", data={"csrf": token})
     assert q(world, "SELECT close.month_state(:e, '2026-11-01')", e=world["prop"]) == "soft_closed"
 

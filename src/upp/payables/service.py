@@ -40,9 +40,11 @@ Rulings held for the owner's veto (decision 0050):
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from zoneinfo import ZoneInfo
 
 from python_accounting.models import Account
 from python_accounting.transactions import JournalEntry
@@ -998,37 +1000,39 @@ def void_bill(engine: Engine, bill_id, *, why: str, by_party, today: date) -> No
         if b["posted_tx"]:
             books = use_books(s, b["property_id"])
             lines = bill_lines(conn, bill_id)
-            prepaid = {
-                (r["account_name"], r["total"]): r["amortized"]
-                for r in conn.execute(
+            spread = (
+                conn.execute(
                     text(
                         "SELECT p.account_name, p.total, (SELECT count(*) FROM "
                         "payables.prepaid_posting x WHERE x.prepaid_id = p.id) AS amortized "
                         "FROM payables.prepaid p WHERE p.bill_id = :b"
                     ),
                     {"b": bill_id},
-                ).mappings()
-            }
-            if any(prepaid.values()):
+                )
+                .mappings()
+                .all()
+            )
+            if any(r["amortized"] for r in spread):
                 raise Refused(
                     "Part of this invoice's prepaid service is already expensed: ask the "
                     "vendor for a credit memo rather than voiding it."
                 )
+            # Each prepaid row came from one line; lines carry no service dates, so a prepaid
+            # row is matched to one line of the same account and amount, never to two.
+            unmatched = Counter((r["account_name"], r["total"]) for r in spread)
+            reversal = []
+            for ln in lines:
+                key = (ln["account_name"], ln["amount"])
+                if unmatched[key]:
+                    unmatched[key] -= 1
+                    reversal.append((books[PREPAID], ln["amount"]))
+                else:
+                    reversal.append((books[ln["account_name"]], ln["amount"]))
             t = draft(
                 s,
                 JournalEntry,
                 books[PAYABLE],
-                [
-                    (
-                        books[
-                            PREPAID
-                            if (ln["account_name"], ln["amount"]) in prepaid
-                            else ln["account_name"]
-                        ],
-                        ln["amount"],
-                    )
-                    for ln in lines
-                ],
+                reversal,
                 narration=f"Invoice {b['number']} from {b['vendor_name']} voided",
                 when=_noon(today),
                 credited=False,
@@ -1406,7 +1410,7 @@ def issue_payment(
                 books[PAYABLE],
                 lines,
                 narration=f"Payment to {p['vendor_name']}: {p['invoices']}",
-                when=now.replace(tzinfo=None),
+                when=_at_property(conn, r["property_id"], now),
                 credited=False,
             )
             record_context(
@@ -1471,6 +1475,19 @@ def _funding_account(s, conn, property_id) -> Account:
     return s.get(Account, ledger_account)
 
 
+def _at_property(conn: Connection, property_id, moment: datetime) -> datetime:
+    """A moment as the property's wall clock, naive (as the ledger stores dates). Payments are
+    timed in UTC; the books and the people who mark them paid read the property's day, so an
+    evening payment on the last day of a month belongs to that month."""
+    zone = conn.execute(
+        text("SELECT time_zone FROM inventory.property_profile WHERE entity_id = :p"),
+        {"p": property_id},
+    ).scalar()
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(ZoneInfo(zone or "UTC")).replace(tzinfo=None)
+
+
 def mark_paid(engine: Engine, run_id, *, on: date, by_party=None) -> int:
     """Stage 7. The bank or network took the money: in transit debited, the funding account
     credited, in one posting for the run, as it appears on the bank statement; every invoice
@@ -1481,7 +1498,7 @@ def mark_paid(engine: Engine, run_id, *, on: date, by_party=None) -> int:
         r = run(conn, run_id)
         if r["status"] != "issued":
             raise Refused("Only an issued payment can be marked paid.")
-        if on < r["issued_at"].date():
+        if on < _at_property(conn, r["property_id"], r["issued_at"]).date():
             raise Refused("A payment is paid on or after the day it was issued.")
         total = conn.execute(
             text(

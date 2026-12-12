@@ -345,9 +345,9 @@ async def approve(request: Request, bill_id: uuid.UUID):
     return await _act(request, bill_id, step)
 
 
-def _day(raw: str | None):
-    from datetime import date
-
+def _service_day(raw: str | None):
+    """A service period date on an entered line: blank is no date, anything else must be a
+    day. Refused, not None, so a mistyped date is not silently dropped from the line."""
     raw = (raw or "").strip()
     if not raw:
         return None
@@ -370,8 +370,8 @@ async def enter(request: Request, bill_id: uuid.UUID):
                         account,
                         amount,
                         (form.get(f"desc_{i}") or "").strip() or None,
-                        service_from=_day(form.get(f"from_{i}")),
-                        service_to=_day(form.get(f"to_{i}")),
+                        service_from=_service_day(form.get(f"from_{i}")),
+                        service_to=_service_day(form.get(f"to_{i}")),
                     )
                 )
         ap.enter_invoice(_ledger(request), bill_id, lines=lines, by_party=who["party"])

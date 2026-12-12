@@ -257,3 +257,15 @@ def test_treasury_settings_terms_and_the_payment_calendar(world):
     assert "No card program is connected" in page
     home = ctl.get("/team/payables").text
     assert "Vendor Late Charges And Interest" in home and "Early-Pay Discounts Taken" in home
+
+
+def test_a_mistyped_date_is_refused_on_the_page_not_a_server_error(world):
+    """team_payables defined `_day` twice; the second raised outside any handler (W2)."""
+    pm = signed_in(world)
+    page = pm.get("/team/payables").text
+    r = pm.post(
+        "/team/payables/invoices",
+        data={"csrf": csrf(page), "vendor_id": "x", "bill_date": "12/01/2026", "amount": "5"},
+    )
+    assert r.status_code == 200
+    assert pm.get("/team/payables/requests?pay_on=soon").status_code == 200

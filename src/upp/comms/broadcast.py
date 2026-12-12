@@ -31,6 +31,7 @@ SELECT a.id AS agreement_id, ap.party_id, sp.code AS site, sp.parent_id AS stree
                   WHERE j.agreement_id = a.id AND j.account_type = 'RECEIVABLE'), 0) AS balance
   FROM agreement.agreement a
   JOIN agreement.agreement_party ap ON ap.agreement_id = a.id AND ap.role = 'lessee'
+       AND (upper_inf(ap.valid) OR upper(ap.valid) > current_date)
   LEFT JOIN LATERAL (SELECT s.code, s.parent_id FROM agreement.agreement_space x
                        JOIN inventory.space s ON s.id = x.space_id
                       WHERE x.agreement_id = a.id ORDER BY s.code LIMIT 1) sp ON true

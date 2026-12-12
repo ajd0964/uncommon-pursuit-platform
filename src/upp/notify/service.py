@@ -441,7 +441,8 @@ def lessees(s: Session, agreement_id) -> list[Recipient]:
     rows = s.execute(
         text(
             "SELECT party_id FROM agreement.agreement_party WHERE agreement_id = :a "
-            "AND role = 'lessee' ORDER BY id"
+            "AND role = 'lessee' AND (upper_inf(valid) OR upper(valid) > current_date) "
+            "ORDER BY id"
         ),
         {"a": agreement_id},
     ).scalars()

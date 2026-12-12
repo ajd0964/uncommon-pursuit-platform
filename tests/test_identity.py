@@ -125,6 +125,15 @@ def test_latest_consent_wins_and_a_channel_less_withdrawal_covers_every_channel(
     assert not has_consent(session, p, "marketing", "sms")
     record_consent(session, p, "marketing", granted=False, evidence="phone call: stop all")
     assert not has_consent(session, p, "marketing", "email")
+    # Every sender asks comms.may_reach; it reads the stop-all row the same way (O3).
+    for channel in ("email", "sms", "voice"):
+        assert not q(
+            session, "SELECT comms.may_reach(:p, 'marketing', :c)", p=p, c=channel
+        ).scalar()
+    assert q(session, "SELECT comms.may_reach(:p, 'account', 'email')", p=p).scalar()
+    record_consent(session, p, "marketing", granted=True, channel="sms", evidence="texted START")
+    assert q(session, "SELECT comms.may_reach(:p, 'marketing', 'sms')", p=p).scalar()
+    assert not q(session, "SELECT comms.may_reach(:p, 'marketing', 'email')", p=p).scalar()
 
 
 def test_consent_is_append_only(session):

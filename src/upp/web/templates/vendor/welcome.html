@@ -14,7 +14,7 @@
     {% elif step == 'password' %}
     <form method="post" action="/welcome/{{ token }}" class="stack-lg" novalidate>
       <div><h2>Choose A Password</h2>{% if login %}<p class="muted u-mt-6px">You will sign in as {{ login }}.</p>{% endif %}</div>
-      {% if problem == 'match' %}<p class="note guidance" role="alert">The two passwords do not match.</p>{% elif problem == 'short' %}<p class="note guidance" role="alert">Use at least {{ min_password or 12 }} characters.</p>{% endif %}
+      {% if problem == 'match' %}<p class="note guidance" role="alert">The two passwords do not match.</p>{% elif problem == 'refused' %}<p class="note guidance" role="alert">{{ reason }}</p>{% endif %}
       <div>
         <label class="field"><span class="label">Password</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="12" required autofocus></label>
         <label class="field"><span class="label">Password again</span><input class="input" type="password" name="password_again" autocomplete="new-password" minlength="12" required></label>

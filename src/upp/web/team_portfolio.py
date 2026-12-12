@@ -30,10 +30,11 @@ router = APIRouter(prefix="/team")
 
 ZERO = Decimal(0)
 # What counts as a unit, in each asset class's own words: a home site, an apartment, a
-# suite, a room. A home placed on a lot is an asset on the unit, not a unit.
+# suite, a room, a rental home. A home placed on a lot is an asset on the unit, not a unit.
 UNIT_TYPES = [
     "lot",
     "apartment",
+    "home",
     "retail_suite",
     "office_suite",
     "rv_site",
