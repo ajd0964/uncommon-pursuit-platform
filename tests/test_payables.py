@@ -716,3 +716,49 @@ def ap_service(year):
     from psycopg.types.range import Range
 
     return Range(date(year, 1, 1), date(year + 1, 1, 1), "[)")
+
+
+# Slop review defects (2026-12-12) ---------------------------------------------------------
+
+
+def test_voiding_reverses_one_prepaid_line_not_every_line_of_the_same_amount(world):
+    """Two equal lines on one account, one spread as a prepaid and one not: the void credits
+    Prepaid expenses once and the expense once, as the entry debited them (C2)."""
+    b = invoice(world, "Demo Electric LLC", amount="200.00")
+    ap.approve_invoice(world["ledger"], b, by_party=world["ben"], is_principal=True, today=DAY)
+    prepaid0 = account_balance(world, "Prepaid expenses")
+    expense0 = account_balance(world, "Insurance expense")
+    ap.enter_invoice(
+        world["ledger"],
+        b,
+        lines=[
+            ap.Line(
+                "Insurance expense",
+                Decimal("100.00"),
+                "Policy year 2028",
+                service_from=date(2028, 1, 1),
+                service_to=date(2028, 12, 31),
+            ),
+            ap.Line("Insurance expense", Decimal("100.00"), "Endorsement fee"),
+        ],  # fmt: skip
+        by_party=world["cyd"],
+    )
+    assert account_balance(world, "Prepaid expenses") - prepaid0 == Decimal("100.00")
+    assert account_balance(world, "Insurance expense") - expense0 == Decimal("100.00")
+    ap.void_bill(world["ledger"], b, why="Billed twice", by_party=world["ben"], today=DAY)
+    assert account_balance(world, "Prepaid expenses") == prepaid0
+    assert account_balance(world, "Insurance expense") == expense0
+
+
+def test_a_payment_is_dated_by_the_propertys_day_not_utc(world):
+    """3 AM UTC on February 1 is still January 31 at a property in Michigan (C1)."""
+    zone = q(world, "SELECT time_zone FROM inventory.property_profile WHERE entity_id = :p",
+             p=world["prop"])  # fmt: skip
+    from zoneinfo import ZoneInfo
+
+    moment = datetime(2027, 2, 1, 3, 0, tzinfo=UTC)
+    with world["ledger"].connect() as c:
+        local = ap._at_property(c, world["prop"], moment)
+    assert local == moment.astimezone(ZoneInfo(zone)).replace(tzinfo=None)
+    if zone.startswith("America/"):
+        assert local.date() == date(2027, 1, 31)

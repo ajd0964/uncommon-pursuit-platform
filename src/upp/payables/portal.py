@@ -27,7 +27,6 @@ from upp.identity.service import create_person, enroll_totp, grant_role
 from upp.payables import service as ap
 
 INVITATION_DAYS = 7
-MIN_PASSWORD = 12
 
 # The ACH credit authorization the vendor agrees to, word for word. A change of wording is a
 # new version; each agreement keeps the words it was given.
@@ -228,8 +227,9 @@ def set_password(s: Session, token: str, password: str, now: datetime):
     inv = invitation(s, token, now)
     if inv is None:
         raise Refused("This link has expired or was already used.")
-    if len(password or "") < MIN_PASSWORD:
-        raise Refused(f"Use a password of at least {MIN_PASSWORD} characters.")
+    problems = secrets.password_problems(password or "", login=inv["login"] or "")
+    if problems:
+        raise Refused(" ".join(problems))
     s.execute(
         text("UPDATE identity.user_account SET password_hash = :h WHERE id = :a"),
         {"h": secrets.hash_password(password), "a": inv["user_account_id"]},

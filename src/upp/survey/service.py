@@ -452,6 +452,7 @@ LESSEES = """
 SELECT a.id AS agreement_id, ap.party_id, coalesce(p.preferred_name, p.given_name) AS given
   FROM agreement.agreement a
   JOIN agreement.agreement_party ap ON ap.agreement_id = a.id AND ap.role = 'lessee'
+       AND (upper_inf(ap.valid) OR upper(ap.valid) > current_date)
   JOIN identity.party p ON p.id = ap.party_id
  WHERE a.property_id = :p AND a.status NOT IN ('ended', 'cancelled')
    AND EXISTS (SELECT 1 FROM agreement.agreement_space x WHERE x.agreement_id = a.id)

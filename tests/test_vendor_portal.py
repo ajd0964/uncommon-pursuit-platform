@@ -267,7 +267,12 @@ def test_invitation_sets_a_password_and_an_authenticator_once(world):
     c = client(world)
     assert "Choose A Password" in c.get(f"/welcome/{token}").text
     short = c.post(f"/welcome/{token}", data={"password": "short", "password_again": "short"})
-    assert "at least 12" in short.text
+    assert "at least 15" in short.text
+    # The platform policy (decision 0062), not a weaker one for invited people (O4).
+    twelve = c.post(
+        f"/welcome/{token}", data={"password": "thirteen chr", "password_again": "thirteen chr"}
+    )
+    assert "at least 15" in twelve.text
     step = c.post(
         f"/welcome/{token}",
         data={"password": "plumbing passphrase", "password_again": "plumbing passphrase"},

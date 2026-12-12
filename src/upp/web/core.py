@@ -367,6 +367,7 @@ def go(url: str, done: str | None = None) -> RedirectResponse:
 # words in the platform's mouth.
 FLASHES: dict[str, tuple[str, str]] = {
     "language_saved": ("ok", "Your language is saved."),
+    "reach_saved": ("ok", "Saved. We will reach you the way you chose."),
     "sent": ("ok", "The lease is on its way. They can sign it from their phone."),
     "sent_all": ("ok", "Every waiting lease is on its way to its residents."),
     "called": ("ok", "Noted. The call is on the record."),

@@ -140,6 +140,12 @@ async def open_close(request: Request):
 
 @router.get("/{run_id}")
 def close_run(request: Request, run_id: uuid.UUID):
+    return _run_page(request, run_id)
+
+
+def _run_page(request: Request, run_id: uuid.UUID, problem: str | None = None):
+    """The close run page; a refused step re-renders it with the reason (status 422), so the
+    words shown are always the platform's own and never read from the link."""
     with team_door(request) as d:
         r = _run_or_404(d, run_id)
         conn = d.session.connection()
@@ -161,7 +167,7 @@ def close_run(request: Request, run_id: uuid.UUID):
         }
         done = sum(1 for t in ts if t["state"] in ("signed_off", "not_applicable"))
         chart = sorted(STANDARD_CHART)
-        return page(
+        response = page(
             request,
             "team/close_run.html",
             d,
@@ -184,8 +190,11 @@ def close_run(request: Request, run_id: uuid.UUID):
             period_words=close.PERIOD_WORDS,
             chart=chart,
             principal=_is_principal(d),
-            problem=request.query_params.get("problem"),
+            problem=problem,
         )
+        if problem:
+            response.status_code = 422
+        return response
 
 
 async def _act(request: Request, run_id: uuid.UUID, feature: str, right: str, step):
@@ -203,9 +212,7 @@ async def _act(request: Request, run_id: uuid.UUID, feature: str, right: str, st
     try:
         done = step(form, who)
     except close.Refused as e:
-        from urllib.parse import quote
-
-        return go(back + "?problem=" + quote(str(e)[:240]))
+        return _run_page(request, run_id, problem=str(e))
     return go(back, done)
 
 

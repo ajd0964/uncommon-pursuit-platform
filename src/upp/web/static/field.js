@@ -64,7 +64,8 @@
       for (const item of await all()) {
         let res;
         try { res = await send(item); } catch { break; }  // still no signal
-        if (res.redirected && new URL(res.url).pathname === "/") {
+        // A signed-out request is sent to the sign-in page; keep the queue until it can be recorded.
+        if (res.redirected && ["/", "/sign-in"].includes(new URL(res.url).pathname)) {
           await status("sign in to send them"); flushing = false; return;
         }
         if (res.status === 403) { await status("sign in again to send them"); flushing = false; return; }
