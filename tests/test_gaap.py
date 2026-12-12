@@ -132,3 +132,100 @@ def test_nights_post_in_the_month_they_are_stayed(kb):  # noqa: F811
     )
     assert rooms(jan) == D("300.00")
     assert rooms(feb) == D("300.00")
+
+
+# Assets and expenses in their periods (decision 0083) ----------------------------------------
+
+
+def test_an_asset_depreciates_monthly_from_the_month_after_service(kb):  # noqa: F811
+    from upp.capital import service as capital
+
+    eng, ids = kb
+    aid = capital.register(
+        eng,
+        ids["property"],
+        name="Clubhouse roof",
+        asset_class="building_improvement",
+        cost=D("12000.00"),
+        placed_in_service=date(2027, 1, 15),
+        life_months=120,
+    )
+    with eng.connect() as c:
+        assert [u["month"] for u in capital.unposted(c, ids["property"], date(2027, 3, 31))] == [
+            date(2027, 2, 1)
+        ]
+    assert capital.depreciate(eng, ids["property"], date(2027, 3, 31)) == 2
+    assert capital.depreciate(eng, ids["property"], date(2027, 3, 31)) == 0
+    with eng.connect() as c:
+        assert capital.carrying(c, aid).amount == D("11800.00")
+    st = _st(eng, ids, date(2027, 3, 1), date(2027, 3, 31))
+    nca = _names(st.noncurrent_assets)
+    assert nca["Buildings And Improvements"] == D("12000.00")
+    assert nca["Accumulated Depreciation"] == D("-200.00")
+    assert _names(st.current_assets).get("Capital Improvements") is None
+    opex = {x.name: x.amount for x in st.income["period"]["operating_expense"]}
+    assert opex["Depreciation Expense"] == D("100.00")
+    assert st.balances and st.cash_flows_tie
+
+
+def test_land_is_never_depreciated(kb):  # noqa: F811
+    import pytest
+
+    from upp.capital import service as capital
+
+    eng, ids = kb
+    with pytest.raises(capital.Refused, match="Land is not depreciated"):
+        capital.register(
+            eng,
+            ids["property"],
+            name="North parcel",
+            asset_class="land",
+            cost=D("50000.00"),
+            placed_in_service=date(2027, 1, 1),
+            life_months=360,
+        )
+    capital.register(
+        eng,
+        ids["property"],
+        name="North parcel",
+        asset_class="land",
+        cost=D("50000.00"),
+        placed_in_service=date(2027, 1, 1),
+        moved_from=None,
+    )
+    assert capital.depreciate(eng, ids["property"], date(2027, 12, 31)) == 0
+
+
+def test_impairment_then_disposal_at_a_gain(kb):  # noqa: F811
+    from upp.capital import service as capital
+
+    eng, ids = kb
+    aid = capital.register(
+        eng,
+        ids["property"],
+        name="Grounds mower",
+        asset_class="equipment",
+        cost=D("6000.00"),
+        placed_in_service=date(2027, 1, 10),
+        life_months=60,
+    )
+    capital.depreciate(eng, ids["property"], date(2027, 2, 28))  # February: 100.00
+    capital.impair(
+        eng, aid, fair_value=D("3540.00"), on=date(2027, 3, 1), why="Engine failure; dealer quote"
+    )
+    with eng.connect() as c:
+        assert capital.carrying(c, aid).amount == D("3540.00")
+    capital.depreciate(eng, ids["property"], date(2027, 3, 31))
+    with eng.connect() as c:
+        # The rest over the 59 months left: 3540 / 59 = 60.00.
+        assert capital.carrying(c, aid).amount == D("3480.00")
+    gain = capital.dispose(
+        eng, aid, on=date(2027, 4, 5), proceeds=D("3600.00"), bank_account="Operating Bank"
+    )
+    assert gain == D("120.00")
+    st = _st(eng, ids, date(2027, 4, 1), date(2027, 4, 30))
+    assert st.balances and st.cash_flows_tie
+    assert {x.name: x.amount for x in st.income["period"]["other_income"]}[
+        "Gain Or Loss On Disposal Of Assets"
+    ] == D("120.00")
+    assert _names(st.noncurrent_assets).get("Accumulated Depreciation") is None

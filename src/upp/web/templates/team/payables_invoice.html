@@ -44,14 +44,16 @@
       {% else %}
       <form class="pbody" method="post" action="/team/payables/invoices/{{ b.id }}/enter">
         {% include "team/_csrf.html" %}
-        <table class="t"><thead><tr><th>Account</th><th>Description</th><th class="r">Amount</th></tr></thead><tbody>
+        <table class="t"><thead><tr><th>Account</th><th>Description</th><th>Service From</th><th>Service To</th><th class="r">Amount</th></tr></thead><tbody>
         {% for i in range(1, 5) %}
           <tr><td><select class="select" name="account_{{ i }}">{% for a in coding %}<option {% if loop.first and i == 1 %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></td>
             <td><input class="input" name="desc_{{ i }}" autocomplete="off" {% if i == 1 %}value="{{ b.memo or '' }}"{% endif %}></td>
+            <td><input class="input" type="date" name="from_{{ i }}"></td>
+            <td><input class="input" type="date" name="to_{{ i }}"></td>
             <td class="r"><input class="input" name="amount_{{ i }}" inputmode="decimal" {% if i == 1 %}value="{{ b.amount }}"{% endif %} placeholder="0.00"></td></tr>
         {% endfor %}
         </tbody></table>
-        <p class="u-mt-12px"><button class="btn small" type="submit">Enter Invoice</button> <span class="hint">The lines must come to {{ b.amount|money }}.</span></p>
+        <p class="u-mt-12px"><button class="btn small" type="submit">Enter Invoice</button> <span class="hint">The lines must come to {{ b.amount|money }}. A service running into a later month (a year's insurance) is a prepaid expense, expensed month by month.</span></p>
       </form>
       {% endif %}
     </section>
@@ -60,7 +62,7 @@
     {% if lines %}
     <section class="pcard">
       <header><h2>Coding</h2><span class="mini">As entered</span></header>
-      <table class="t"><thead><tr><th>Account</th><th>Description</th><th class="r">Amount</th></tr></thead><tbody>
+      <table class="t"><thead><tr><th>Account</th><th>Description</th><th>Service From</th><th>Service To</th><th class="r">Amount</th></tr></thead><tbody>
       {% for ln in lines %}<tr><td>{{ ln.account_name }}</td><td class="wrap">{{ ln.description or '' }}</td><td class="r num">{{ ln.amount|money }}</td></tr>{% endfor %}
       </tbody></table>
     </section>

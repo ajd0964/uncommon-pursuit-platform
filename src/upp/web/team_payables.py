@@ -345,6 +345,18 @@ async def approve(request: Request, bill_id: uuid.UUID):
     return await _act(request, bill_id, step)
 
 
+def _day(raw: str | None):
+    from datetime import date
+
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as e:
+        raise ap.Refused("A service date is a day, such as 2027-01-01.") from e
+
+
 @router.post("/invoices/{bill_id}/enter")
 async def enter(request: Request, bill_id: uuid.UUID):
     def step(form, who):
@@ -354,7 +366,13 @@ async def enter(request: Request, bill_id: uuid.UUID):
             account = form.get(f"account_{i}", "")
             if amount:
                 lines.append(
-                    ap.Line(account, amount, (form.get(f"desc_{i}") or "").strip() or None)
+                    ap.Line(
+                        account,
+                        amount,
+                        (form.get(f"desc_{i}") or "").strip() or None,
+                        service_from=_day(form.get(f"from_{i}")),
+                        service_to=_day(form.get(f"to_{i}")),
+                    )
                 )
         ap.enter_invoice(_ledger(request), bill_id, lines=lines, by_party=who["party"])
         return "ap_entered"

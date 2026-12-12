@@ -42,6 +42,7 @@ FLASHES.update(
         "close_explained": ("ok", "Explanation recorded."),
         "close_soft": ("ok", "Month soft closed. Only close adjustments post to it now."),
         "close_adjusted": ("ok", "Close adjustment posted and listed for review."),
+        "close_schedules": ("ok", "Depreciation and prepaid expense posted through month end."),
         "close_certified": ("ok", "Certified. The month is locked and the package is filed."),
         "close_year": ("ok", "Year certified. The fiscal year is closed in the ledger."),
         "close_reopened": ("ok", "Reopened. The agents prepare their tasks again."),
@@ -331,8 +332,29 @@ async def adjust(request: Request, run_id: uuid.UUID):
             credit=form["credit"],
             amount=amount,
             narration=form.get("narration", ""),
+            reverses=form.get("reverses") == "1",
         )
         return "close_adjusted"
+
+    return await _act(request, run_id, "acct.close", "E", step)
+
+
+@router.post("/{run_id}/schedules")
+async def schedules(request: Request, run_id: uuid.UUID):
+    """A person posts the month's depreciation and prepaid expense (decision 0083)."""
+
+    def step(form, who):
+        from upp.capital.service import depreciate
+        from upp.close.procedure import month_end
+        from upp.payables.service import amortize
+
+        r = who["run"]
+        if r["kind"] != "month":
+            raise close.Refused("Depreciation and prepaids post by month.")
+        end = month_end(r["month"])
+        depreciate(_ledger(request), r["entity_id"], end)
+        amortize(_ledger(request), r["entity_id"], end)
+        return "close_schedules"
 
     return await _act(request, run_id, "acct.close", "E", step)
 

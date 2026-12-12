@@ -1,0 +1,43 @@
+{% extends "team/base.html" %}
+{% import "team/_entry.html" as ui %}
+{% block title %}Fixed Assets{% endblock %}
+{% block main %}
+{{ ui.crumbs([('/team/ledger', 'General Ledger'), (None, 'Fixed Assets')]) }}
+<header class="ph">
+  <div>
+    <p class="eyebrow">{{ prop.name }} · General Ledger</p>
+    <h1 class="serif">Fixed Assets</h1>
+    <p class="facts-line"><span>{{ assets|length }} assets</span><span>Cost <b>{{ cost_total|money }}</b></span><span>Carrying <b>{{ carrying_total|money }}</b></span><span>Straight-line, monthly, from the month after it is placed in service. Land is never depreciated.</span></p>
+  </div>
+  <p class="actions no-print"><a class="btn small quiet" href="/team/ledger/accounts">Chart Of Accounts</a></p>
+</header>
+{{ ui.problem_note(problem) }}
+{% if me.can('acct.journal', 'A') %}
+<section class="pcard">
+  <header><h2>Register An Asset</h2><span class="mini">Its cost moves from Capital Improvements into its class's account</span></header>
+  <form class="pbody grid-form" method="post" action="/team/ledger/fixed-assets">{% include "team/_csrf.html" %}
+    {{ ui.input('Name', 'name', '', required=True) }}
+    {{ ui.select('Class', 'asset_class', classes, '', blank='Choose a class') }}
+    {{ ui.input('Cost', 'cost', '', required=True) }}
+    {{ ui.input('Placed In Service', 'placed_in_service', '', type='date', required=True) }}
+    {{ ui.input('Useful Life In Years', 'life_years', '', hint='Leave blank for the class default: building 40, improvements 15, equipment 10, furniture 7, vehicles 5, computers 3') }}
+    {{ ui.select('Cost Sits In', 'moved_from', [('Capital improvements', 'Capital Improvements (coded on an invoice)'), ('already', "The class's own account (an opening balance)")], 'Capital improvements') }}
+    {{ ui.submit('Register Asset') }}
+  </form>
+</section>
+{% endif %}
+<section class="pcard">
+  <div class="pbody">
+  <table class="table sortable">
+    <thead><tr><th data-sort="text">Asset</th><th data-sort="text">Class</th><th data-sort="text">In Service</th><th class="r" data-sort="num">Life</th><th class="r" data-sort="num">Cost</th><th class="r" data-sort="num">Accumulated</th><th class="r" data-sort="num">Carrying</th><th data-sort="text">Disposed</th></tr></thead>
+    <tbody>
+    {% for a in assets %}
+    <tr><td>{{ a.name }}</td><td>{{ a.class_words }}</td><td>{{ a.placed_in_service|day('short') }}</td><td class="r num">{% if a.life_months %}{{ (a.life_months / 12)|round(1) }} yrs{% else %}Not depreciated{% endif %}</td><td class="r num">{{ a.cost|money }}</td><td class="r num">{{ a.accumulated|money }}</td><td class="r num">{{ a.carrying|money }}</td><td>{% if a.disposed_on %}{{ a.disposed_on|day('short') }}{% endif %}</td></tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">No assets yet. Register one above, or code an invoice line to Capital Improvements and register it here.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

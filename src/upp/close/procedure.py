@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-VERSION = "2026-12-11.1"
+VERSION = "2026-12-12.1"
 
 
 @dataclass(frozen=True)
@@ -139,6 +139,36 @@ MONTH: tuple[Step, ...] = (
         "(financial statements kept permanently)",
         "Trial balance, statements and scorecard figures are assembled",
     ),
+    Step(
+        "M13",
+        "Cutoff",
+        "Depreciation And Prepaids",
+        "schedules",
+        2,
+        "ASC 360-10-35-4 (depreciation); ASC 340-10 (prepaid expense); decision 0083",
+        "Every asset in service is depreciated and every prepaid month expensed through month end",
+    ),
+    Step(
+        "M14",
+        "Review",
+        "Accrued Expenses",
+        "accruals",
+        7,
+        "Accrual basis: expense in the month incurred (decision 0083); close adjustment with "
+        "reversal",
+        "Every service consumed in the month and not yet billed (utilities, contract "
+        "services) is accrued, or a person records that none is owed",
+    ),
+    Step(
+        "M15",
+        "Review",
+        "Subsequent Events",
+        "subsequent",
+        9,
+        "ASC 855-10-25-1 to 25-3 (decision 0083)",
+        "Events after month end and before certification are reviewed: recognized if they "
+        "confirm a condition at month end, disclosed if they arose after it",
+    ),
 )
 
 YEAR: tuple[Step, ...] = (
@@ -196,6 +226,17 @@ YEAR: tuple[Step, ...] = (
         20,
         "D02 v157 §25 (year-end investor reporting); D17 v94 §14 (kept permanently)",
         "The year's trial balance and statements are assembled",
+    ),
+    Step(
+        "Y07",
+        "Review",
+        "Impairment And Obsolescence",
+        "impairment",
+        17,
+        "ASC 360-10-35-21 (impairment indicators); ASC 330-10-35-1B (inventory at the lower "
+        "of cost and net realizable value); decision 0083",
+        "Every asset is reviewed for impairment indicators and slow or obsolete parts are "
+        "written down by count adjustment",
     ),
 )
 

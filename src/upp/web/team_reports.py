@@ -18,6 +18,7 @@ from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from upp.ledger.books import NOI_EXCLUDED
 from upp.web.core import SCOPE_COOKIE, Door, page
 from upp.web.team import RESIDENTS_SQL, SERVICE_SQL, STATUS_WORDS, _base, team_door
 from upp.web.team_detail import AGE_BUCKETS, EXPENSE_TYPES, INCOME_TYPES, aging
@@ -113,11 +114,13 @@ def operating_statement_12(d: Door, scope: dict, month: date) -> dict:
         "JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id "
         "JOIN ledger.account acc ON acc.id = m.account_id "
         "WHERE b.entity_id = ANY(:p) AND m.day >= :a AND m.day < :b "
-        "AND acc.account_type::text = ANY(:types) GROUP BY 1, 2, 3",
+        "AND acc.account_type::text = ANY(:types) AND lower(acc.name) <> ALL(:nx) "
+        "GROUP BY 1, 2, 3",
         p=d.team_properties,
         a=first,
         b=end,
         types=list(INCOME_TYPES + EXPENSE_TYPES),
+        nx=list(NOI_EXCLUDED),
     )
     accounts: dict[tuple[str, str], dict[date, Decimal]] = {}
     for r in data:

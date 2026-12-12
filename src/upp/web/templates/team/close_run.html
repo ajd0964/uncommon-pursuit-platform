@@ -126,6 +126,16 @@
 </section>
 {% endfor %}
 
+{% if r.kind == 'month' and r.period_state == 'open' and r.state != 'certified' and me.can('acct.close', 'E') %}
+<section class="pcard" id="schedules">
+  <header><h2>Depreciation And Prepaids</h2><span class="mini">Before the soft close: every asset in service depreciated and every prepaid month expensed through {{ end|day('short') }}</span></header>
+  <form class="pbody" method="post" action="/team/close/{{ r.id }}/schedules">
+    {% include "team/_csrf.html" %}
+    <button class="btn small" type="submit">Post Depreciation And Prepaids</button>
+  </form>
+</section>
+{% endif %}
+
 {% if r.kind == 'month' and r.period_state == 'soft_closed' and r.state != 'certified' and me.can('acct.close', 'E') %}
 <section class="pcard" id="adjust">
   <header><h2>Close Adjustment</h2><span class="mini">Posted by a person, dated {{ end|day('short') }}; agents never post</span></header>
@@ -135,6 +145,7 @@
     <label class="field"><span class="label">Credit</span><select class="select" name="credit" required>{% for a in chart %}<option>{{ a }}</option>{% endfor %}</select></label>
     <label class="field"><span class="label">Amount</span><input class="input" name="amount" inputmode="decimal" required placeholder="0.00"></label>
     <label class="field span"><span class="label">What it is for</span><input class="input" name="narration" required></label>
+    <label class="check span"><input type="checkbox" name="reverses" value="1"> An accrual: reverse it on the first day of next month, so the invoice that follows is entered as usual</label>
     <div class="field span"><button class="btn small" type="submit">Post Adjustment</button><span class="hint">Listed in M09 for review before the month is certified.</span></div>
   </form>
 </section>

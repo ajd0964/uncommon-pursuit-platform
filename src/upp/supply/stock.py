@@ -4,7 +4,8 @@ Stock is kept by stockroom and part, at the weighted average cost of what is on 
 change is one append-only movement. A movement that changes the books posts in the same
 database transaction, through the ledger's unit of work:
 
-- opening count: Dr Parts and supplies inventory, Cr Owner equity;
+- opening count: Dr Parts and supplies inventory, Cr Retained earnings adjustments
+  (decision 0083);
 - issue to a service request: Dr Repairs and maintenance, Cr Parts and supplies inventory;
 - return from a request: the reverse, at the cost it left at;
 - count adjustment: Parts and supplies inventory against Inventory adjustments;
@@ -14,8 +15,9 @@ Receipts arrive with purchase orders (the next decision).
 
 Rulings held for the owner's veto (decision 0046):
 - Weighted average cost per stockroom and part.
-- The opening count is credited to owner equity, since stock bought before the platform was
-  expensed in books the platform does not hold.
+- The opening count is credited to retained earnings adjustments (decision 0083, replacing
+  owner equity): stock bought before the platform was expensed in earlier periods, so
+  finding it corrects those periods' earnings; it is not a contribution by the owners.
 - A part issued to a request that names a piece of equipment is costed to that piece.
 - A reorder suggestion fills the bin back to its maximum.
 """
@@ -287,7 +289,7 @@ def _post(
 ) -> int:
     books = use_books(s, property_id)
     for label in (credit, debit):
-        if label in (INVENTORY, EXPENSE, ADJUST):
+        if label in (INVENTORY, EXPENSE, ADJUST, "Retained earnings adjustments"):
             ensure_account(s, books, label)
     t = draft(
         s,
@@ -338,7 +340,7 @@ def opening(
             tx = _post(
                 s,
                 c["property_id"],
-                credit="Owner equity",
+                credit="Retained earnings adjustments",
                 debit=INVENTORY,
                 value=value,
                 narration=f"Opening count: {c['name']}",

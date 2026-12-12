@@ -112,8 +112,8 @@ def finish_tasks(world, run_id, by):
 
 
 def test_procedure_is_complete_and_dated():
-    assert [s.code for s in MONTH] == [f"M{n:02d}" for n in range(1, 13)]
-    assert [s.code for s in YEAR] == [f"Y{n:02d}" for n in range(1, 7)]
+    assert [s.code for s in MONTH] == [f"M{n:02d}" for n in range(1, 16)]
+    assert [s.code for s in YEAR] == [f"Y{n:02d}" for n in range(1, 8)]
     assert all(s.agent in agents.AGENTS for s in MONTH + YEAR if s.agent)
     assert [s.code for s in MONTH if s.agent is None] == ["M02"]
     # November 30, 2026 is a Monday; business day 10 is Monday, December 14.
@@ -127,7 +127,7 @@ def test_a_month_closes_by_agents_and_people_and_then_locks(world):
     run_id = close.open_run(L, world["prop"], "month", NOV)
     assert close.open_run(L, world["prop"], "month", NOV) == run_id  # opened once
 
-    assert close.prepare_all(L, run_id) == 11  # every task but the soft close
+    assert close.prepare_all(L, run_id) == 14  # every task but the soft close
     with L.connect() as c:
         ts = {t["code"]: t for t in close.tasks(c, run_id)}
     assert ts["M03"]["prepared_by_agent"] == "bank"

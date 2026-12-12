@@ -106,10 +106,11 @@ SELECT b.entity_id AS id,
        -coalesce(sum(m.amount) FILTER (WHERE lower(acc.name) = 'security deposits held'),
            0) AS deposits,
        -coalesce(sum(m.amount) FILTER (WHERE acc.account_type::text IN
-           ('OPERATING_REVENUE', 'NON_OPERATING_REVENUE') AND m.day >= :y), 0)
+           ('OPERATING_REVENUE') AND m.day >= :y), 0)
            AS income,
        coalesce(sum(m.amount) FILTER (WHERE acc.account_type::text IN
-           ('OPERATING_EXPENSE', 'DIRECT_EXPENSE', 'OVERHEAD_EXPENSE', 'OTHER_EXPENSE')
+           ('OPERATING_EXPENSE', 'DIRECT_EXPENSE', 'OVERHEAD_EXPENSE')
+           AND lower(acc.name) NOT IN ('depreciation expense', 'impairment loss')
            AND m.day >= :y), 0) AS expense
   FROM ledger.account_day m
   JOIN ledger.entity_book b ON b.ledger_entity_id = m.ledger_entity_id

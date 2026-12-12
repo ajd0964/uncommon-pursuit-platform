@@ -21,7 +21,7 @@ from upp.close.procedure import month_end, year_end
 from upp.ledger.statements import as_dict as gaap_dict
 from upp.ledger.statements import build as gaap_build
 
-VERSION = "2"
+VERSION = "3"
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
 FLUX_PERCENT = Decimal("10")  # D02 v157 §19 (ruling: used as the flux threshold)
@@ -447,6 +447,112 @@ def accrual(conn: Connection, s: Scope) -> Paper:
     )
 
 
+def schedules(conn: Connection, s: Scope) -> Paper:
+    """Every asset in service depreciated and every prepaid month expensed through month end
+    (ASC 360-10-35-4; ASC 340-10; decision 0083)."""
+    from upp.capital.service import unposted
+    from upp.payables.service import unamortized
+
+    assets = unposted(conn, s.entity_id, s.end)
+    prepaid = unamortized(conn, s.entity_id, s.end)
+    ex = [
+        {
+            "kind": "depreciation_unposted",
+            "ref": str(a["id"]),
+            "what": f"{a['name']}: depreciation from {a['month']:%B %Y} not posted",
+        }
+        for a in assets
+    ] + [
+        {
+            "kind": "prepaid_unexpensed",
+            "ref": str(p["id"]),
+            "what": f"Invoice {p['number']}: {p['account'].lower()} for {p['month']:%B %Y}, "
+            f"{_money(p['amount'])}, not expensed",
+            "amount": str(p["amount"]),
+        }
+        for p in prepaid
+    ]
+    left = sum((Decimal(p["amount"]) for p in prepaid), ZERO)
+    return Paper(
+        "Every asset in service is depreciated and every prepaid month expensed."
+        if not ex
+        else f"{len(assets)} asset(s) owe depreciation and {len(prepaid)} prepaid month(s), "
+        f"{_money(left)}, are not expensed: post depreciation and prepaids.",
+        ties=not ex,
+        difference=left,
+        figures={"assets_owing": len(assets), "prepaid_months": len(prepaid)},
+        exceptions=ex,
+    )
+
+
+def impairment(conn: Connection, s: Scope) -> Paper:
+    """The register for the year's impairment review: every asset with its carrying amount,
+    for a person to judge whether events show it may not be recoverable (ASC 360-10-35-21)."""
+    from upp.capital.service import register_rows
+
+    rows = register_rows(conn, [s.entity_id])
+    live = [r for r in rows if r["disposed_on"] is None]
+    total = sum((r["carrying"] for r in live), ZERO)
+    return Paper(
+        f"{len(live)} asset(s) in service, carrying {_money(total)}, listed for the review.",
+        # A judgment, never a computation: a person signs off with what the review found.
+        ties=False,
+        difference=ZERO,
+        figures={
+            "assets": [
+                {"name": r["name"], "class": r["class_words"], "carrying": str(r["carrying"])}
+                for r in live
+            ]
+        },
+        exceptions=[],
+    )
+
+
+def accruals(conn: Connection, s: Scope) -> Paper:
+    """The month's accruals so far, for a person to confirm nothing consumed in the month is
+    left unbilled and unaccrued. Signed off with a note: what was accrued, or why nothing."""
+    rows = _rows(
+        conn,
+        "SELECT a.narration, a.reversal_transaction_id IS NOT NULL AS reverses "
+        "FROM close.adjustment a WHERE a.entity_id = :e AND a.month = :m ORDER BY a.at",
+        e=s.entity_id,
+        m=s.start,
+    )
+    accrued = [r["narration"] for r in rows if r["reverses"]]
+    return Paper(
+        f"{len(accrued)} accrual(s) posted with their reversals. Confirm every service used "
+        "in the month and not yet billed (utilities, contract services) is accrued."
+        if accrued
+        else "No accrual posted. Confirm nothing used in the month is unbilled, or post one "
+        "as a close adjustment that reverses.",
+        ties=False,
+        difference=ZERO,
+        figures={"accruals": accrued},
+        exceptions=[],
+    )
+
+
+def subsequent(conn: Connection, s: Scope) -> Paper:
+    """What has posted since month end, for the subsequent events review (ASC 855-10-25-1
+    to 25-3): an event confirming a condition at month end is recognized in the month (a
+    close adjustment); one arising after it is disclosed, not recognized."""
+    n = _val(
+        conn,
+        "SELECT count(DISTINCT j.transaction_id) FROM ledger.journal_line j "
+        "WHERE j.entity_id = :e AND j.transaction_date >= :d",
+        e=s.entity_id,
+        d=s.after,
+    )
+    return Paper(
+        f"{n or 0} entr(ies) posted since month end. Review them, and anything known of a "
+        "lawsuit, casualty, insolvency or sale since then: record what was found.",
+        ties=False,
+        difference=ZERO,
+        figures={"posted_since": int(n or 0)},
+        exceptions=[],
+    )
+
+
 def intercompany(conn: Connection, s: Scope) -> Paper:
     """Across the portfolio, every amount due from an affiliate is due to another."""
     mine_from = balance(conn, s.entity_id, ("Due from affiliates",), s.after)
@@ -725,7 +831,12 @@ def statements(conn: Connection, entity, start: date, end: date) -> dict:
     # expense fall below it, into net income, now shown beside it (decision 0081).
     revenue = -sum((_q(r["movement"]) for r in tb if r["type"] == "OPERATING_REVENUE"), ZERO)
     expense = sum(
-        (_q(r["movement"]) for r in tb if r["type"] in OPERATING_EXPENSE_TYPES),
+        (
+            _q(r["movement"])
+            for r in tb
+            if r["type"] in OPERATING_EXPENSE_TYPES
+            and r["name"].lower() not in ("depreciation expense", "impairment loss")
+        ),
         ZERO,
     )
     net_income = -sum((_q(r["movement"]) for r in tb if r["type"] in PL_TYPES), ZERO)
@@ -994,6 +1105,10 @@ AGENTS: dict[str, tuple[str, Callable[[Connection, Scope], Paper]]] = {
     "deposits": ("Deposits Agent", deposits),
     "payables": ("Payables Agent", payables),
     "accrual": ("Accrual Agent", accrual),
+    "schedules": ("Depreciation And Prepaids Agent", schedules),
+    "accruals": ("Accrual Review Agent", accruals),
+    "subsequent": ("Subsequent Events Agent", subsequent),
+    "impairment": ("Asset Register Agent", impairment),
     "intercompany": ("Intercompany Agent", intercompany),
     "adjustments": ("Journal Agent", adjustments),
     "flux": ("Flux Agent", flux),

@@ -21,6 +21,7 @@ from upp.agreement.promise import current as current_promise
 from upp.agreement.promise import promises as promises_for
 from upp.agreement.promise import status_of
 from upp.fairhousing import service as fh
+from upp.ledger.books import NOI_EXCLUDED
 from upp.web.core import Door, form_of, go, page
 from upp.web.team import (
     RESIDENTS_SQL,
@@ -129,6 +130,8 @@ TENURE_BANDS = [
 ]
 # Net operating income takes operating revenue and operating expense only; non-operating
 # income and other expense fall below it, into net income (decision 0081).
+# Depreciation and impairment are operating expenses in the GAAP income statement but are
+# left out of NOI, which is before them (decision 0083).
 INCOME_TYPES = ("OPERATING_REVENUE",)
 EXPENSE_TYPES = ("OPERATING_EXPENSE", "DIRECT_EXPENSE", "OVERHEAD_EXPENSE")
 
@@ -184,9 +187,11 @@ def _community(d: Door, prop: dict) -> dict:
         " -coalesce(sum(signed_amount) FILTER (WHERE account_type::text = ANY(:inc) "
         "   AND transaction_date >= :y), 0) AS income, "
         " coalesce(sum(signed_amount) FILTER (WHERE account_type::text = ANY(:exp) "
-        "   AND transaction_date >= :y), 0) AS expense "
+        "   AND transaction_date >= :y AND account_id NOT IN (SELECT id FROM ledger.account "
+        "   WHERE lower(name) = ANY(:nx))), 0) AS expense "
         "FROM ledger.journal_line WHERE entity_id = :p",
         p=prop["id"],
+        nx=list(NOI_EXCLUDED),
         inc=list(INCOME_TYPES),
         exp=list(EXPENSE_TYPES),
         y=date(today.year, 1, 1),
@@ -391,9 +396,11 @@ def operating_statement(d: Door, prop: dict, sites: int) -> dict:
         "SELECT acc.name, j.account_type::text AS type, sum(j.signed_amount) AS signed "
         "FROM ledger.journal_line j JOIN ledger.account acc ON acc.id = j.account_id "
         "WHERE j.entity_id = :p AND j.transaction_date >= :y "
-        "AND j.account_type::text = ANY(:types) GROUP BY acc.name, j.account_type "
+        "AND j.account_type::text = ANY(:types) AND lower(acc.name) <> ALL(:nx) "
+        "GROUP BY acc.name, j.account_type "
         "HAVING sum(j.signed_amount) <> 0 ORDER BY acc.name",
         p=prop["id"],
+        nx=list(NOI_EXCLUDED),
         y=date(today.year, 1, 1),
         types=list(INCOME_TYPES + EXPENSE_TYPES),
     )

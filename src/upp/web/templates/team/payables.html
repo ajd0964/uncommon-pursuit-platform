@@ -16,7 +16,7 @@
 
 <section class="kpis k6" aria-label="Payables figures">
   <div class="kpi"><p class="eyebrow">Early-Pay Discounts Taken</p><p class="v">{{ m.discounts_taken|money }}</p><p class="d">Taken only when worth more than cash earns</p></div>
-  <div class="kpi"><p class="eyebrow">Late Fees And Finance Charges</p><p class="v">{{ m.late_charges|money }}</p><p class="d">Target: none, ever</p></div>
+  <div class="kpi"><p class="eyebrow">Vendor Late Charges And Interest</p><p class="v">{{ m.late_charges|money }}</p><p class="d">Target: none, ever</p></div>
   <div class="kpi"><p class="eyebrow">Waiting For Approval</p><p class="v">{{ m.waiting }}</p><p class="d">Received, not yet approved</p></div>
   <div class="kpi"><p class="eyebrow">Past Due</p><p class="v">{{ m.past_due }}</p><p class="d">{{ m.due_soon }} more due within 7 days</p></div>
   <div class="kpi"><p class="eyebrow">Acknowledged In 48 Hours</p><p class="v">{{ m.acknowledged_pct if m.acknowledged_pct is not none else '—' }}{% if m.acknowledged_pct is not none %}%{% endif %}</p><p class="d">D07 §06 standard: every invoice</p></div>
